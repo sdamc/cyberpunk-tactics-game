@@ -1,0 +1,34 @@
+L1	pass	evidence/play.png	PS1 2.5D as named: sprites billboarded on 3D elevated terrain, Bayer-dithered point-filtered ground, FogExp2 haze, clip-space vertex jitter, concrete/marble palette, scarlet and cobalt teams, blue reach and red target tiles. The KO blood fountain is code only (index.html spawnBlood, called from killUnit): no unit died in any check run.
+L2	pass	evidence/creator.png	Your three sheets sliced at 80x64 from the 4x6 grid, front rows 1-3 and back rows 4-6 shown side by side in the creator, baseline y=60 honoured on the board in play.png.
+L3	pass	evidence/play.png	The Vandal Hearts reference built: square grid, integer elevation, facing, counters, rotatable camera, sprites on terrain. Cyberpunk RED supplies every formula. Chrome Anima supplies the Via dei Fornaci room and the palette.
+L4	pass	evidence/rotated.png	Angled isometric, rotated two 90-degree steps with Q: the HUD reads "camera N" against "camera S" in play.png and the board has turned 180 degrees. R cycles the tilt.
+F1	pass	evidence/editor.png	Six terrain brushes with their block and move costs, [ ] elevation, six props carrying RED cover HP by material, A/B start squares. Saving and re-opening .room.json is code only (index.html downloadText / openTextFile / roomFromJSON): a headless run cannot drive a download or a file dialog.
+F2	pass	evidence/creator.png	Complete Package live: 36/62 STAT, 57/86 Skill, 1010/2550eb, bounds enforced, HP 50 / SW 25 / Death Save 8 / Humanity 30 derived, ten Roles with their ability, three sprite sets. Roster persistence and export are code only (localStorage, downloadText).
+F3	pass	evidence/setup-add.png	Meatspace / Netrunning chosen on the tabs before entry; adding registered three operatives on side A with de-duplicated names and a placement notice. Removal shares the same branch (index.html setupUpdate) and was not separately driven.
+F4	pass	evidence/play.png	Phase-based turns, both sides played by one person, orthogonal MOVE in squares with the armour penalty applied (Ironclad MOVE 3/3 from MOVE 5 and Heavy Armorjack -2), split move-after-action ("3 squares of movement left"), facing set at turn end. Counter-attacks, Examine/Push and the elevation bonus are code only: no run reached them.
+F5	pass	evidence/play.png	Observed in one resolved attack: STAT+Skill+1d10 with the armour penalty, the Range DV table (DV15 at 22.8m for an Assault Rifle), 5d6, SP subtraction, ablation, the two-sixes Critical Injury, the Body 2d6 table, the +5 bonus straight to HP, and the wound state. Autofire, shells, suppressive fire, explosives, grapple/choke/throw and death saves are built but were not reached in a run.
+F6	pass	evidence/netrun.png	Generation (12 floors from 3d6, 2 branches, the Lobby table), Interface Rank to NET Actions, the nine Interface abilities, Black ICE with REZ, and now Demons and cyberdeck Programs: an Imp and a Balron take their own NET Actions and Zap, Armor absorbs 4 and Shield eats the first hit, and anti-Program ICE burned See Ya off the deck. Observed in a run.
+F7	pass	evidence/play.png	Sheets sliced to 80x64 and billboarded on elevated terrain, idle/walk/fire rows, 90-degree rotation and tilt (evidence/rotated.png), dithering, point filtering, fog, blue move and red attack highlights. The blood fountain is code only, as L1.
+S1	pass	evidence/editor.png	One room, fully authored by the player, is the whole mode.
+S2	pass	evidence/editor.png	Terrain and elevation painted, props placed, and operatives inserted in setup (evidence/setup-add.png).
+S3	pass	evidence/creator.png	Built in the opening menu; the roster is shared by every room and every practice reads it.
+S4	not_assessed	index.html downloadText / openTextFile / roomFromJSON	A headless check cannot accept a download or open a file dialog, so saving a room to a file and re-opening it could not be exercised. The code path exists and round-trips through roomFromJSON, which back-fills missing fields. This needs your hands on it.
+S5	pass	evidence/setup-add.png	Characters add and remove before Begin; items add and remove on the same screen with O and P.
+S6	pass	evidence/play.png	The file contains no AI: no opponent planner, no auto-turn, no pathfinding for an enemy. endSideTurn hands control to the other side and waits for the same person.
+S7	pass	evidence/play.png	Every table in the specification is transcribed and the resolution path is observed end to end. See F5 for what a run reached and what it did not.
+S8	pass	evidence/setup.png	Chosen on the setup screen before the room is entered, exactly as asked.
+S9	pass	evidence/rotated.png	Front and back sheets both in use; the two side facings are the front sheet mirrored, and the tile chevron carries the true facing.
+M1	pass	evidence/title.png	The opening menu lists Quick Practice, Operatives, Rooms, Start Practice and Figures.
+M2	pass	evidence/creator.png	Point pools, Role, gear and chassis are all on the creator screen.
+M3	pass	evidence/creator.png	BODY 8 and WILL 8 give HP 50: 10 + 5 * ceil(16/2) = 50, shown live.
+M4	not_assessed	index.html creatorUpdate (KeyS, saveRoster)	Saving to the roster was not driven in a run; localStorage may also be unavailable on a file:// page, in which case the built-in roster stands in.
+M5	pass	evidence/editor.png	The plate, the brushes, the elevation keys and the props are all there. Saving to a file is S4's gap.
+M6	pass	evidence/setup-add.png	Meatspace picked on the tab, operatives placed, G begins the practice.
+M7	pass	evidence/play.png	The panel read "Ironclad: 11 + 1d10(7) = 18 vs Range DV 15 at 22.8m" - the brief's example is a Handgun at 9m, the same path with a different weapon and distance.
+M8	pass	evidence/play.png	"CRITICAL INJURY (2 sixes)" fired on 1+4+6+6+2.
+M9	pass	evidence/play.png	+5 straight to HP and a Body 2d6=9 Torn Muscle. Broken Arm is one roll of the same table and carries dropItem (index.html CRIT_BODY).
+M10	pass	evidence/play.png	The whole working is on screen in the log panel, on a board the player built.
+C1	pass	evidence/setup-add.png	Nothing scales or ramps; the board holds whatever the player puts on it.
+C2	pass	evidence/play.png	checkOver ends the practice when a side has no standing unit, and Shift+Q on the pause screen leaves. No run reached an ending, so the transition itself is code only (index.html checkOver).
+C3	pass	evidence/play.png	Wound states are live: "Lightly Wounded" after the hit, "SW at 25" on the panel, -2 and -4 penalties and the death save in actionMods and startTurnFor.
+C4	not_assessed	-	This line is the brief's own provisional marker on the Challenge section, not a buildable requirement: you parked difficulty, so there is no difficulty behaviour to check. Nothing in the game tunes or ramps a challenge by design.

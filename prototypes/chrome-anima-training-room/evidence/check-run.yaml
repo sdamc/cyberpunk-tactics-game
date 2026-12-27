@@ -1,0 +1,180 @@
+# The one-shot's small check (check-run/1).
+# Written by one-shot-check.sh --record: the results are /prototype's reading of
+# evidence/self-check.tsv; never edited by hand.
+kind: check-run/1
+engine: web
+browser: "HeadlessChrome/159.0.0.0"
+time: "2026-12-27 12:35:37"
+checks:
+  - id: boots
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: shot
+    result: pass
+    evidence:
+      - "evidence/play.png"
+  - id: outlines
+    result: pass
+    evidence:
+      - "evidence/figures.png"
+  - id: brief-words
+    result: pass
+    evidence:
+      - "evidence/brief-words.tsv"
+  - id: emoji
+    result: pass
+    evidence:
+      - "evidence/self-check.tsv"
+  - id: nearest-game
+    result: pass
+    evidence:
+      - "evidence/nearest-game.txt"
+brief_checklist:
+  - id: L1
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Look: PS1-era 2.5D — your 2D sprites billboarded upright on 3D grid terrain with discrete elevation steps. Low-res dithered ground textures, point filtering (no smoothing), heavy distance fog, slight vertex jitter on the terrain. Palette with roles: gray concrete `#4a4e56` and wet asphalt for ground; white stone and gold for Papal-tier blocks; scarlet `#ff2b4a` = side A, cobalt `#2b6bff` = side B, carried as a rim-light on the sprite and as the team colour in the HUD; sickly green `#39ff88` reserved for the netrunning room's wireframe architecture. Tile highlights: blue for movement range, red for attack range, as Vandal Hearts. Signature detail: the exaggerated stylised blood fountain on a KO, drawn in code. Every figure drawn, no emoji, no plain circles."
+  - id: L2
+    result: pass
+    evidence: "evidence/creator.png"
+    item: "Sprites (yours, in `references/`): `igor-ironclad-1.png`, `ivo-maltine-1.png`, `paul-shane-1.png` — each 320x384 RGBA, a 4x6 grid of 80x64 cells, binary alpha, ~40 colours. Rows 1-3 front view, rows 4-6 back view; each triplet is idle / walk / fire (brace, flash, flash+smoke, recover). Mirrored horizontally for the two side facings, giving all four the rotating camera needs. Anchored to the cell baseline at y=60. Hit and death frames are not in the sheets: a flash, a shake and the code-drawn blood fountain stand in. An operative made in the creator picks one of the three sets as its look."
+  - id: L3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "References: Vandal Hearts 1 (the grid, elevation, facing, counters, the camera, sprites-on-terrain, the blood spray); Cyberpunk RED (every formula, DV table and damage die); Chrome Anima (the palette of Rome 2077 — concrete ruins, exposed wiring, scarlet/cobalt neon); Signalis and Crow Country (PS1 dithered software-render feel)."
+  - id: L4
+    result: pass
+    evidence: "evidence/rotated.png"
+    item: "View: 2.5D · Camera: angled isometric, rotatable in 90° steps and tiltable, as Vandal Hearts — *(you said)*"
+  - id: F1
+    result: pass
+    evidence: "evidence/editor.png"
+    item: "Room editor — square grid, integer elevation, terrain types (plain, rubble/thicket, water, wall, bridge) with defence and evasion bonuses, placeable cover props carrying RED's cover HP by material (steel 50/25, concrete 25/10, wood 20/5, plaster 15/0). Save and re-open rooms as `.json` files."
+  - id: F2
+    result: pass
+    evidence: "evidence/creator.png"
+    item: "Operative creator in the opening menu — Complete Package generation (62 STAT points bounded [2,8], 86 skill points, 13 Basic Skills at 2, 2,550eb + 800eb fashion), all ten Roles with their Rank 4 ability, derived HP / Seriously Wounded / Death Save / Humanity, and a choice of the three sprite sets. Roster persists across rooms and exports as a file."
+  - id: F3
+    result: pass
+    evidence: "evidence/setup-add.png"
+    item: "Practice setup — choose Meatspace or Netrunning before entering, then add and remove characters and items on either side freely until Begin."
+  - id: F4
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Vandal Hearts turn loop — strict phase-based turns, both sides player-controlled (no AI), split movement, orthogonal 4-direction moves, non-committing Examine and Push, facing chosen at turn end, front/side/back block chances, melee counter-attacks, ranged counter asymmetry, elevation advantage."
+  - id: F5
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Cyberpunk RED combat math, in full — `STAT + Skill + 1d10` vs DV, the seven difficulty tiers, criticals on natural 10 and 1, LUCK spend, the full Range DV table per weapon class, autofire `2d6 * margin`, shotgun shells, suppressive fire, explosives in a 5x5 area, melee halving SP, brawling damage by BODY, grapple/choke/throw, SP ablation (-1, -2 for AP), both Critical Injury tables, wound states, death saves, armour and cover."
+  - id: F6
+    result: pass
+    evidence: "evidence/netrun.png"
+    item: "Netrunning room — a different room type: procedurally generated NET architecture (3d6 floors, branches on 7+, Lobby table, difficulty tiers), Interface actions by Rank, Black ICE, Demons, programs in cyberdeck slots, REZ and brain damage."
+  - id: F7
+    result: pass
+    evidence: "evidence/play.png"
+    item: "PS1 presentation — your sprite sheets sliced to 80x64 cells and billboarded on 3D elevated terrain, four facings from front + back + mirror, idle/walk/fire animation, 90° camera rotation and tilt, dithering, point-filtered textures, distance fog, blue move / red attack tile highlights, blood fountain on KO."
+  - id: S1
+    result: pass
+    evidence: "evidence/editor.png"
+    item: "customizable single room as training mode · in the slice"
+  - id: S2
+    result: pass
+    evidence: "evidence/editor.png"
+    item: "create a room, position the objects, insert the characters · in the slice"
+  - id: S3
+    result: pass
+    evidence: "evidence/creator.png"
+    item: "create a character in the opening menu, reusable across rooms · in the slice"
+  - id: S4
+    result: not_run
+    mark: not assessed
+    why: "A headless check cannot accept a download or open a file dialog, so saving a room to a file and re-opening it could not be exercised. The code path exists and round-trips through roomFromJSON, which back-fills missing fields. This needs your hands on it."
+    evidence: "index.html downloadText / openTextFile / roomFromJSON"
+    item: "rooms saved as files, reopen a previous room and improve it · in the slice"
+  - id: S5
+    result: pass
+    evidence: "evidence/setup-add.png"
+    item: "add and remove chars and items before the start of a practice · in the slice"
+  - id: S6
+    result: pass
+    evidence: "evidence/play.png"
+    item: "players control both teams, so there is no ai · in the slice"
+  - id: S7
+    result: pass
+    evidence: "evidence/play.png"
+    item: "all of RED's math · in the slice"
+  - id: S8
+    result: pass
+    evidence: "evidence/setup.png"
+    item: "netrunning as a different room type, chosen before entering training · in the slice"
+  - id: S9
+    result: pass
+    evidence: "evidence/rotated.png"
+    item: "your sprites, front and back facings · in the slice"
+  - id: M1
+    result: pass
+    evidence: "evidence/title.png"
+    item: "The opening menu offers Operatives, Rooms and Start Practice."
+  - id: M2
+    result: pass
+    evidence: "evidence/creator.png"
+    item: "You open Operatives and build one: allocate 62 STAT points across the ten STATs, 86 skill points (the 13 Basic Skills already at 2), pick a Role, spend 2,550eb on a Heavy Pistol and Light Armorjack, and choose Ironclad's chassis as her look."
+  - id: M3
+    result: pass
+    evidence: "evidence/creator.png"
+    item: "HP computes itself: `10 + 5 * ceil((BODY + WILL) / 2)`."
+  - id: M4
+    result: not_run
+    mark: not assessed
+    why: "Saving to the roster was not driven in a run; localStorage may also be unavailable on a file:// page, in which case the built-in roster stands in."
+    evidence: "index.html creatorUpdate (KeyS, saveRoster)"
+    item: "You save her."
+  - id: M5
+    result: pass
+    evidence: "evidence/editor.png"
+    item: "You open Rooms, take an empty 12x12 plate, paint concrete, raise a two-step block with `]`, drop three crates and a stretch of thin wood cover, and save the room to a file."
+  - id: M6
+    result: pass
+    evidence: "evidence/setup-add.png"
+    item: "Start Practice: you pick Meatspace, place her on a scarlet tile and a Boosterganger on a cobalt one, press Begin."
+  - id: M7
+    result: pass
+    evidence: "evidence/play.png"
+    item: "You move her four squares, the tiles light blue, you click the ganger 9m away — the panel reads `REF 7 + Handgun 5 + 1d10 vs DV15`, rolls a natural 10, explodes into another d10, and 3d6 goes in against SP11, which drops to SP10."
+  - id: M8
+    result: pass
+    evidence: "evidence/play.png"
+    item: "Two sixes come up."
+  - id: M9
+    result: pass
+    evidence: "evidence/play.png"
+    item: "The Critical Injury table takes over, +5 straight to HP, and a Broken Arm makes him drop the pistol."
+  - id: M10
+    result: pass
+    evidence: "evidence/play.png"
+    item: "That's the hook paying off: RED's math, fully visible, on a board you built."
+  - id: C1
+    result: pass
+    evidence: "evidence/setup-add.png"
+    item: "No difficulty curve — the trouble is whatever you place on the board."
+  - id: C2
+    result: pass
+    evidence: "evidence/play.png"
+    item: "A practice ends when one side has no standing units, or when you end it from the menu; a loss costs nothing but restarting."
+  - id: C3
+    result: pass
+    evidence: "evidence/play.png"
+    item: "RED's own lethality supplies the tension: Seriously Wounded at half HP is `-2` to everything, Mortally Wounded is a death save every turn, and a single Critical Injury can end a unit."
+  - id: C4
+    result: not_run
+    mark: not assessed
+    why: "This line is the brief's own provisional marker on the Challenge section, not a buildable requirement: you parked difficulty, so there is no difficulty behaviour to check. Nothing in the game tunes or ramps a challenge by design."
+    item: "*(provisional — you parked difficulty)*"
+measures:
+  - id: step-time
+    value: 5.500
+    unit: ms
+    by: browser
+    detail: "mean 0.050 ms, slowest 5.500 ms, 408 steps"

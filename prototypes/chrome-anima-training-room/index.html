@@ -1,0 +1,3388 @@
+<!doctype html>
+<!-- PROTOTYPE - NOT FOR PRODUCTION -->
+<!-- Question: Does Cyberpunk RED's full math play cleanly on a Vandal Hearts grid - and is a room you built yourself enough to want to practise in it? -->
+<!-- Date: 2026-12-27 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chrome Anima - Training Room</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07080b; overflow: hidden; }
+  body { font-variant-numeric: tabular-nums; }
+  #wrap { position: relative; margin: 0 auto; }
+  canvas { display: block; position: absolute; left: 0; top: 0; }
+  #gl { image-rendering: pixelated; image-rendering: crisp-edges; z-index: 0; }
+  #game { z-index: 1; }
+  #files { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="gl"></canvas>
+  <canvas id="game"></canvas>
+</div>
+<input id="files" type="file" accept="application/json">
+<script src="vendor/three.js"></script>
+<script src="assets/sprites.js"></script>
+<script src="config.js"></script>
+<script>
+'use strict';
+// ============================================================================================
+// Chrome Anima - Training Room
+// A sandbox tactics room: Cyberpunk RED's math on a Vandal Hearts grid. Both sides are played
+// by one person; there is no AI anywhere in this file by design (the brief's Avoid list).
+// ============================================================================================
+
+// ---- Built to be checked ----------------------------------------------------------------
+const params = new URLSearchParams(location.search);
+const tune = new Proxy({}, { get: (_, k) => CONFIG[k].value }); // live: tune.speed is CONFIG.speed.value
+const STEP = 1 / 60;            // simulation step in seconds; motion is per second, never per frame
+const W = 1280, H = 720;        // logical size of the HUD layer
+const PIXEL = false;            // the HUD is crisp; the 3D layer does the pixel look itself
+const FONT = 'ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace';
+const TITLE = 'CHROME ANIMA';
+const SUBTITLE = 'TRAINING ROOM';
+const CONTROLS = [
+  'Arrows: cursor   Enter: confirm   Esc: back',
+  'Tab: next unit   Q / E: rotate 90   R: tilt',
+  'F: fire   G: grapple   V: overwatch-free (end turn)   P: pause   M: mute',
+];
+const clock = window.GAME_CLOCK || { now: () => performance.now() / 1000 }; // a check may inject one
+const CHEAP = params.get('render') === 'cheap'; // a headless shot or check: 3D draws cheap
+let seed;
+function rng() { // mulberry32; every gameplay random call reads this, never Math.random
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const events = []; // window.game.events: anything the game wants a run to see
+function logEvent(kind, detail) { events.push({ t: state ? state.t : 0, kind, detail }); if (events.length > 400) events.shift(); }
+
+// ============================================================================================
+// 1. CYBERPUNK RED - DATA TABLES
+//    Every table below is transcribed from the project's rules specification
+//    (.claude/rules/cyberpunk_rules.md). Nothing here is invented; where the spec leaves a
+//    mapping open it is marked ASSUMED and listed in the build report.
+// ============================================================================================
+
+const STATS = ['INT', 'REF', 'DEX', 'TECH', 'COOL', 'WILL', 'LUCK', 'MOVE', 'BODY', 'EMP'];
+const STAT_LONG = {
+  INT: 'Intelligence', REF: 'Reflexes', DEX: 'Dexterity', TECH: 'Technique', COOL: 'Cool',
+  WILL: 'Willpower', LUCK: 'Luck', MOVE: 'Movement', BODY: 'Body', EMP: 'Empathy',
+};
+
+// 1.1 Difficulty Value tiers
+const DV_TIERS = [
+  ['Simple', 9], ['Everyday', 13], ['Difficult', 15], ['Professional', 17],
+  ['Heroic', 21], ['Incredible', 24], ['Legendary', 29],
+];
+
+// 1.2 Situational modifiers (spec section 1.2)
+const SITUATION_MODS = [
+  ['Night or low lighting', -1],
+  ['Never performed task before', -1],
+  ['Complex task', -2],
+  ['Missing right tools or parts', -2],
+  ['Under extreme stress', -2],
+  ['Exhausted', -4],
+  ['Performing task secretly', -4],
+  ['Obscured by smoke or darkness', -4],
+];
+
+// 2.3 The 13 Basic Skills (minimum level 2 at creation)
+const BASIC_SKILLS = ['Athletics', 'Brawling', 'Concentration', 'Conversation', 'Education',
+  'Evasion', 'First Aid', 'Human Perception', 'Language (Streetslang)', 'Local Expert (Your Home)',
+  'Perception', 'Persuasion', 'Stealth'];
+
+// 2.3 Skills: name -> [governing STAT, cost multiplier]
+const SKILLS = {
+  // Awareness
+  'Concentration': ['WILL', 1], 'Conceal/Reveal Object': ['INT', 1], 'Lip Reading': ['INT', 1],
+  'Perception': ['INT', 1], 'Tracking': ['INT', 1],
+  // Body
+  'Athletics': ['DEX', 1], 'Contortionist': ['DEX', 1], 'Dance': ['DEX', 1],
+  'Endurance': ['WILL', 1], 'Resist Torture/Drugs': ['WILL', 1], 'Stealth': ['DEX', 1],
+  // Control
+  'Drive Land Vehicle': ['REF', 1], 'Pilot Air Vehicle': ['REF', 2], 'Pilot Sea Vehicle': ['REF', 1],
+  'Riding': ['REF', 1],
+  // Education
+  'Accounting': ['INT', 1], 'Animal Handling': ['INT', 1], 'Bureaucracy': ['INT', 1],
+  'Business': ['INT', 1], 'Composition': ['INT', 1], 'Criminology': ['INT', 1],
+  'Cryptography': ['INT', 1], 'Deduction': ['INT', 1], 'Education': ['INT', 1],
+  'Gamble': ['INT', 1], 'Language (Streetslang)': ['INT', 1], 'Library Search': ['INT', 1],
+  'Local Expert (Your Home)': ['INT', 1], 'Science': ['INT', 1], 'Tactics': ['INT', 1],
+  'Wilderness Survival': ['INT', 1],
+  // Fighting
+  'Brawling': ['DEX', 1], 'Evasion': ['DEX', 1], 'Martial Arts': ['DEX', 2], 'Melee Weapon': ['DEX', 1],
+  // Performance
+  'Acting': ['COOL', 1], 'Play Instrument': ['TECH', 1],
+  // Ranged
+  'Archery': ['REF', 1], 'Autofire': ['REF', 2], 'Handgun': ['REF', 1],
+  'Heavy Weapons': ['REF', 2], 'Shoulder Arms': ['REF', 1],
+  // Social
+  'Bribery': ['COOL', 1], 'Conversation': ['EMP', 1], 'Human Perception': ['EMP', 1],
+  'Interrogation': ['COOL', 1], 'Personal Grooming': ['COOL', 1], 'Persuasion': ['COOL', 1],
+  'Streetwise': ['COOL', 1], 'Trading': ['COOL', 1], 'Wardrobe & Style': ['COOL', 1],
+  // Technique
+  'Air Vehicle Tech': ['TECH', 1], 'Basic Tech': ['TECH', 1], 'Cybertech': ['TECH', 1],
+  'Demolitions': ['TECH', 2], 'Electronics/Security Tech': ['TECH', 2], 'First Aid': ['TECH', 1],
+  'Forgery': ['TECH', 1], 'Land Vehicle Tech': ['TECH', 1], 'Paint/Draw/Sculpt': ['TECH', 1],
+  'Paramedic': ['TECH', 2], 'Photography/Film': ['TECH', 1], 'Pick Lock': ['TECH', 1],
+  'Pick Pocket': ['TECH', 1], 'Sea Vehicle Tech': ['TECH', 1], 'Weaponstech': ['TECH', 1],
+};
+// Interface is the Netrunner's Role Ability, not a Skill; it is held on the operative directly.
+
+// 3. The ten Roles and their Role Ability
+const ROLES = {
+  Rockerboy: { ability: 'Charismatic Impact', blurb: 'Turns a crowd into Fans.' },
+  Solo: { ability: 'Combat Awareness', blurb: 'Spends Rank points on damage deflection, initiative, precision and spotting weakness.' },
+  Netrunner: { ability: 'Interface', blurb: 'NET Actions per Turn by Rank; the only Role that can run a NET Architecture.' },
+  Tech: { ability: 'Maker', blurb: 'Field, Upgrade, Fabrication and Invention Expertise.' },
+  Medtech: { ability: 'Medicine', blurb: 'Pharmaceuticals, Cryosystem Operation and Surgery.' },
+  Media: { ability: 'Credibility', blurb: 'Rumour checks and story believability.' },
+  Exec: { ability: 'Teamwork', blurb: 'Corporate housing, Trauma Team cover and team members.' },
+  Lawman: { ability: 'Backup', blurb: 'Rolls 1d10 under Rank to summon NPC backup.' },
+  Fixer: { ability: 'Operator', blurb: 'Reach, Haggle and Grease.' },
+  Nomad: { ability: 'Moto', blurb: 'Adds Rank to all vehicle checks; a family vehicle per Rank.' },
+};
+
+// 4.2 Range DV table. Bands in metres, upper bound inclusive. null = out of range.
+const RANGE_BANDS = [6, 12, 25, 50, 100, 200, 400, 800];
+const RANGE_DV = {
+  Pistol:          [13, 15, 20, 25, 30, 30, null, null],
+  SMG:             [15, 13, 15, 20, 25, 25, 30, null],
+  Shotgun:         [13, 15, 20, 25, 30, 35, null, null],
+  'Assault Rifle': [17, 16, 15, 13, 15, 20, 25, 30],
+  'Sniper Rifle':  [30, 25, 25, 20, 15, 16, 17, 20],
+  Bow:             [15, 13, 15, 17, 20, 22, null, null],
+  'Grenade Launcher': [16, 15, 15, 17, 20, 22, 25, null],
+  'Rocket Launcher':  [17, 16, 15, 15, 20, 20, 25, 30],
+};
+// 4.2 Autofire Range DV (SMG / Assault Rifle), bands 0-6, 7-12, 13-25, 26-50, 51-100
+const AUTOFIRE_DV = { SMG: [15, 13, 15, 20, 25], 'Assault Rifle': [17, 16, 15, 13, 15] };
+
+// 8.1 Weapons
+const WEAPONS = {
+  'Light Melee':       { skill: 'Melee Weapon', dice: 1, rof: 2, hands: 1, type: 'melee', cost: 50, conceal: true },
+  'Medium Melee':      { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 1, type: 'melee', cost: 50 },
+  'Heavy Melee':       { skill: 'Melee Weapon', dice: 3, rof: 2, hands: 2, type: 'melee', cost: 100 },
+  'Very Heavy Melee':  { skill: 'Melee Weapon', dice: 4, rof: 1, hands: 2, type: 'melee', cost: 500 },
+  'Medium Pistol':     { skill: 'Handgun', dice: 2, mag: 12, rof: 2, hands: 1, type: 'ranged', range: 'Pistol', cost: 50, conceal: true },
+  'Heavy Pistol':      { skill: 'Handgun', dice: 3, mag: 8, rof: 2, hands: 1, type: 'ranged', range: 'Pistol', cost: 100, conceal: true },
+  'Very Heavy Pistol': { skill: 'Handgun', dice: 4, mag: 8, rof: 1, hands: 1, type: 'ranged', range: 'Pistol', cost: 100 },
+  'SMG':               { skill: 'Handgun', dice: 2, mag: 30, rof: 1, af: 3, hands: 1, type: 'ranged', range: 'SMG', cost: 100, conceal: true },
+  'Heavy SMG':         { skill: 'Handgun', dice: 3, mag: 40, rof: 1, af: 3, hands: 1, type: 'ranged', range: 'SMG', cost: 100 },
+  'Shotgun':           { skill: 'Shoulder Arms', dice: 5, mag: 4, rof: 1, hands: 2, type: 'ranged', range: 'Shotgun', cost: 500, shells: true },
+  'Assault Rifle':     { skill: 'Shoulder Arms', dice: 5, mag: 25, rof: 1, af: 4, hands: 2, type: 'ranged', range: 'Assault Rifle', cost: 500 },
+  'Sniper Rifle':      { skill: 'Shoulder Arms', dice: 5, mag: 4, rof: 1, hands: 2, type: 'ranged', range: 'Sniper Rifle', cost: 500 },
+  'Bow':               { skill: 'Archery', dice: 4, rof: 1, hands: 2, type: 'ranged', range: 'Bow', cost: 100 },
+  'Grenade Launcher':  { skill: 'Heavy Weapons', dice: 6, mag: 2, rof: 1, hands: 2, type: 'ranged', range: 'Grenade Launcher', cost: 500, blast: true },
+  'Rocket Launcher':   { skill: 'Heavy Weapons', dice: 8, mag: 1, rof: 1, hands: 2, type: 'ranged', range: 'Rocket Launcher', cost: 500, blast: true },
+  'Fists':             { skill: 'Brawling', dice: 0, rof: 2, hands: 0, type: 'brawl', cost: 0 },
+};
+
+// 8.1 Armor
+const ARMOR = {
+  'None':             { sp: 0, penalty: 0, cost: 0 },
+  'Leathers':         { sp: 4, penalty: 0, cost: 20 },
+  'Kevlar':           { sp: 7, penalty: 0, cost: 50 },
+  'Light Armorjack':  { sp: 11, penalty: 0, cost: 100 },
+  'Bodyweight Suit':  { sp: 11, penalty: 0, cost: 1000 },
+  'Medium Armorjack': { sp: 12, penalty: -2, cost: 100 },
+  'Heavy Armorjack':  { sp: 13, penalty: -2, cost: 500 },
+  'Flak':             { sp: 15, penalty: -4, cost: 500 },
+  'Metalgear':        { sp: 18, penalty: -4, cost: 5000 },
+};
+
+// 8.1 Ammunition
+const AMMO = {
+  Basic:            { cost: 10, note: 'no modifier' },
+  Rubber:           { cost: 10, nonlethal: true, noCrit: true, noAblate: true, note: 'non-lethal, no crit, no ablation' },
+  'Armor-Piercing': { cost: 100, ap: true, note: 'ablates 2 SP, damage halved after SP' },
+  Expansive:        { cost: 100, expansive: true, note: 'a Foreign Object crit triggers a second crit' },
+  Incendiary:       { cost: 100, fire: 2, note: 'ignites the target for 2 HP a turn' },
+};
+
+// 5.2 Critical Injuries to the Body, 2d6
+const CRIT_BODY = {
+  2:  { name: 'Dismembered Arm', effect: 'Arm lost, drops held items', deathPenalty: 1, dropItem: true },
+  3:  { name: 'Dismembered Hand', effect: 'Hand lost, drops held items', deathPenalty: 1, dropItem: true },
+  4:  { name: 'Collapsed Lung', effect: '-2 MOVE (min 1)', deathPenalty: 1, move: -2 },
+  5:  { name: 'Broken Ribs', effect: '+5 HP damage at end of any turn moving over 4m on foot', bleedOnMove: true },
+  6:  { name: 'Broken Arm', effect: 'Arm unusable, drops held items', dropItem: true },
+  7:  { name: 'Foreign Object', effect: '+5 HP damage at end of any turn moving over 4m on foot', bleedOnMove: true },
+  8:  { name: 'Broken Leg', effect: '-4 MOVE (min 1)', move: -4 },
+  9:  { name: 'Torn Muscle', effect: '-2 to Melee Attacks', meleeMod: -2 },
+  10: { name: 'Spinal Injury', effect: 'No Action next turn (may still Move)', deathPenalty: 1, loseAction: true },
+  11: { name: 'Crushed Fingers', effect: '-4 to all Actions with that hand', actionMod: -4 },
+  12: { name: 'Dismembered Leg', effect: '-6 MOVE (min 1), cannot dodge', deathPenalty: 1, move: -6, noDodge: true },
+};
+// 5.2 Critical Injuries to the Head, 2d6
+const CRIT_HEAD = {
+  2:  { name: 'Lost Eye', effect: '-4 Ranged Attacks and vision Perception', deathPenalty: 1, rangedMod: -4 },
+  3:  { name: 'Brain Injury', effect: '-2 to all Actions', deathPenalty: 1, actionMod: -2 },
+  4:  { name: 'Damaged Eye', effect: '-2 Ranged Attacks and vision Perception', rangedMod: -2 },
+  5:  { name: 'Concussion', effect: '-2 to all Actions', actionMod: -2 },
+  6:  { name: 'Broken Jaw', effect: '-4 to speech Actions', speechMod: -4 },
+  7:  { name: 'Foreign Object', effect: '+5 HP damage at end of any turn moving over 4m on foot', bleedOnMove: true },
+  8:  { name: 'Whiplash', effect: '+1 Base Death Save Penalty', deathPenalty: 1 },
+  9:  { name: 'Cracked Skull', effect: 'Head Aimed Shots deal x3 instead of x2', deathPenalty: 1, skullCracked: true },
+  10: { name: 'Damaged Ear', effect: 'Moving over 4m forfeits the next Move Action; -2 hearing Perception', earDamaged: true },
+  11: { name: 'Crushed Windpipe', effect: 'Cannot speak', deathPenalty: 1, mute: true },
+  12: { name: 'Lost Ear', effect: 'Moving over 4m forfeits the next Move Action; -4 hearing Perception', deathPenalty: 1, earDamaged: true },
+};
+
+// 4.4 Cover HP by material, [thick, thin], per 2m x 2m section
+const COVER_HP = {
+  Steel: [50, 25], Stone: [40, 20], 'Bulletproof Glass': [30, 15],
+  Concrete: [25, 10], Wood: [20, 5], 'Plaster/Foam/Plastic': [15, 0],
+};
+
+// Terrain. defense/evasion bonuses follow the Vandal Hearts reference (thickets boost defence).
+const TERRAIN = {
+  plain:  { name: 'Plain',   colour: 0x4a4e56, walk: true,  block: 0,  evade: 0 },
+  rubble: { name: 'Rubble',  colour: 0x6b5f4e, walk: true,  block: 10, evade: 2, cost: 2 },
+  water:  { name: 'Water',   colour: 0x24405c, walk: true,  block: 0,  evade: -2, cost: 2, wet: true },
+  wall:   { name: 'Wall',    colour: 0x9aa0a8, walk: false, block: 0,  evade: 0, solid: true },
+  bridge: { name: 'Bridge',  colour: 0x7a6a52, walk: true,  block: 0,  evade: 0 },
+  stone:  { name: 'Marble',  colour: 0xd8d2c0, walk: true,  block: 0,  evade: 0 },
+};
+const TERRAIN_KEYS = Object.keys(TERRAIN);
+
+// Props: cover pieces the editor places. material maps into COVER_HP.
+const PROPS = {
+  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false },
+  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false },
+  pillar:   { name: 'Pillar',       material: 'Stone',     thick: true,  h: 1.8,  blocksLos: true },
+  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true },
+  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false },
+  barrel:   { name: 'Fuel Barrel',  material: 'Steel',     thick: false, h: 0.7,  blocksLos: false },
+};
+const PROP_KEYS = Object.keys(PROPS);
+
+// 6.2 Black ICE. [PER, SPD, ATK, DEF, REZ]
+const BLACK_ICE = {
+  Asp:        { per: 6, spd: 4, atk: 2, def: 2, rez: 15, kind: 'ap', effect: 'Destroys a random Program on the deck' },
+  Giant:      { per: 2, spd: 2, atk: 8, def: 4, rez: 25, kind: 'ap', brain: 3, effect: '3d6 brain damage and a forced Unsafe Jack Out' },
+  Hellhound:  { per: 6, spd: 6, atk: 6, def: 2, rez: 20, kind: 'ap', brain: 2, effect: '2d6 brain damage; sets the deck on fire for 2 HP a turn' },
+  Kraken:     { per: 4, spd: 6, atk: 8, def: 2, rez: 30, kind: 'ap', brain: 3, effect: '3d6 brain damage; blocks travel and safe Jack Out for 1 turn' },
+  Liche:      { per: 2, spd: 8, atk: 6, def: 2, rez: 25, kind: 'ap', effect: '-1d6 INT, REF and DEX for one hour' },
+  Raven:      { per: 2, spd: 6, atk: 4, def: 4, rez: 15, kind: 'ap', brain: 1, effect: 'Derezzes a random Defender, then 1d6 brain damage' },
+  Scorpion:   { per: 2, spd: 2, atk: 6, def: 2, rez: 15, kind: 'ap', effect: '-1d6 MOVE for one hour' },
+  Skunk:      { per: 2, spd: 2, atk: 4, def: 4, rez: 10, kind: 'ap', effect: '-2 to Slide' },
+  Wisp:       { per: 2, spd: 4, atk: 4, def: 4, rez: 15, kind: 'ap', brain: 1, effect: '1d6 brain damage and -1 NET Action next turn' },
+  Dragon:     { per: 6, spd: 4, atk: 6, def: 6, rez: 30, kind: 'prog', progDice: 6, effect: '6d6 against a Program; destroyed if derezzed' },
+  Killer:     { per: 2, spd: 8, atk: 4, def: 6, rez: 20, kind: 'prog', progDice: 4, effect: '4d6 against a Program; destroyed if derezzed' },
+  Sabertooth: { per: 2, spd: 8, atk: 6, def: 6, rez: 25, kind: 'prog', progDice: 6, effect: '6d6 against a Program; destroyed if derezzed' },
+};
+// 6.2 Demons
+const DEMONS = {
+  Imp:    { rez: 15, interface: 3, actions: 2, cn: 14, cost: 1000 },
+  Efreet: { rez: 25, interface: 4, actions: 3, cn: 14, cost: 5000 },
+  Balron: { rez: 30, interface: 7, actions: 4, cn: 14, cost: 10000 },
+};
+// 6.2 Programs
+const PROGRAMS = {
+  Eraser:            { slot: 1, rez: 7, cost: 20,  kind: 'booster', bonus: ['Cloak', 2] },
+  'See Ya':          { slot: 1, rez: 7, cost: 20,  kind: 'booster', bonus: ['Pathfinder', 2] },
+  'Speedy Gonzalvez':{ slot: 1, rez: 7, cost: 100, kind: 'booster', bonus: ['Speed', 2] },
+  Worm:              { slot: 1, rez: 7, cost: 50,  kind: 'booster', bonus: ['Backdoor', 2] },
+  Armor:             { slot: 1, rez: 7, cost: 50,  kind: 'defender', note: '-4 brain damage' },
+  Flak:              { slot: 1, rez: 7, cost: 50,  kind: 'defender', note: 'non-Black-ICE attacker ATK to 0' },
+  Shield:            { slot: 1, rez: 7, cost: 20,  kind: 'defender', note: 'stops the first brain damage, then derezzes' },
+};
+// 6.1 NET Actions per turn by Interface Rank
+function netActions(rank) { return rank >= 10 ? 5 : rank >= 7 ? 4 : rank >= 4 ? 3 : 2; }
+// 6.3 Lobby table, 1d6
+const NET_LOBBY = [
+  { kind: 'File', dv: 6 }, { kind: 'Password', dv: 6 }, { kind: 'Password', dv: 8 },
+  { kind: 'ICE', ice: 'Skunk' }, { kind: 'ICE', ice: 'Wisp' }, { kind: 'ICE', ice: 'Killer' },
+];
+// 6.3 Difficulty tiers. The spec names the four tiers and their DVs but not the 3d6 mapping:
+// the bands below are ASSUMED (reported as a guess), the DVs are the spec's.
+const NET_TIERS = [
+  { max: 7,  name: 'Basic',    dv: 6 },
+  { max: 12, name: 'Standard', dv: 8 },
+  { max: 16, name: 'Uncommon', dv: 10 },
+  { max: 18, name: 'Advanced', dv: 12 },
+];
+
+// ============================================================================================
+// 2. CYBERPUNK RED - THE RULES ENGINE
+//    Pure functions over plain objects. Every roll goes through rng(), so a seed replays.
+// ============================================================================================
+
+function d(sides) { return 1 + Math.floor(rng() * sides); }
+function d6() { return d(6); }
+function d10() { return d(10); }
+function roll(n, sides) { const r = []; for (let i = 0; i < n; i++) r.push(d(sides)); return r; }
+function sum(a) { return a.reduce((x, y) => x + y, 0); }
+
+// 1.1 / 1.2 A skill check. Returns every part so the HUD can show the working.
+function skillCheck(statVal, skillVal, mods = 0, luck = 0) {
+  const nat = d10();
+  let bonus = 0, crit = null;
+  if (nat === 10) { bonus = d10(); crit = 'success'; }
+  else if (nat === 1) { bonus = -d10(); crit = 'failure'; }
+  const total = statVal + skillVal + nat + bonus + mods + luck;
+  return { nat, bonus, crit, mods, luck, base: statVal + skillVal, total };
+}
+// A check beats a static DV only by exceeding it; ties fail.
+function beatsDV(check, dv) { return check.total > dv; }
+// An opposed check: the defender wins every tie.
+function opposed(att, def) { return att.total > def.total; }
+
+// 2.1 Derived statistics
+function maxHP(body, will) { return 10 + 5 * Math.ceil((body + will) / 2); }
+function seriouslyWoundedAt(hp) { return Math.ceil(hp / 2); }
+function maxHumanity(emp) { return emp * 10; }
+
+// 5.1 Wound state from current HP
+function woundState(u) {
+  if (u.hp < 1) return 'mortal';
+  if (u.hp < seriouslyWoundedAt(u.maxHp)) return 'serious';
+  if (u.hp < u.maxHp) return 'light';
+  return 'ok';
+}
+// 5.1 The action penalty a wound state carries
+function woundPenalty(u) {
+  const w = woundState(u);
+  if (w === 'mortal') return tune.mortally_wounded_penalty;
+  if (w === 'serious') return tune.seriously_wounded_penalty;
+  return 0;
+}
+// 5.1 Death Save: 1d10 + penalty. Under BODY and not a natural 10 survives.
+function deathSave(u) {
+  const nat = d10();
+  const total = nat + u.deathPenalty;
+  const survived = total < u.body && nat !== 10;
+  return { nat, penalty: u.deathPenalty, total, survived };
+}
+
+// The sum of every standing modifier on a unit's action rolls.
+function actionMods(u, kind) {
+  let m = woundPenalty(u);
+  for (const inj of u.injuries) {
+    if (inj.actionMod) m += inj.actionMod;
+    if (kind === 'melee' && inj.meleeMod) m += inj.meleeMod;
+    if (kind === 'ranged' && inj.rangedMod) m += inj.rangedMod;
+  }
+  m += ARMOR[u.armor].penalty ? 0 : 0; // armour penalties apply to REF/DEX/MOVE, applied in effStat
+  if (u.grappling) m -= 2;             // 4.3 Grapple: -2 to all Actions for both
+  return m;
+}
+// Armour penalties hit REF, DEX and MOVE (min 0); injuries hit MOVE.
+function effStat(u, name) {
+  let v = u.stats[name];
+  const pen = ARMOR[u.armor].penalty;
+  if (name === 'REF' || name === 'DEX' || name === 'MOVE') v = Math.max(0, v + pen);
+  if (name === 'MOVE') {
+    for (const inj of u.injuries) if (inj.move) v += inj.move;
+    if (woundState(u) === 'mortal') v += tune.mortally_wounded_move;
+    v = Math.max(1, v);
+  }
+  return v;
+}
+function skillLevel(u, name) { return u.skills[name] || 0; }
+
+// 4.2 Which range band a distance in metres falls in; -1 when out of range.
+function rangeBand(metres) {
+  for (let i = 0; i < RANGE_BANDS.length; i++) if (metres <= RANGE_BANDS[i]) return i;
+  return -1;
+}
+function rangeDV(weaponName, metres) {
+  const w = WEAPONS[weaponName];
+  if (!w || !w.range) return null;
+  const b = rangeBand(metres);
+  if (b < 0) return null;
+  const dv = RANGE_DV[w.range][b];
+  return dv == null ? null : dv;
+}
+function autofireDV(weaponName, metres) {
+  const w = WEAPONS[weaponName];
+  if (!w || !w.af) return null;
+  const table = AUTOFIRE_DV[w.range];
+  if (!table) return null;
+  const b = rangeBand(metres);
+  if (b < 0 || b >= table.length) return null;
+  return table[b];
+}
+
+// 4.3 Brawling / Martial Arts damage scales with BODY
+function brawlDice(body, cyberarm) {
+  if (body >= 11) return 4;
+  if (body >= 7) return 3;
+  if (body >= 5 || cyberarm) return 2;
+  return 1;
+}
+
+// 5.2 A Critical Injury fires when two or more damage dice come up 6.
+function countSixes(dice) { return dice.filter(x => x === 6).length; }
+
+// Roll a Critical Injury on the body or head table. Duplicates are rerolled by the caller.
+function rollCritInjury(location, taken) {
+  const table = location === 'head' ? CRIT_HEAD : CRIT_BODY;
+  for (let tries = 0; tries < 12; tries++) {
+    const n = d6() + d6();
+    const inj = table[n];
+    if (!taken.some(i => i.name === inj.name)) return Object.assign({ roll: n, location }, inj);
+  }
+  return null; // every injury on the table already taken
+}
+
+// Apply damage to a unit through armour. Returns a full account for the log.
+// opts: { ap, location, halfSP, ignoreArmor, noAblate, noCrit, aimedHead, bonusOnly }
+function applyDamage(u, dice, opts = {}) {
+  const out = { dice: dice.slice(), rolled: opts.forcedTotal != null ? opts.forcedTotal : sum(dice),
+                location: opts.location || 'body', injuries: [], blocked: 0 };
+  // Autofire multiplies 2d6; only the base 2d6 may show the double 6 that crits (spec 4.2).
+  const critDice = opts.critDice || dice;
+  let dmg = out.rolled;
+  const loc = out.location;
+  let sp = opts.ignoreArmor ? 0 : (loc === 'head' ? u.spHead : u.spBody);
+  if (opts.halfSP) sp = Math.floor(sp / 2);      // 4.3 melee and martial arts ignore half SP
+  out.sp = sp;
+
+  if (opts.blockFrac) { const cut = Math.round(dmg * opts.blockFrac); out.blocked = cut; dmg -= cut; }
+  if (opts.flatBonus) { dmg += opts.flatBonus; out.flatBonus = opts.flatBonus; } // high ground, before armour
+
+  let through = Math.max(0, dmg - sp);
+  if (opts.ap && tune.ap_damage_halved && through > 0) through = Math.floor(through / 2);
+  out.through = through;
+
+  // 4.4 Ablation: all worn armour at that location loses SP when damage penetrates.
+  if (through >= 1 && !opts.noAblate && !opts.ignoreArmor) {
+    const abl = opts.ap ? tune.ablate_ap : tune.ablate_normal;
+    if (loc === 'head') u.spHead = Math.max(0, u.spHead - abl);
+    else u.spBody = Math.max(0, u.spBody - abl);
+    out.ablated = abl;
+  }
+  // 4.1 An Aimed Shot to the head doubles damage after SP (x3 with a Cracked Skull).
+  if (opts.aimedHead && through > 0) {
+    const mult = u.injuries.some(i => i.skullCracked) ? 3 : 2;
+    out.headMultiplier = mult;
+    out.through = through = through * mult;
+  }
+  // 5.2 Critical Injury on two or more sixes.
+  const sixes = countSixes(critDice);
+  out.sixes = sixes;
+  if (sixes >= 2 && !opts.noCrit) {
+    out.crit = true;
+    const inj = rollCritInjury(loc, u.injuries);
+    if (inj) {
+      u.injuries.push(inj);
+      out.injuries.push(inj);
+      if (inj.deathPenalty) u.deathPenalty += inj.deathPenalty;
+      if (inj.dropItem) u.droppedWeapon = true;
+      if (inj.loseAction) u.loseNextAction = true;
+    }
+    through += tune.crit_bonus_damage;           // +5 straight to HP, ignoring armour
+    out.critBonus = tune.crit_bonus_damage;
+  }
+  out.toHP = through;
+  const before = u.hp;
+  u.hp -= through;
+  out.hpBefore = before; out.hpAfter = u.hp;
+  out.state = woundState(u);
+  if (u.hp < 1 && !u.mortal) { u.mortal = true; out.becameMortal = true; }
+  return out;
+}
+
+// 4.4 Cover: a prop soaks the shot until its HP is gone. Excess never carries over.
+function damageCover(prop, amount) {
+  const before = prop.hp;
+  prop.hp = Math.max(0, prop.hp - amount);
+  if (prop.hp === 0) prop.destroyed = true;
+  return { before, after: prop.hp, destroyed: prop.destroyed };
+}
+
+// ============================================================================================
+// 3. OPERATIVES - creation, the roster, and the files they live in
+// ============================================================================================
+
+const CHASSIS = [
+  { id: 'ironclad', file: 'assets/igor-ironclad-1.png', label: 'Ironclad chassis', note: 'full-metal tank build' },
+  { id: 'maltine',  file: 'assets/ivo-maltine-1.png',   label: 'Maltine chassis',  note: 'bionic-armed brawler' },
+  { id: 'shane',    file: 'assets/paul-shane-1.png',    label: 'Shane chassis',    note: 'long-coat marksman' },
+];
+
+function blankOperative(name) {
+  const stats = {};
+  for (const s of STATS) stats[s] = tune.stat_min;
+  const skills = {};
+  for (const b of BASIC_SKILLS) skills[b] = tune.basic_skill_min;
+  return {
+    name: name || 'New Operative',
+    role: 'Solo', roleRank: tune.role_rank_start,
+    stats, skills,
+    weapon: 'Medium Pistol', sidearm: 'Fists', armor: 'Light Armorjack', ammo: 'Basic',
+    chassis: 'ironclad',
+    spent: { stat: 0, skill: 0, eb: 0 },
+  };
+}
+
+// 2.2 Complete Package: 62 STAT points bounded [2,8], 86 Skill Points, 13 Basic Skills at 2.
+function statPointsSpent(op) { return STATS.reduce((n, s) => n + (op.stats[s] - tune.stat_min), 0); }
+function skillPointsSpent(op) {
+  let n = 0;
+  for (const k in op.skills) {
+    const mult = (SKILLS[k] ? SKILLS[k][1] : 1);
+    n += op.skills[k] * mult;
+  }
+  return n;
+}
+function ebSpent(op) {
+  return (WEAPONS[op.weapon].cost || 0) + (WEAPONS[op.sidearm].cost || 0) +
+         (ARMOR[op.armor].cost || 0) + (AMMO[op.ammo].cost || 0);
+}
+function operativeValid(op) {
+  const errs = [];
+  const sp = statPointsSpent(op), sk = skillPointsSpent(op), eb = ebSpent(op);
+  if (sp > tune.stat_points) errs.push(`STAT points over by ${sp - tune.stat_points}`);
+  if (sk > tune.skill_points) errs.push(`Skill points over by ${sk - tune.skill_points}`);
+  if (eb > tune.starting_eb) errs.push(`Over budget by ${eb - tune.starting_eb}eb`);
+  for (const b of BASIC_SKILLS) if ((op.skills[b] || 0) < tune.basic_skill_min)
+    errs.push(`${b} below the Basic Skill minimum`);
+  for (const s of STATS) {
+    if (op.stats[s] < tune.stat_min) errs.push(`${s} below ${tune.stat_min}`);
+    if (op.stats[s] > tune.stat_max) errs.push(`${s} above ${tune.stat_max}`);
+  }
+  return errs;
+}
+
+// Turn a saved operative into a unit standing on the board.
+function makeUnit(op, side, gx, gy, facing) {
+  const hp = maxHP(op.stats.BODY, op.stats.WILL);
+  const armorSP = ARMOR[op.armor].sp;
+  const u = {
+    id: 'u' + (nextUnitId++),
+    op, name: op.name, side,
+    gx, gy, facing: facing == null ? (side === 0 ? 1 : 3) : facing, // 0 N, 1 E, 2 S, 3 W
+    stats: op.stats, skills: op.skills, role: op.role, roleRank: op.roleRank,
+    body: op.stats.BODY,
+    hp, maxHp: hp,
+    spBody: armorSP, spHead: armorSP, spBodyMax: armorSP, spHeadMax: armorSP,
+    armor: op.armor, weapon: op.weapon, sidearm: op.sidearm, ammo: op.ammo,
+    mag: WEAPONS[op.weapon].mag || 0,
+    luckPool: op.stats.LUCK,
+    humanity: maxHumanity(op.stats.EMP),
+    injuries: [], deathPenalty: 0, mortal: false, dead: false, down: false,
+    movedSquares: 0, actedThisTurn: false, movedThisTurn: false,
+    grappling: null, grappledBy: null, prone: false,
+    droppedWeapon: false, loseNextAction: false,
+    chassis: op.chassis,
+    anim: 'idle', animT: 0, shake: 0, flash: 0, deathFade: 0,
+    px: gx, py: gy, // drawn position; eases toward gx/gy while a move plays
+  };
+  return u;
+}
+let nextUnitId = 1;
+
+// ---- The roster, kept between rooms in this browser --------------------------------------
+const ROSTER_KEY = 'chrome-anima-roster-v1';
+function loadRoster() {
+  try {
+    const raw = localStorage.getItem(ROSTER_KEY);
+    if (raw) { const r = JSON.parse(raw); if (Array.isArray(r) && r.length) return r; }
+  } catch (e) { /* a file:// page with storage off: the built-in roster stands in */ }
+  return defaultRoster();
+}
+function saveRoster(r) {
+  try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); return true; }
+  catch (e) { return false; }
+}
+// Three ready operatives so a practice can start without building one first.
+function defaultRoster() {
+  const mk = (name, role, chassis, statList, skillList, weapon, armor) => {
+    const op = blankOperative(name);
+    op.role = role; op.chassis = chassis; op.weapon = weapon; op.armor = armor;
+    STATS.forEach((s, i) => op.stats[s] = statList[i]);
+    for (const k in skillList) op.skills[k] = skillList[k];
+    return op;
+  };
+  //            INT REF DEX TECH COOL WILL LUCK MOVE BODY EMP
+  return [
+    mk('Ironclad', 'Solo', 'ironclad',
+       [4,  7,  6,  4,   7,   8,   4,   5,   8,   3],
+       { 'Shoulder Arms': 6, 'Melee Weapon': 4, 'Evasion': 4, 'Athletics': 5, 'Brawling': 6,
+         'Endurance': 5, 'Perception': 4, 'Concentration': 4, 'First Aid': 2, 'Stealth': 2,
+         'Conversation': 2, 'Education': 2, 'Human Perception': 2, 'Persuasion': 2,
+         'Language (Streetslang)': 2, 'Local Expert (Your Home)': 2, 'Tactics': 3 },
+       'Assault Rifle', 'Heavy Armorjack'),
+    mk('Maltine', 'Solo', 'maltine',
+       [4,  8,  8,  4,   6,   6,   5,   7,   7,   3],
+       { 'Handgun': 6, 'Brawling': 6, 'Martial Arts': 4, 'Evasion': 6, 'Athletics': 6,
+         'Stealth': 6, 'Perception': 4, 'Concentration': 3, 'First Aid': 2, 'Education': 2,
+         'Conversation': 2, 'Human Perception': 2, 'Persuasion': 2,
+         'Language (Streetslang)': 2, 'Local Expert (Your Home)': 2, 'Autofire': 3 },
+       'Heavy SMG', 'Light Armorjack'),
+    mk('Shane', 'Solo', 'shane',
+       [7,  8,  6,  5,   7,   7,   4,   6,   5,   4],
+       { 'Shoulder Arms': 6, 'Handgun': 4, 'Evasion': 4, 'Perception': 6, 'Stealth': 5,
+         'Concentration': 5, 'Athletics': 4, 'Tactics': 4, 'First Aid': 2, 'Education': 2,
+         'Conversation': 2, 'Human Perception': 2, 'Persuasion': 2, 'Brawling': 2,
+         'Language (Streetslang)': 2, 'Local Expert (Your Home)': 2, 'Criminology': 3 },
+       'Sniper Rifle', 'Kevlar'),
+  ];
+}
+
+// ============================================================================================
+// 4. ROOMS - the model, the default plate, and the files
+// ============================================================================================
+
+function blankRoom(w, h, name) {
+  const tiles = [];
+  for (let y = 0; y < h; y++) {
+    const row = [];
+    for (let x = 0; x < w; x++) row.push({ t: 'plain', e: 0, prop: null });
+    tiles.push(row);
+  }
+  return { name: name || 'Untitled Room', w, h, tiles, starts: { 0: [], 1: [] }, version: 1 };
+}
+
+// The plate the game opens on: a Via dei Fornaci courtyard, concrete with a raised block.
+function defaultRoom() {
+  const w = tune.default_room_w, h = tune.default_room_h;
+  const r = blankRoom(w, h, 'Via dei Fornaci - courtyard');
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const t = r.tiles[y][x];
+    if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { t.t = 'wall'; t.e = 2; continue; }
+    // a raised marble dais through the middle, two steps up
+    if (y >= 5 && y <= 6 && x >= 3 && x <= w - 4) { t.t = 'stone'; t.e = 2; }
+    else if (y === 4 && x >= 3 && x <= w - 4) { t.t = 'stone'; t.e = 1; }
+    else if (y === 7 && x >= 3 && x <= w - 4) { t.t = 'stone'; t.e = 1; }
+    // rubble in two corners
+    else if ((x <= 3 && y >= h - 4) || (x >= w - 4 && y <= 3)) { t.t = 'rubble'; }
+  }
+  const put = (x, y, kind) => { if (r.tiles[y] && r.tiles[y][x]) r.tiles[y][x].prop = newProp(kind); };
+  put(3, 2, 'crate'); put(4, 2, 'crate'); put(3, 3, 'barrier');
+  put(w - 4, h - 3, 'crate'); put(w - 5, h - 3, 'barrier'); put(w - 4, h - 4, 'crate');
+  put(2, 5, 'pillar'); put(w - 3, 6, 'pillar');
+  put(6, 9, 'server'); put(7, 2, 'barrel');
+  r.starts[0] = [[2, h - 2], [3, h - 2], [4, h - 3]];
+  r.starts[1] = [[w - 3, 1], [w - 4, 1], [w - 5, 2]];
+  return r;
+}
+
+function newProp(kind) {
+  const p = PROPS[kind];
+  const hp = COVER_HP[p.material][p.thick ? 0 : 1];
+  return { kind, hp, maxHp: hp, destroyed: false };
+}
+
+function tileAt(room, x, y) {
+  if (x < 0 || y < 0 || x >= room.w || y >= room.h) return null;
+  return room.tiles[y][x];
+}
+function roomToJSON(room) { return JSON.stringify(room, null, 1); }
+function roomFromJSON(txt) {
+  const r = JSON.parse(txt);
+  if (!r || !r.tiles || !r.w || !r.h) throw new Error('not a room file');
+  // fill anything an older file is missing
+  for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+    const t = r.tiles[y][x];
+    if (!t.t) t.t = 'plain';
+    if (t.e == null) t.e = 0;
+    if (t.prop && t.prop.hp == null) t.prop = newProp(t.prop.kind);
+  }
+  if (!r.starts) r.starts = { 0: [], 1: [] };
+  return r;
+}
+
+// Saving is a download; re-opening is a file the person picks. No server anywhere.
+function downloadText(filename, text) {
+  try {
+    const blob = new Blob([text], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    return true;
+  } catch (e) { return false; }
+}
+function openTextFile(cb) {
+  const input = document.getElementById('files');
+  input.value = '';
+  input.onchange = () => {
+    const f = input.files && input.files[0];
+    if (!f) return;
+    const fr = new FileReader();
+    fr.onload = () => cb(String(fr.result), f.name);
+    fr.readAsText(f);
+  };
+  input.click();
+}
+// Rooms also sit in this browser, so Rooms has something to list without a file.
+const ROOMS_KEY = 'chrome-anima-rooms-v1';
+function loadRooms() {
+  try {
+    const raw = localStorage.getItem(ROOMS_KEY);
+    if (raw) { const r = JSON.parse(raw); if (Array.isArray(r)) return r; }
+  } catch (e) { /* storage off */ }
+  return [];
+}
+function saveRooms(list) {
+  try { localStorage.setItem(ROOMS_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+}
+
+// ============================================================================================
+// 5. THE TACTICAL LAYER - Vandal Hearts rules over the RED engine
+// ============================================================================================
+
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // N E S W, in facing order
+const DIR_NAME = ['N', 'E', 'S', 'W'];
+
+function unitAt(g, x, y) { return g.units.find(u => !u.dead && !u.removed && u.gx === x && u.gy === y) || null; }
+function metresBetween(a, b) {
+  return Math.hypot(a.gx - b.gx, a.gy - b.gy) * tune.tile_metres;
+}
+function squaresBetween(a, b) { return Math.abs(a.gx - b.gx) + Math.abs(a.gy - b.gy); }
+
+// 3. Orthogonal movement only (the Vandal Hearts reference), MOVE squares, split allowed,
+//    elevation steps over climb_steps block the step, enemies block, allies are passed through.
+function reachable(g, u) {
+  const room = g.room;
+  const budget = effStat(u, 'MOVE') - u.movedSquares;
+  const out = new Map();
+  if (budget <= 0 || u.prone) return out;
+  const key = (x, y) => y * room.w + x;
+  const start = { x: u.gx, y: u.gy, c: 0 };
+  out.set(key(u.gx, u.gy), { x: u.gx, y: u.gy, cost: 0, from: null });
+  const q = [start];
+  while (q.length) {
+    const cur = q.shift();
+    for (let dir = 0; dir < 4; dir++) {
+      const nx = cur.x + DIRS[dir][0], ny = cur.y + DIRS[dir][1];
+      const t = tileAt(room, nx, ny);
+      if (!t) continue;
+      const terr = TERRAIN[t.t];
+      if (!terr.walk) continue;
+      const from = tileAt(room, cur.x, cur.y);
+      if (Math.abs(t.e - from.e) > tune.climb_steps) continue;         // too steep
+      if (t.prop && !t.prop.destroyed && PROPS[t.prop.kind].blocksLos) continue; // a pillar fills the square
+      const occ = unitAt(g, nx, ny);
+      if (occ && occ.side !== u.side) continue;                         // enemies block
+      const stepCost = terr.cost || 1;
+      const cost = cur.c + stepCost;
+      if (cost > budget) continue;
+      const k = key(nx, ny);
+      if (out.has(k) && out.get(k).cost <= cost) continue;
+      out.set(k, { x: nx, y: ny, cost, from: key(cur.x, cur.y) });
+      q.push({ x: nx, y: ny, c: cost });
+    }
+  }
+  // a unit may not finish its move on an occupied square
+  for (const [k, v] of Array.from(out)) {
+    const occ = unitAt(g, v.x, v.y);
+    if (occ && occ !== u) out.delete(k);
+  }
+  return out;
+}
+function pathTo(g, u, reach, tx, ty) {
+  const key = (x, y) => y * g.room.w + x;
+  const path = [];
+  let k = key(tx, ty);
+  while (k != null && reach.has(k)) {
+    const n = reach.get(k);
+    path.unshift([n.x, n.y]);
+    k = n.from;
+  }
+  return path;
+}
+
+// 4.4 Cover is binary: a solid prop or a wall square on the line breaks line of sight.
+function lineOfSight(g, a, b) {
+  const room = g.room;
+  let x0 = a.gx, y0 = a.gy, x1 = b.gx, y1 = b.gy;
+  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx - dy, blockers = [];
+  const hiA = tileAt(room, a.gx, a.gy).e, hiB = tileAt(room, b.gx, b.gy).e;
+  while (!(x0 === x1 && y0 === y1)) {
+    const e2 = 2 * err;
+    if (e2 > -dy) { err -= dy; x0 += sx; }
+    if (e2 < dx) { err += dx; y0 += sy; }
+    if (x0 === x1 && y0 === y1) break;
+    const t = tileAt(room, x0, y0);
+    if (!t) return { clear: false, blockers };
+    // Shooting from high ground looks over low cover.
+    const eyeline = Math.max(hiA, hiB);
+    if (TERRAIN[t.t].solid && t.e >= eyeline) return { clear: false, blockers, wall: true };
+    if (t.prop && !t.prop.destroyed) {
+      const p = PROPS[t.prop.kind];
+      if (p.blocksLos && t.e >= eyeline) return { clear: false, blockers, prop: t.prop, px: x0, py: y0 };
+      blockers.push({ prop: t.prop, x: x0, y: y0 });   // low cover the shot may still clip
+    }
+  }
+  return { clear: true, blockers };
+}
+
+// 5.1 Which face is being attacked: front, side or back.
+function attackFace(target, from) {
+  const dx = from.gx - target.gx, dy = from.gy - target.gy;
+  const f = DIRS[target.facing];
+  const dot = f[0] * dx + f[1] * dy;
+  const cross = Math.abs(f[0] * dy - f[1] * dx);
+  if (dot > 0 && Math.abs(dot) >= cross) return 'front';
+  if (dot < 0 && Math.abs(dot) >= cross) return 'back';
+  return 'side';
+}
+// The Vandal Hearts block layer: facing, DEX, terrain and elevation.
+function blockChance(g, target, attacker) {
+  if (target.injuries.some(i => i.noDodge)) return 0;
+  const face = attackFace(target, attacker);
+  let c = face === 'front' ? tune.block_front : face === 'back' ? tune.block_back : tune.block_side;
+  c += effStat(target, 'DEX') * tune.block_per_dex;
+  const t = tileAt(g.room, target.gx, target.gy);
+  if (t) c += TERRAIN[t.t].block;
+  const ta = tileAt(g.room, attacker.gx, attacker.gy);
+  if (ta && t) {
+    const diff = ta.e - t.e;
+    if (diff > 0) c -= diff * tune.high_ground_block;
+  }
+  if (target.prone) c -= 10;
+  return Math.max(0, Math.min(90, Math.round(c)));
+}
+function elevationBonus(g, attacker, target) {
+  const ta = tileAt(g.room, attacker.gx, attacker.gy), tt = tileAt(g.room, target.gx, target.gy);
+  if (!ta || !tt) return 0;
+  const diff = ta.e - tt.e;
+  return diff > 0 ? diff * tune.high_ground_damage : 0;
+}
+
+// ---- The attack. Everything the HUD shows comes out of this one call. --------------------
+// mode: 'single' | 'aimed-head' | 'aimed-leg' | 'autofire' | 'shells' | 'suppress' | 'melee' | 'brawl' | 'blast'
+function resolveAttack(g, att, def, mode, opts = {}) {
+  const log = { attacker: att.name, defender: def ? def.name : null, mode, lines: [] };
+  const w = WEAPONS[att.weapon];
+  const metres = def ? metresBetween(att, def) : 0;
+  log.metres = Math.round(metres * 10) / 10;
+
+  if (att.droppedWeapon && mode !== 'brawl') {
+    log.lines.push(`${att.name} has no weapon in hand - only Brawling is left.`);
+    log.failed = true; return log;
+  }
+
+  // --- the attack check ---------------------------------------------------------------
+  let check, dv = null, hit = false, dodged = false;
+  const luck = opts.luck || 0;
+  if (luck > 0) att.luckPool = Math.max(0, att.luckPool - luck);
+
+  if (mode === 'melee' || mode === 'brawl') {
+    const skillName = mode === 'brawl' ? 'Brawling' : w.skill;
+    const mods = actionMods(att, 'melee') + (opts.mods || 0);
+    check = skillCheck(effStat(att, 'DEX'), skillLevel(att, skillName), mods, luck);
+    const defCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def, 'melee'));
+    log.defenderCheck = defCheck;
+    hit = opposed(check, defCheck);                     // 4.3 the defender wins ties
+    log.dvLabel = `vs ${def.name} DEX ${effStat(def, 'DEX')} + Evasion ${skillLevel(def, 'Evasion')} + 1d10 = ${defCheck.total}`;
+  } else if (mode === 'autofire') {
+    dv = autofireDV(att.weapon, metres);
+    if (dv == null) { log.lines.push('Out of autofire range for this weapon.'); log.failed = true; return log; }
+    const mods = actionMods(att, 'ranged') + (opts.mods || 0);
+    check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Autofire'), mods, luck);
+    hit = beatsDV(check, dv);
+    log.dvLabel = `vs Autofire DV ${dv} at ${log.metres}m`;
+  } else if (mode === 'shells') {
+    dv = 13;                                            // 4.2 shotgun shells: flat DV13
+    const mods = actionMods(att, 'ranged') + (opts.mods || 0);
+    check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Shoulder Arms'), mods, luck);
+    hit = beatsDV(check, dv);
+    log.dvLabel = `vs DV13 (shotgun shells, everything within ${tune.shotgun_shell_range_m}m in front)`;
+  } else {
+    // single shot, aimed shot, or a blast weapon
+    dv = rangeDV(att.weapon, metres);
+    if (dv == null) { log.lines.push(`Out of range: ${log.metres}m is beyond this weapon.`); log.failed = true; return log; }
+    let mods = actionMods(att, 'ranged') + (opts.mods || 0);
+    if (mode === 'aimed-head' || mode === 'aimed-leg') mods -= 8;     // 4.1 Aimed Shot
+    // 4.2 a defender with REF 8+ may dodge instead of standing against the range DV
+    const canDodge = def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
+    check = skillCheck(effStat(att, 'REF'), skillLevel(att, w.skill), mods, luck);
+    if (canDodge && opts.dodge !== false) {
+      const dodgeCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def, 'melee'));
+      log.defenderCheck = dodgeCheck;
+      hit = opposed(check, dodgeCheck);
+      dodged = !hit;
+      log.dvLabel = `vs ${def.name} dodging: DEX ${effStat(def, 'DEX')} + Evasion ${skillLevel(def, 'Evasion')} + 1d10 = ${dodgeCheck.total} (REF ${effStat(def, 'REF')})`;
+    } else {
+      hit = beatsDV(check, dv);
+      log.dvLabel = `vs Range DV ${dv} at ${log.metres}m`;
+    }
+  }
+  log.check = check; log.dv = dv; log.hit = hit; log.dodged = dodged;
+  log.lines.push(`${att.name}: ${check.base} + 1d10(${check.nat}${check.bonus ? (check.bonus > 0 ? '+' + check.bonus : String(check.bonus)) : ''})` +
+    `${check.mods ? ' ' + (check.mods > 0 ? '+' : '') + check.mods : ''}${check.luck ? ' +LUCK' + check.luck : ''} = ${check.total} ${log.dvLabel}`);
+  if (check.crit === 'success') log.lines.push('Critical Success: the natural 10 exploded.');
+  if (check.crit === 'failure') log.lines.push('Critical Failure: the natural 1 took a die away.');
+
+  if (!hit) {
+    log.lines.push(dodged ? `${def.name} dodged.` : 'Miss.');
+    logEvent('attack', { att: att.name, def: def && def.name, hit: false });
+    return log;
+  }
+
+  // --- ammunition and the line ----------------------------------------------------------
+  const ammo = AMMO[att.ammo] || AMMO.Basic;
+  const halfSP = (mode === 'melee');                     // 4.3 melee ignores half the SP
+  const dmgOpts = {
+    ap: !!ammo.ap, noCrit: !!ammo.noCrit, noAblate: !!ammo.noAblate, halfSP,
+    location: mode === 'aimed-head' ? 'head' : 'body',
+    aimedHead: mode === 'aimed-head',
+    flatBonus: def ? elevationBonus(g, att, def) : 0,
+  };
+  if (dmgOpts.flatBonus) log.lines.push(`High ground: +${dmgOpts.flatBonus} damage before armour.`);
+
+  // --- damage ---------------------------------------------------------------------------
+  const targets = [];
+  if (mode === 'shells') {
+    for (const o of g.units) {
+      if (o.dead || o.removed || o === att) continue;
+      if (metresBetween(att, o) > tune.shotgun_shell_range_m) continue;
+      const face = attackFace(att, o);                  // "in front of" the shooter
+      const dx = o.gx - att.gx, dy = o.gy - att.gy;
+      const f = DIRS[att.facing];
+      if (f[0] * dx + f[1] * dy <= 0) continue;
+      targets.push(o);
+    }
+    const dice = roll(3, 6);                             // 4.2 3d6, rolled once for everyone
+    log.sharedDice = dice;
+    for (const o of targets) log.results = (log.results || []).concat([[o, applyDamage(o, dice.slice(), dmgOpts)]]);
+  } else if (mode === 'blast') {
+    const cx = opts.tx != null ? opts.tx : def.gx, cy = opts.ty != null ? opts.ty : def.gy;
+    const dice = roll(w.dice, 6);                        // 4.2 rolled once for the whole area
+    log.sharedDice = dice;
+    for (const o of g.units) {
+      if (o.dead || o.removed) continue;
+      if (Math.abs(o.gx - cx) > tune.explosive_radius_sq || Math.abs(o.gy - cy) > tune.explosive_radius_sq) continue;
+      targets.push(o);
+      log.results = (log.results || []).concat([[o, applyDamage(o, dice.slice(), dmgOpts)]]);
+    }
+    log.centre = [cx, cy];
+  } else if (mode === 'autofire') {
+    const margin = check.total - dv;
+    const cap = w.range === 'SMG' ? tune.autofire_max_smg : tune.autofire_max_ar;
+    const mult = Math.max(1, Math.min(margin, cap));     // 4.2 2d6 x min(margin, max)
+    const base = roll(2, 6);
+    log.autofire = { margin, cap, mult, base };
+    log.lines.push(`Autofire: margin ${margin}, capped at ${cap} - 2d6(${base.join('+')}) x ${mult}.`);
+    const res = applyDamage(def, base, Object.assign({}, dmgOpts, {
+      forcedTotal: sum(base) * mult,   // 2d6 x margin
+      critDice: base,                  // only the base 2d6 can show the double 6
+    }));
+    targets.push(def);
+    log.results = [[def, res]];
+  } else {
+    const diceN = (mode === 'brawl')
+      ? brawlDice(effStat(att, 'BODY'), false)
+      : w.dice;
+    const dice = roll(diceN, 6);
+    const res = applyDamage(def, dice, dmgOpts);
+    targets.push(def);
+    log.results = [[def, res]];
+  }
+
+  // --- report each result ----------------------------------------------------------------
+  for (const [o, res] of (log.results || [])) {
+    const blockRoll = rng() * 100;
+    const bc = blockChance(g, o, att);
+    let line = `${o.name}: ${res.dice.join('+')} = ${res.rolled}`;
+    if (res.flatBonus) line += ` +${res.flatBonus}`;
+    line += ` - SP${res.sp}`;
+    if (res.headMultiplier) line += ` x${res.headMultiplier} (head)`;
+    line += ` -> ${res.toHP} HP`;
+    if (res.ablated) line += `, armour ablates ${res.ablated}`;
+    log.lines.push(line);
+    if (res.crit) {
+      log.lines.push(`CRITICAL INJURY (${res.sixes} sixes): +${res.critBonus} straight to HP.`);
+      for (const inj of res.injuries) log.lines.push(`  ${inj.location === 'head' ? 'Head' : 'Body'} 2d6=${inj.roll}: ${inj.name} - ${inj.effect}`);
+    }
+    log.lines.push(`  ${o.name} ${res.hpBefore} -> ${res.hpAfter} HP (${stateLabel(res.state)})`);
+    o.flash = 0.35; o.shake = tune.hit_shake;
+    if (res.toHP > 0) spawnBlood(o, res.toHP);
+    if (o.hp < 1) {
+      o.down = true;
+      log.lines.push(`  ${o.name} is MORTALLY WOUNDED - a Death Save at the start of each of its turns.`);
+      spawnBlood(o, 20);
+    }
+    logEvent('damage', { def: o.name, toHP: res.toHP, crit: !!res.crit, hp: o.hp });
+  }
+
+  // 5.2 / 4.3 a melee survivor counter-attacks
+  if (tune.counter_enabled && (mode === 'melee' || mode === 'brawl') && def && !def.down && !def.dead && !opts.isCounter) {
+    log.lines.push(`${def.name} survives and counter-attacks.`);
+    const counter = resolveAttack(g, def, att, WEAPONS[def.weapon].type === 'melee' ? 'melee' : 'brawl', { isCounter: true });
+    log.counter = counter;
+  }
+  return log;
+}
+
+function stateLabel(s) {
+  return s === 'mortal' ? 'Mortally Wounded' : s === 'serious' ? 'Seriously Wounded'
+    : s === 'light' ? 'Lightly Wounded' : 'unhurt';
+}
+
+// ============================================================================================
+// 6. SPRITES - your sheets, sliced to 80x64 cells
+//    320x384 RGBA, 4 columns x 6 rows. Rows 1-3 front view, rows 4-6 back view;
+//    each triplet is idle / walk / fire. Anchored to the cell baseline at y=60.
+// ============================================================================================
+
+const SHEET = { cols: 4, rows: 6, cw: 80, ch: 64, baseline: 60 };
+const ANIM_ROW = { front: { idle: 0, walk: 1, fire: 2 }, back: { idle: 3, walk: 4, fire: 5 } };
+const sprites = {};         // chassis id -> { img, ok, tex }
+let spritesPending = 0, spritesFailed = [];
+
+function loadSprites() {
+  for (const c of CHASSIS) {
+    const img = new Image();
+    sprites[c.id] = { img, ok: false, id: c.id, label: c.label };
+    spritesPending++;
+    img.onload = () => { sprites[c.id].ok = true; spritesPending--; buildSpriteTexture(c.id); };
+    img.onerror = () => { spritesPending--; spritesFailed.push(c.id); };
+    const baked = window.SPRITE_DATA && window.SPRITE_DATA[c.id];
+    img.src = baked || c.file;   // baked: a file:// page cannot texture a PNG read from disk
+  }
+}
+// One texture per chassis; the shader picks the cell. Point filtering keeps the pixels hard.
+function buildSpriteTexture(id) {
+  if (!window.THREE) return;
+  const s = sprites[id];
+  const tex = new THREE.Texture(s.img);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  s.tex = tex;
+}
+// Which sheet row and whether the sprite must be mirrored, for a unit's facing under the
+// current camera turn. Front + back + a horizontal flip covers all four facings.
+function spriteCell(u, camTurn, animName, frame) {
+  const rel = ((u.facing - camTurn) % 4 + 4) % 4;   // facing relative to the camera
+  // The camera sits south of the board at turn 0 and looks north, so:
+  //   rel 0 = facing away  -> the back sheet
+  //   rel 2 = facing the camera, rel 1 = profile right -> the front sheet
+  //   rel 3 = profile left -> the front sheet, mirrored
+  // Two sheets cannot tell rel 1 from rel 2 apart; the tile chevron carries the true facing.
+  const view = rel === 0 ? 'back' : 'front';
+  const mirror = rel === 3;
+  const row = ANIM_ROW[view][animName] != null ? ANIM_ROW[view][animName] : ANIM_ROW[view].idle;
+  const col = ((frame % SHEET.cols) + SHEET.cols) % SHEET.cols;
+  return { row, col, mirror };
+}
+
+// ============================================================================================
+// 7. THE 3D LAYER - PS1 presentation with three.js
+// ============================================================================================
+
+const glCanvas = document.getElementById('gl');
+let renderer = null, scene3 = null, camera3 = null, boardGroup = null, spriteGroup = null, fxGroup = null;
+let GL_W = 640, GL_H = 360;              // the low internal resolution that makes the PS1 pixels
+let camTurn = 0, camTurnTarget = 0, camTurnAnim = 0, camTilt = tune.cam_tilt_deg;
+let glReady = false, glError = null;
+
+function initGL() {
+  if (!window.THREE) { glError = 'three.js did not load'; return; }
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: false, alpha: false });
+  } catch (e) { glError = 'WebGL unavailable: ' + e.message; return; }
+  renderer.setPixelRatio(CHEAP ? 0.5 : 1);
+  renderer.shadowMap.enabled = false;              // PS1 had none, and CHEAP forbids them
+  renderer.setSize(GL_W, GL_H, false);
+  scene3 = new THREE.Scene();
+  scene3.background = new THREE.Color(0x0b0d12);
+  scene3.fog = new THREE.FogExp2(0x0b0d12, tune.fog_density);
+  camera3 = new THREE.PerspectiveCamera(42, GL_W / GL_H, 0.5, 220);
+  const amb = new THREE.AmbientLight(0xb9bdc4, 1.45);   // neutral concrete, not blue sludge
+  scene3.add(amb);
+  const key = new THREE.DirectionalLight(0xfff0dd, 1.35);
+  key.position.set(6, 12, 4);
+  scene3.add(key);
+  const scarlet = new THREE.PointLight(0xff2b4a, 1.1, 26);
+  scarlet.position.set(-6, 3.5, 7); scene3.add(scarlet);
+  const cobalt = new THREE.PointLight(0x2b6bff, 1.1, 26);
+  cobalt.position.set(7, 3.5, -6); scene3.add(cobalt);
+  boardGroup = new THREE.Group(); scene3.add(boardGroup);
+  spriteGroup = new THREE.Group(); scene3.add(spriteGroup);
+  fxGroup = new THREE.Group(); scene3.add(fxGroup);
+  glReady = true;
+}
+
+// A dithered, point-filtered ground texture per terrain kind: the PS1 look, made in code.
+const terrainTex = {};
+function makeTerrainTexture(kind) {
+  if (terrainTex[kind]) return terrainTex[kind];
+  const S = 32;
+  const c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d');
+  const base = TERRAIN[kind].colour;
+  const r = (base >> 16) & 255, g = (base >> 8) & 255, b = base & 255;
+  x.fillStyle = `rgb(${r},${g},${b})`; x.fillRect(0, 0, S, S);
+  // ordered 4x4 Bayer dither, the signature PS1 banding
+  const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const img = x.getImageData(0, 0, S, S);
+  for (let py = 0; py < S; py++) for (let px = 0; px < S; px++) {
+    const i = (py * S + px) * 4;
+    const th = (bayer[(py % 4) * 4 + (px % 4)] / 16 - 0.5) * 34 * tune.dither_strength;
+    const n = (((px * 7 + py * 13) % 11) - 5) * 1.6;      // fixed grain, no rng: the look is stable
+    img.data[i] = Math.max(0, Math.min(255, r + th + n));
+    img.data[i + 1] = Math.max(0, Math.min(255, g + th + n));
+    img.data[i + 2] = Math.max(0, Math.min(255, b + th + n));
+  }
+  x.putImageData(img, 0, 0);
+  // grout lines so the grid reads
+  x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1;
+  x.strokeRect(0.5, 0.5, S - 1, S - 1);
+  const tex = new THREE.CanvasTexture(c);
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  terrainTex[kind] = tex;
+  return tex;
+}
+
+// PS1 vertex jitter: positions snap to a coarse grid in clip space.
+// Snap the finished clip position to a coarse grid. This runs AFTER <project_vertex>, which
+// must stay: it defines mvPosition, and every chunk after it (fog, lighting) reads that.
+const JITTER_CHUNK = `
+  #include <project_vertex>
+  {
+    float snap = max(4.0, uJitter * 110.0);
+    vec2 jg = gl_Position.xy / gl_Position.w;
+    jg = floor(jg * snap) / snap;
+    gl_Position.xy = jg * gl_Position.w;
+  }
+`;
+function jitterMaterial(map, opts = {}) {
+  const m = new THREE.MeshLambertMaterial(Object.assign({ map }, opts));
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uJitter = { get value() { return 1.0 / Math.max(0.15, tune.vertex_jitter + 0.0001); } };
+    sh.vertexShader = 'uniform float uJitter;\n' +
+      sh.vertexShader.replace('#include <project_vertex>', JITTER_CHUNK);
+  };
+  return m;
+}
+
+const TILE = 1;                                   // world units across one grid square
+function worldX(gx, room) { return (gx - (room.w - 1) / 2) * TILE; }
+function worldZ(gy, room) { return (gy - (room.h - 1) / 2) * TILE; }
+function tileTop(room, gx, gy) {
+  const t = tileAt(room, gx, gy);
+  return (t ? t.e : 0) * tune.elev_step_height;
+}
+
+// Rebuild the board meshes. Called when the room changes, never every frame.
+let boardKey = '';
+function buildBoard(room, force) {
+  if (!glReady) return;
+  const key = JSON.stringify([room.w, room.h, room.tiles.map(r => r.map(t => t.t + t.e + (t.prop ? t.prop.kind + (t.prop.destroyed ? 'x' : '') : '')).join(''))]);
+  if (key === boardKey && !force) return;
+  boardKey = key;
+  while (boardGroup.children.length) {
+    const c = boardGroup.children.pop();
+    if (c.geometry) c.geometry.dispose();
+  }
+  const geo = new THREE.BoxGeometry(TILE, 1, TILE);
+  for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
+    const t = room.tiles[y][x];
+    const h = Math.max(0.25, t.e * tune.elev_step_height + 0.25);
+    const mesh = new THREE.Mesh(geo, jitterMaterial(makeTerrainTexture(t.t)));
+    mesh.position.set(worldX(x, room), h / 2 - 0.25, worldZ(y, room));
+    mesh.scale.set(1, h, 1);
+    boardGroup.add(mesh);
+    if (t.prop && !t.prop.destroyed) boardGroup.add(makePropMesh(t.prop, x, y, room));
+  }
+}
+function makePropMesh(prop, x, y, room) {
+  const p = PROPS[prop.kind];
+  const top = tileTop(room, x, y);
+  let mesh;
+  const col = { Wood: 0x7a5a32, Concrete: 0x8d8d86, Stone: 0xcfc8b4, Steel: 0x6f7a86, 'Bulletproof Glass': 0x7fd4e8 }[p.material] || 0x888888;
+  const mat = new THREE.MeshLambertMaterial({ color: col, transparent: p.material === 'Bulletproof Glass', opacity: p.material === 'Bulletproof Glass' ? 0.45 : 1 });
+  if (prop.kind === 'pillar') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, p.h, 7), mat);
+  else if (prop.kind === 'barrel') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, p.h, 8), mat);
+  else if (prop.kind === 'server') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, p.h, 0.5), mat);
+  else if (prop.kind === 'glass') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, p.h, 0.14), mat);
+  else if (prop.kind === 'barrier') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, p.h, 0.42), mat);
+  else mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, p.h, 0.72), mat);
+  mesh.position.set(worldX(x, room), top + p.h / 2, worldZ(y, room));
+  return mesh;
+}
+
+// ---- Tile highlights: blue for reach, red for the shot, as Vandal Hearts -----------------
+let highlightGroup = null;
+let highlightKey = '';
+function drawHighlights(room, cells) {
+  if (!glReady) return;
+  const key = cells.map(c => `${c.x},${c.y},${c.colour},${c.opacity}`).join('|');
+  if (key === highlightKey && highlightGroup) return;
+  highlightKey = key;
+  if (highlightGroup) {
+    scene3.remove(highlightGroup);
+    highlightGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  }
+  highlightGroup = new THREE.Group();
+  const geo = new THREE.PlaneGeometry(TILE * 0.94, TILE * 0.94);
+  for (const c of cells) {
+    const mat = new THREE.MeshBasicMaterial({ color: c.colour, transparent: true, opacity: c.opacity || 0.42, depthWrite: false });
+    const m = new THREE.Mesh(geo, mat);
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(worldX(c.x, room), tileTop(room, c.x, c.y) + 0.035, worldZ(c.y, room));
+    highlightGroup.add(m);
+  }
+  scene3.add(highlightGroup);
+}
+
+// ---- Unit billboards ----------------------------------------------------------------------
+const unitMeshes = new Map();
+function syncUnitMeshes(g) {
+  if (!glReady) return;
+  const seen = new Set();
+  for (const u of g.units) {
+    if (u.removed) continue;
+    seen.add(u.id);
+    let rec = unitMeshes.get(u.id);
+    if (!rec) {
+      const s = sprites[u.chassis];
+      const own = s && s.tex ? s.tex.clone() : null;   // per unit: offset and repeat are per-texture
+      if (own) own.needsUpdate = true;
+      const mat = new THREE.MeshBasicMaterial({
+        map: own, transparent: true, alphaTest: 0.5,
+        color: 0xffffff, depthWrite: true, side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      if (!mat.map) mat.color = new THREE.Color(u.side === 0 ? 0xff2b4a : 0x2b6bff);
+      const geo = new THREE.PlaneGeometry(1, 1);
+      const mesh = new THREE.Mesh(geo, mat);
+      // the team ring under the feet, so the sides read at a glance
+      const ringGeo = new THREE.RingGeometry(0.3, 0.44, 16);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: u.side === 0 ? 0xff2b4a : 0x2b6bff, transparent: true, opacity: 0.85,
+        side: THREE.DoubleSide, depthWrite: false,
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      // the facing chevron: the sprite only has two views, so the tile says which way it looks
+      const chevGeo = new THREE.ConeGeometry(0.13, 0.3, 3);
+      const chev = new THREE.Mesh(chevGeo, new THREE.MeshBasicMaterial({
+        color: u.side === 0 ? 0xffd0d8 : 0xd0e0ff, depthWrite: false, transparent: true, opacity: 0.95,
+      }));
+      chev.rotation.x = Math.PI / 2;
+      scene3.add(mesh); scene3.add(ring); scene3.add(chev);
+      rec = { mesh, ring, chev, mat, texFor: own ? u.chassis : null };
+      unitMeshes.set(u.id, rec);
+    }
+    updateUnitMesh(g, u, rec);
+  }
+  for (const [id, rec] of Array.from(unitMeshes)) {
+    if (!seen.has(id)) {
+      scene3.remove(rec.mesh); scene3.remove(rec.ring); scene3.remove(rec.chev);
+      rec.mesh.geometry.dispose();
+      unitMeshes.delete(id);
+    }
+  }
+}
+function updateUnitMesh(g, u, rec) {
+  const room = g.room;
+  const s = sprites[u.chassis];
+  const scale = tune.sprite_scale;
+  const cellAspect = SHEET.cw / SHEET.ch;
+  rec.mesh.scale.set(scale * cellAspect, scale, 1);
+  const top = tileTop(room, Math.round(u.px), Math.round(u.py));
+  const shake = u.shake > 0 ? (rng() - 0.5) * 0.14 : 0;
+  const x = worldX(u.px, room) + shake, z = worldZ(u.py, room);
+  // the billboard's bottom edge sits on the tile: the sheet's baseline is y=60 of 64
+  // The plane is `scale` tall and holds the whole 64px cell; the feet sit at y=60 of 64, so
+  // they are (64-60)/64 of the height up from the plane's bottom edge.
+  const footFrac = SHEET.baseline / SHEET.ch;
+  rec.mesh.position.set(x, top + scale * 0.5 - scale * (1 - footFrac), z);
+  rec.mesh.rotation.y = camYaw();
+  rec.ring.position.set(x, top + 0.04, z);
+  const f = DIRS[u.facing];
+  rec.chev.position.set(x + f[0] * 0.42, top + 0.06, z + f[1] * 0.42);
+  // cone points +Y; rotation.x=90deg sends it to +Z, then rotation.z aims it in the XZ plane
+  rec.chev.rotation.z = Math.atan2(-f[0], f[1]);
+  rec.ring.visible = rec.chev.visible = !u.dead;
+  rec.mesh.visible = !u.dead || u.deathFade > 0;
+
+  // the sheet may finish loading after the mesh was made
+  if (s && s.tex && rec.texFor !== u.chassis) {
+    rec.mat.map = s.tex.clone(); rec.mat.map.needsUpdate = true;
+    rec.texFor = u.chassis; rec.mat.needsUpdate = true;
+  }
+  if (rec.mat.map) {
+    const frame = Math.floor(u.animT * tune.anim_fps);
+    const cell = spriteCell(u, camTurn, u.anim, frame);
+    const tex = rec.mat.map;
+    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.repeat.set((cell.mirror ? -1 : 1) / SHEET.cols, 1 / SHEET.rows);
+    tex.offset.set(
+      (cell.col + (cell.mirror ? 1 : 0)) / SHEET.cols,
+      1 - (cell.row + 1) / SHEET.rows);
+  }
+  // scarlet / cobalt rim and the white flash of a hit
+  const team = u.side === 0 ? new THREE.Color(0xffb8c2) : new THREE.Color(0xb8ccff);
+  const c = team.clone().lerp(new THREE.Color(0xffffff), 0.55);
+  if (u.flash > 0) c.lerp(new THREE.Color(0xffffff), Math.min(1, u.flash * 2.4));
+  if (u.down) c.lerp(new THREE.Color(0x60202a), 0.6);
+  rec.mat.color.copy(c);
+  rec.mat.opacity = u.dead ? Math.max(0, u.deathFade) : 1;
+  rec.mat.transparent = true;
+}
+function camYaw() { return camTurnAnim * Math.PI / 2; }
+
+// ---- The blood fountain: the Vandal Hearts KO, drawn in code -----------------------------
+const blood = [];
+function spawnBlood(u, amount) {
+  const n = Math.min(tune.blood_drops, 8 + amount * 3);
+  for (let i = 0; i < n; i++) {
+    blood.push({
+      x: u.px, y: u.py, h: 0.8 + rng() * 0.5,
+      vx: (rng() - 0.5) * 1.6, vy: 2.4 + rng() * 3.2, vz: (rng() - 0.5) * 1.6,
+      life: tune.blood_time * (0.6 + rng() * 0.6), t: 0,
+      size: 0.04 + rng() * 0.07,
+    });
+  }
+}
+let bloodMesh = null, bloodGeo = null;
+function updateBlood(dt, room) {
+  for (let i = blood.length - 1; i >= 0; i--) {
+    const b = blood[i];
+    b.t += dt;
+    if (b.t > b.life) { blood.splice(i, 1); continue; }
+    b.vy -= 9.0 * dt;
+    b.x += b.vx * dt; b.h += b.vy * dt; b.y += b.vz * dt;
+    if (b.h < 0.02) { b.h = 0.02; b.vy = 0; b.vx *= 0.7; b.vz *= 0.7; }
+  }
+  if (!glReady) return;
+  if (!bloodMesh) {
+    bloodGeo = new THREE.BufferGeometry();
+    bloodGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * tune.blood_drops * 4), 3));
+    bloodMesh = new THREE.Points(bloodGeo, new THREE.PointsMaterial({ color: 0xc8102e, size: 3.2, sizeAttenuation: false }));
+    scene3.add(bloodMesh);
+  }
+  const arr = bloodGeo.attributes.position.array;
+  const n = Math.min(blood.length, arr.length / 3);
+  for (let i = 0; i < n; i++) {
+    const b = blood[i];
+    arr[i * 3] = worldX(b.x, room); arr[i * 3 + 1] = b.h; arr[i * 3 + 2] = worldZ(b.y, room);
+  }
+  for (let i = n; i < arr.length / 3; i++) { arr[i * 3 + 1] = -999; }
+  bloodGeo.attributes.position.needsUpdate = true;
+  bloodGeo.setDrawRange(0, Math.max(1, n));
+}
+
+function placeCamera(room, focus) {
+  if (!glReady) return;
+  const yaw = camYaw();
+  const tilt = camTilt * Math.PI / 180;
+  const dist = tune.cam_distance;
+  // follow the cursor, but lean toward the middle of the room so the board stays in frame
+  const fx = focus ? focus.x : (room.w - 1) / 2, fy = focus ? focus.y : (room.h - 1) / 2;
+  const mx = fx * 0.45 + ((room.w - 1) / 2) * 0.55;
+  const my = fy * 0.45 + ((room.h - 1) / 2) * 0.55;
+  const cx = worldX(mx, room);
+  const cz = worldZ(my, room);
+  // the left panel and the log box the board in: pan along the camera's right axis so the
+  // room sits in the gap between them, not under the log
+  const panX = -1.5;
+  const rx = Math.cos(yaw) * panX, rz = -Math.sin(yaw) * panX;
+  camera3.position.set(
+    cx + Math.sin(yaw) * Math.cos(tilt) * dist + rx,
+    Math.sin(tilt) * dist + 1.2,
+    cz + Math.cos(yaw) * Math.cos(tilt) * dist + rz);
+  camera3.lookAt(cx + rx, 0.6, cz + rz);
+  scene3.fog.density = tune.fog_density;
+}
+function renderGL() {
+  if (!glReady) return;
+  renderer.render(scene3, camera3);
+}
+
+// ============================================================================================
+// 8. THE HUD LAYER - 2D over the 3D, in the brief's palette
+// ============================================================================================
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const COL = {
+  bg: '#07080b', panel: 'rgba(10,12,17,0.88)', panelEdge: '#2b3340',
+  ink: '#e6ebf2', dim: '#8d99a9', faint: '#5a6572',
+  scarlet: '#ff2b4a', cobalt: '#2b6bff', green: '#39ff88',
+  gold: '#d9b96a', warn: '#ffb020', concrete: '#4a4e56',
+};
+function fit() {
+  const k = Math.min(innerWidth / W, innerHeight / H);
+  const wrap = document.getElementById('wrap');
+  wrap.style.width = Math.round(W * k) + 'px';
+  wrap.style.height = Math.round(H * k) + 'px';
+  wrap.style.marginTop = Math.max(0, Math.floor((innerHeight - H * k) / 2)) + 'px';
+  const r = k * (devicePixelRatio || 1);
+  canvas.width = Math.round(W * r); canvas.height = Math.round(H * r);
+  canvas.style.width = Math.round(W * k) + 'px'; canvas.style.height = Math.round(H * k) + 'px';
+  ctx.setTransform(r, 0, 0, r, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  GL_W = CHEAP ? 420 : 640; GL_H = Math.round(GL_W * H / W);
+  glCanvas.width = GL_W; glCanvas.height = GL_H;
+  glCanvas.style.width = Math.round(W * k) + 'px';
+  glCanvas.style.height = Math.round(H * k) + 'px';
+  if (renderer) { renderer.setSize(GL_W, GL_H, false); camera3.aspect = GL_W / GL_H; camera3.updateProjectionMatrix(); }
+}
+addEventListener('resize', fit);
+function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+function text(s, x, y, size, c, align = 'center', weight = '') {
+  ctx.fillStyle = c; ctx.font = `${weight} ${size}px ${FONT}`.trim(); ctx.textAlign = align;
+  ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
+}
+function panel(x, y, w, h, edge) {
+  ctx.fillStyle = COL.panel; ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = edge || COL.panelEdge; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+}
+function bar(x, y, w, h, frac, c, back = '#1a1f28') {
+  ctx.fillStyle = back; ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = c; ctx.fillRect(x, y, Math.max(0, Math.min(1, frac)) * w, h);
+  ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+}
+function wrapText(s, max, size) {
+  ctx.font = `${size}px ${FONT}`;
+  const words = String(s).split(' '); const lines = []; let cur = '';
+  for (const w0 of words) {
+    const t = cur ? cur + ' ' + w0 : w0;
+    if (ctx.measureText(t).width > max && cur) { lines.push(cur); cur = w0; } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+// ---- Black ICE, each drawn in code with its own silhouette --------------------------------
+// Every glyph is a distinct outline: nothing here is one shape recoloured.
+function drawICE(name, cx, cy, s, colour) {
+  const g = ctx;
+  g.save(); g.translate(cx, cy); g.scale(s, s);
+  g.strokeStyle = colour; g.lineWidth = 2 / s; g.lineJoin = 'round'; g.lineCap = 'round';
+  g.fillStyle = 'rgba(57,255,136,0.10)';
+  const P = (pts, close) => {
+    g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+    if (close) { g.closePath(); g.fill(); }
+    g.stroke();
+  };
+  switch (name) {
+    case 'Asp': // a coiled snake rearing
+      P([[-14, 16], [-2, 14], [8, 8], [2, 2], [-8, 0], [-4, -8], [6, -12], [14, -8]], false);
+      P([[14, -8], [18, -12], [12, -14], [10, -10]], true);
+      g.beginPath(); g.arc(13, -11, 1.2, 0, 7); g.fill(); break;
+    case 'Giant': // a huge blocky humanoid, arms down
+      P([[-9, -14], [9, -14], [9, -2], [-9, -2]], true);
+      P([[-13, -2], [13, -2], [10, 16], [-10, 16]], true);
+      P([[-13, -1], [-17, 12]], false); P([[13, -1], [17, 12]], false);
+      P([[-5, -10], [-2, -10]], false); P([[2, -10], [5, -10]], false); break;
+    case 'Hellhound': // a lean quadruped, head low, tail up
+      P([[-16, 6], [-10, -2], [2, -4], [12, 0], [16, 2]], false);
+      P([[16, 2], [20, -2], [17, -6], [13, -3]], true);
+      P([[-14, 6], [-15, 16]], false); P([[-8, 5], [-7, 16]], false);
+      P([[6, 2], [7, 16]], false); P([[12, 2], [14, 16]], false);
+      P([[-16, 6], [-22, -4], [-19, -8]], false); break;
+    case 'Kraken': // a bulb with many tentacles
+      P([[-10, -12], [10, -12], [12, 0], [-12, 0]], true);
+      for (let i = -3; i <= 3; i++) {
+        const x = i * 3.6;
+        P([[x, 0], [x + Math.sin(i) * 4, 8], [x - Math.cos(i) * 5, 17]], false);
+      }
+      g.beginPath(); g.arc(-4, -6, 1.6, 0, 7); g.fill();
+      g.beginPath(); g.arc(4, -6, 1.6, 0, 7); g.fill(); break;
+    case 'Liche': // a hooded skull on a robe
+      P([[-10, 18], [-7, -6], [0, -14], [7, -6], [10, 18]], true);
+      P([[-5, -6], [5, -6], [4, 2], [-4, 2]], true);
+      g.beginPath(); g.arc(-2.2, -2.5, 1.3, 0, 7); g.fill();
+      g.beginPath(); g.arc(2.2, -2.5, 1.3, 0, 7); g.fill();
+      P([[-9, 6], [-14, 12]], false); P([[9, 6], [14, 12]], false); break;
+    case 'Raven': // a bird, wings spread
+      P([[0, -8], [5, -2], [3, 10], [-3, 10], [-5, -2]], true);
+      P([[-5, -2], [-20, -10], [-16, 2], [-4, 4]], true);
+      P([[5, -2], [20, -10], [16, 2], [4, 4]], true);
+      P([[0, -8], [1, -13], [6, -12]], false); break;
+    case 'Scorpion': // segmented body, claws, raised sting
+      P([[-8, 8], [8, 8], [10, 0], [-10, 0]], true);
+      P([[10, 0], [15, -4], [18, -12], [13, -16]], false);
+      P([[13, -16], [16, -19], [11, -20], [10, -17]], true);
+      P([[-10, 2], [-18, -2], [-22, -8]], false); P([[-18, -2], [-23, 0]], false);
+      P([[-6, 8], [-9, 16]], false); P([[0, 8], [0, 17]], false); P([[6, 8], [9, 16]], false); break;
+    case 'Skunk': // small quadruped, huge plume tail
+      P([[-10, 8], [-4, 2], [6, 2], [11, 7]], false);
+      P([[11, 7], [15, 4], [13, 1], [10, 3]], true);
+      P([[-10, 8], [-18, 0], [-20, -12], [-12, -16], [-8, -10], [-13, -6], [-11, 2]], false);
+      P([[-6, 8], [-6, 16]], false); P([[2, 8], [2, 16]], false); break;
+    case 'Wisp': // a floating flame-wisp with a trailing tail
+      P([[0, -16], [7, -6], [6, 4], [0, 10], [-6, 4], [-7, -6]], true);
+      P([[0, 10], [2, 16], [-2, 20]], false);
+      g.beginPath(); g.arc(0, -2, 2.4, 0, 7); g.fill(); break;
+    case 'Dragon': // winged serpent, long neck
+      P([[-16, 14], [-6, 10], [2, 2], [4, -8]], false);
+      P([[4, -8], [10, -14], [17, -12], [15, -6], [8, -4]], true);
+      P([[17, -12], [21, -15]], false);
+      P([[0, 0], [-10, -12], [-2, -10], [-6, -18], [4, -6]], true);
+      P([[-16, 14], [-22, 18]], false); break;
+    case 'Killer': // a bladed bipedal figure
+      P([[-6, -14], [6, -14], [5, -4], [-5, -4]], true);
+      P([[-7, -4], [7, -4], [5, 10], [-5, 10]], true);
+      P([[-5, 10], [-7, 18]], false); P([[5, 10], [7, 18]], false);
+      P([[7, -2], [18, -16]], false); P([[-7, -2], [-18, -16]], false);
+      P([[18, -16], [21, -13], [16, -12]], true); break;
+    case 'Sabertooth': // a big cat with two long fangs
+      P([[-18, 10], [-10, 2], [4, 2], [13, 6]], false);
+      P([[13, 6], [19, 1], [17, -5], [11, -2]], true);
+      P([[16, 2], [15, 9]], false); P([[18, 1], [18, 8]], false);
+      P([[-16, 10], [-17, 18]], false); P([[-9, 9], [-9, 18]], false);
+      P([[5, 5], [5, 18]], false); P([[11, 6], [13, 18]], false);
+      P([[-18, 10], [-24, 2], [-21, -2]], false); break;
+    default:
+      P([[-10, 10], [0, -12], [10, 10]], true);
+  }
+  g.restore();
+}
+
+// A unit's sprite, drawn flat on the 2D layer (menus, the roster, the figures board).
+function drawSpriteCell(chassis, row, col, x, y, scale, mirror) {
+  const s = sprites[chassis];
+  if (!s || !s.ok) {
+    // the sheet has not loaded: a drawn stand-in, never a blank box
+    ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
+    ctx.strokeStyle = COL.dim; ctx.lineWidth = 2 / scale;
+    ctx.beginPath(); ctx.arc(0, -22, 7, 0, 7); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -15); ctx.lineTo(0, 4); ctx.moveTo(-9, -8); ctx.lineTo(9, -10);
+    ctx.moveTo(0, 4); ctx.lineTo(-7, 20); ctx.moveTo(0, 4); ctx.lineTo(7, 20); ctx.stroke();
+    ctx.restore();
+    return;
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(mirror ? -scale : scale, scale);
+  ctx.imageSmoothingEnabled = false;
+  // draw the cell so the sheet baseline (y=60) lands on y=0
+  ctx.drawImage(s.img, col * SHEET.cw, row * SHEET.ch, SHEET.cw, SHEET.ch,
+    -SHEET.cw / 2, -SHEET.baseline, SHEET.cw, SHEET.ch);
+  ctx.restore();
+}
+
+// ============================================================================================
+// 9. GAME STATE AND THE TURN LOOP
+// ============================================================================================
+
+let scene, state;
+let roster = [], roomList = [];
+let notice = '', noticeT = 0;
+function say(msg) { notice = msg; noticeT = 4.5; }
+
+function reset() {
+  seed = Number(params.get('seed')) || CONFIG.seed;
+  state = {
+    t: 0, score: 0, gained: '',
+    mode: 'meat',
+    room: defaultRoom(),
+    units: [],
+    side: 0, turnNo: 1,
+    phase: 'select',
+    cursor: { x: 2, y: 2 },
+    sel: null, reach: new Map(), targets: [],
+    log: [], menu: null, menuIndex: 0,
+    anim: null,
+    over: false, winner: null,
+    net: null,
+    luckSpend: 0,
+  };
+}
+
+function startQuickPractice() {
+  state.mode = 'meat';
+  state.room = defaultRoom();
+  state.units = [];
+  nextUnitId = 1;
+  const r = roster.length ? roster : defaultRoster();
+  const starts0 = state.room.starts[0], starts1 = state.room.starts[1];
+  for (let i = 0; i < 3; i++) {
+    const op = r[i % r.length];
+    const a = starts0[i % starts0.length], b = starts1[i % starts1.length];
+    state.units.push(makeUnit(op, 0, a[0], a[1], 0));
+    state.units.push(makeUnit(cloneOp(op, op.name + ' II'), 1, b[0], b[1], 2));
+  }
+  beginPractice();
+}
+function cloneOp(op, name) { const c = JSON.parse(JSON.stringify(op)); c.name = name; return c; }
+
+function beginPractice() {
+  state.side = 0; state.turnNo = 1; state.over = false; state.winner = null;
+  state.phase = 'select'; state.sel = null; state.log = [];
+  state.cursor = { x: state.units[0] ? state.units[0].gx : 2, y: state.units[0] ? state.units[0].gy : 2 };
+  for (const u of state.units) { u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false; }
+  pushLog(`PRACTICE BEGINS - ${state.room.name}`);
+  pushLog(`Side A (scarlet) moves first. Turn 1.`);
+  buildBoard(state.room, true);
+  startTurnFor(0);
+  scene = 'play';
+}
+function pushLog(line) {
+  state.log.push(line);
+  if (state.log.length > 220) state.log.shift();
+}
+
+function sideUnits(side) { return state.units.filter(u => u.side === side && !u.dead && !u.removed); }
+function standing(side) { return sideUnits(side).filter(u => !u.down).length; }
+
+// 5.1 A Mortally Wounded unit rolls a Death Save at the start of its turn.
+function startTurnFor(side) {
+  for (const u of state.units) {
+    if (u.side !== side || u.dead || u.removed) continue;
+    u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false;
+    if (u.loseNextAction) { u.actedThisTurn = true; u.loseNextAction = false; pushLog(`${u.name}: Spinal Injury - no Action this turn.`); }
+    if (u.hp < 1 && !u.dead) {
+      const ds = deathSave(u);
+      pushLog(`${u.name} DEATH SAVE: 1d10(${ds.nat}) + ${ds.penalty} = ${ds.total} vs BODY ${u.body} -> ${ds.survived ? 'survives' : 'DEAD'}`);
+      if (ds.survived) { u.deathPenalty += 1; }
+      else { killUnit(u); }
+      logEvent('deathsave', { unit: u.name, survived: ds.survived });
+    }
+  }
+  checkOver();
+}
+function killUnit(u) {
+  u.dead = true; u.down = true; u.deathFade = 1;
+  spawnBlood(u, 30);                      // the Vandal Hearts KO fountain
+  tone(90, 0.5, 'sawtooth', 0.35);
+  pushLog(`${u.name} is DEAD.`);
+  logEvent('death', { unit: u.name });
+}
+function checkOver() {
+  const a = standing(0), b = standing(1);
+  if (a === 0 || b === 0) {
+    state.over = true;
+    state.winner = a === 0 && b === 0 ? null : (a === 0 ? 1 : 0);
+    state.gained = state.winner == null ? 'Both sides down' : `Side ${state.winner === 0 ? 'A (scarlet)' : 'B (cobalt)'} holds the room`;
+    scene = 'results';
+  }
+}
+
+function endUnitTurn(u) {
+  u.actedThisTurn = true;
+  state.sel = null; state.reach = new Map(); state.phase = 'select';
+  state.menu = null;
+  const left = sideUnits(state.side).filter(x => !x.actedThisTurn && !x.down);
+  if (left.length === 0) endSideTurn();
+  else { const n = left[0]; state.cursor = { x: n.gx, y: n.gy }; }
+}
+function endSideTurn() {
+  const next = state.side === 0 ? 1 : 0;
+  if (next === 0) state.turnNo++;
+  state.side = next;
+  pushLog(`--- Turn ${state.turnNo}: Side ${next === 0 ? 'A (scarlet)' : 'B (cobalt)'} ---`);
+  startTurnFor(next);
+  const first = sideUnits(next).filter(u => !u.down)[0];
+  if (first) state.cursor = { x: first.gx, y: first.gy };
+  state.phase = 'select';
+}
+
+function selectUnit(u) {
+  state.sel = u;
+  state.reach = reachable(state, u);
+  state.phase = 'unit';
+  state.menu = null;
+}
+
+// The move plays out square by square so the walk animation reads.
+function startMove(u, path) {
+  if (path.length < 2) return;
+  state.anim = { kind: 'move', u, path, i: 0, t: 0 };
+  state.phase = 'animating';
+  u.anim = 'walk';
+}
+function stepMoveAnim(dt) {
+  const a = state.anim;
+  if (!a || a.kind !== 'move') return;
+  a.t += dt * tune.walk_speed;
+  while (a.t >= 1 && a.i < a.path.length - 1) {
+    a.t -= 1; a.i++;
+    const [px, py] = a.path[a.i - 1], [nx, ny] = a.path[a.i];
+    a.u.facing = dirBetween(px, py, nx, ny);
+    a.u.gx = nx; a.u.gy = ny;
+    a.u.movedSquares += (TERRAIN[tileAt(state.room, nx, ny).t].cost || 1);
+  }
+  const i = Math.min(a.i, a.path.length - 1);
+  const j = Math.min(a.i + 1, a.path.length - 1);
+  const [cx, cy] = a.path[i], [nx2, ny2] = a.path[j];
+  a.u.px = cx + (nx2 - cx) * Math.min(1, a.t);
+  a.u.py = cy + (ny2 - cy) * Math.min(1, a.t);
+  if (a.i >= a.path.length - 1) {
+    a.u.px = a.u.gx; a.u.py = a.u.gy;
+    a.u.anim = 'idle'; a.u.movedThisTurn = true;
+    state.anim = null;
+    state.phase = 'unit';
+    state.reach = reachable(state, a.u);
+    // 5.2 Broken Ribs and Foreign Object: moving over 4m costs HP at the end of the turn
+    const movedM = a.u.movedSquares * tune.tile_metres;
+    if (movedM > 4) for (const inj of a.u.injuries) if (inj.bleedOnMove) {
+      a.u.hp -= 5;
+      pushLog(`${a.u.name}: ${inj.name} reopens after ${movedM}m - 5 HP straight through.`);
+      spawnBlood(a.u, 6);
+      if (a.u.hp < 1) { a.u.down = true; pushLog(`${a.u.name} is Mortally Wounded.`); }
+    }
+    checkOver();
+  }
+}
+function dirBetween(x0, y0, x1, y1) {
+  if (y1 < y0) return 0; if (x1 > x0) return 1; if (y1 > y0) return 2; return 3;
+}
+
+// ---- What this unit may do from where it stands -------------------------------------------
+function availableActions(u) {
+  const acts = [];
+  const w = WEAPONS[u.weapon];
+  const foes = state.units.filter(o => !o.dead && !o.removed && o.side !== u.side);
+  const adjacent = foes.filter(o => squaresBetween(u, o) === 1);
+  const visible = foes.filter(o => lineOfSight(state, u, o).clear);
+  if (w.type === 'ranged') {
+    const inRange = visible.filter(o => rangeDV(u.weapon, metresBetween(u, o)) != null);
+    if (inRange.length) {
+      acts.push({ id: 'single', label: `Attack (${w.dice}d6, ROF ${w.rof})`, targets: inRange });
+      acts.push({ id: 'aimed-head', label: 'Aimed Shot: Head (-8, damage x2)', targets: inRange });
+      acts.push({ id: 'aimed-leg', label: 'Aimed Shot: Leg (-8, Broken Leg)', targets: inRange });
+    }
+    if (w.af) {
+      const afT = visible.filter(o => autofireDV(u.weapon, metresBetween(u, o)) != null);
+      if (afT.length) acts.push({ id: 'autofire', label: `Autofire (2d6 x margin, max ${w.range === 'SMG' ? tune.autofire_max_smg : tune.autofire_max_ar}, 10 rounds)`, targets: afT });
+      acts.push({ id: 'suppress', label: 'Suppressive Fire (10 rounds, 25m)', targets: [] });
+    }
+    if (w.shells) acts.push({ id: 'shells', label: 'Shotgun Shells (DV13, everything in front within 6m)', targets: [] });
+    if (w.blast) {
+      const bt = visible.filter(o => rangeDV(u.weapon, metresBetween(u, o)) != null);
+      if (bt.length) acts.push({ id: 'blast', label: `Explosive (${w.dice}d6 over 5x5)`, targets: bt });
+    }
+  }
+  if (w.type === 'melee' && adjacent.length) acts.push({ id: 'melee', label: `Melee (${w.dice}d6, ignores half SP)`, targets: adjacent });
+  if (adjacent.length) {
+    acts.push({ id: 'brawl', label: `Brawl (${brawlDice(effStat(u, 'BODY'), false)}d6 by BODY)`, targets: adjacent });
+    acts.push({ id: 'grab', label: 'Grab / Grapple (opposed DEX + Brawling)', targets: adjacent });
+    if (u.grappling) {
+      acts.push({ id: 'choke', label: `Choke (${effStat(u, 'BODY')} damage straight to HP)`, targets: [u.grappling] });
+      acts.push({ id: 'throw', label: `Throw (${effStat(u, 'BODY')} to HP, target Prone)`, targets: [u.grappling] });
+    }
+  }
+  if (u.prone) acts.push({ id: 'getup', label: 'Get Up (an Action; Prone blocks moving)', targets: [] });
+  if (u.hp < 1 || foes.some(o => o.hp < 1)) {
+    const hurt = state.units.filter(o => !o.dead && !o.removed && o.hp < u.maxHp && squaresBetween(u, o) <= 1);
+    if (hurt.length) acts.push({ id: 'stabilize', label: 'Stabilize (TECH + First Aid vs the wound DV)', targets: hurt });
+  }
+  acts.push({ id: 'reload', label: `Reload (${u.mag}/${w.mag || 0})`, targets: [] });
+  acts.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
+  return acts;
+}
+
+// ---- Carrying an action out -----------------------------------------------------------------
+function doAction(u, act, target) {
+  const w = WEAPONS[u.weapon];
+  if (act.id === 'wait') { state.phase = 'facing'; state.menu = null; return; }
+  if (act.id === 'getup') { u.prone = false; pushLog(`${u.name} gets up.`); afterAction(u); return; }
+  if (act.id === 'reload') { u.mag = w.mag || 0; pushLog(`${u.name} reloads: ${u.mag} rounds.`); afterAction(u); return; }
+
+  if (act.id === 'suppress') {
+    // 4.2 Suppressive Fire: everyone on foot within 25m, out of cover, in line of sight
+    pushLog(`${u.name} lays down SUPPRESSIVE FIRE (10 rounds).`);
+    u.mag = Math.max(0, u.mag - tune.autofire_bullets);
+    for (const o of state.units) {
+      if (o.dead || o.removed || o.side === u.side) continue;
+      if (metresBetween(u, o) > tune.suppressive_range_m) continue;
+      if (!lineOfSight(state, u, o).clear) continue;
+      const def = skillCheck(effStat(o, 'WILL'), skillLevel(o, 'Concentration'), actionMods(o));
+      const att = skillCheck(effStat(u, 'REF'), skillLevel(u, 'Autofire'), actionMods(u, 'ranged'));
+      const held = def.total >= att.total;   // the defender wins ties
+      pushLog(`  ${o.name}: WILL+Concentration ${def.total} vs ${u.name} REF+Autofire ${att.total} -> ${held ? 'holds' : 'must run for cover'}`);
+      if (!held) { o.suppressed = true; o.flash = 0.25; }
+    }
+    afterAction(u); return;
+  }
+  if (act.id === 'stabilize') {
+    // 5.3 Stabilization: TECH + First Aid/Paramedic vs the wound state DV
+    const o = target;
+    const dvByState = { light: 10, serious: 13, mortal: 15, ok: 10 };
+    const dv = dvByState[woundState(o)];
+    const skill = Math.max(skillLevel(u, 'First Aid'), skillLevel(u, 'Paramedic'));
+    const c = skillCheck(effStat(u, 'TECH'), skill, actionMods(u));
+    const ok = beatsDV(c, dv);
+    pushLog(`${u.name} stabilizes ${o.name}: TECH ${effStat(u, 'TECH')} + ${skill} + 1d10(${c.nat}) = ${c.total} vs DV${dv} -> ${ok ? 'stabilized' : 'failed'}`);
+    if (ok && o.hp < 1) { o.hp = 1; o.down = false; o.mortal = false; pushLog(`  ${o.name} is back to 1 HP, unconscious for a minute.`); }
+    afterAction(u); return;
+  }
+  if (act.id === 'grab') {
+    // 4.3 Grab: opposed DEX + Brawling
+    const a = skillCheck(effStat(u, 'DEX'), skillLevel(u, 'Brawling'), actionMods(u, 'melee'));
+    const b = skillCheck(effStat(target, 'DEX'), skillLevel(target, 'Brawling'), actionMods(target, 'melee'));
+    const win = opposed(a, b);
+    pushLog(`${u.name} grabs at ${target.name}: ${a.total} vs ${b.total} -> ${win ? 'GRAPPLED' : 'slips free'}`);
+    if (win) { u.grappling = target; target.grappledBy = u; target.grappling = null; pushLog('  Both are at -2 to all Actions; the held unit cannot move.'); }
+    afterAction(u); return;
+  }
+  if (act.id === 'choke' || act.id === 'throw') {
+    // 4.3 Choke and Throw: BODY damage straight to HP, ignoring and not ablating armour
+    const dmg = effStat(u, 'BODY');
+    const o = target;
+    const before = o.hp;
+    o.hp -= dmg;
+    if (act.id === 'choke' && o.hp < 1) { o.hp = 1; pushLog(`${u.name} chokes ${o.name} unconscious at 1 HP.`); }
+    if (act.id === 'throw') {
+      o.prone = true; u.grappling = null; o.grappledBy = null;
+      pushLog(`${u.name} throws ${o.name}: ${dmg} straight to HP, ${before} -> ${o.hp}, and Prone.`);
+    } else {
+      pushLog(`${u.name} chokes ${o.name}: ${dmg} straight to HP, ${before} -> ${o.hp}.`);
+    }
+    spawnBlood(o, dmg); o.flash = 0.35;
+    if (o.hp < 1) o.down = true;
+    checkOver();
+    afterAction(u); return;
+  }
+
+  // an attack
+  u.anim = 'fire'; u.animT = 0;
+  tone(act.id === 'autofire' ? 160 : 230, 0.09, 'square', 0.25);
+  if (w.mag) u.mag = Math.max(0, u.mag - (act.id === 'autofire' ? tune.autofire_bullets : 1));
+  const log = resolveAttack(state, u, target, act.id, { luck: state.luckSpend });
+  state.luckSpend = 0;
+  pushLog(`> ${u.name} ${act.label.split(' (')[0]}${target ? ' -> ' + target.name : ''}`);
+  for (const l of log.lines) pushLog('  ' + l);
+  if (log.counter) for (const l of log.counter.lines) pushLog('  | counter: ' + l);
+  // 4.1 Aimed Shot to the Leg: a Broken Leg when damage penetrates
+  if (act.id === 'aimed-leg' && log.results) {
+    for (const [o, res] of log.results) if (res.toHP >= 1) {
+      const inj = Object.assign({ roll: 8, location: 'body' }, CRIT_BODY[8]);
+      if (!o.injuries.some(i => i.name === inj.name)) {
+        o.injuries.push(inj);
+        pushLog(`  Aimed Shot to the Leg: ${o.name} suffers a Broken Leg (-4 MOVE).`);
+      }
+    }
+  }
+  checkOver();
+  afterAction(u);
+}
+function afterAction(u) {
+  u.acted = true;                       // the Action is spent; the Move Action may not be
+  state.menu = null;
+  const left = effStat(u, 'MOVE') - u.movedSquares;
+  if (left > 0 && !u.down && !u.dead) {
+    state.reach = reachable(state, u);
+    state.phase = 'unit';
+    say(`Action spent. ${left} square${left === 1 ? '' : 's'} of movement left - V ends the turn.`);
+  } else {
+    state.phase = 'facing';
+  }
+}
+
+// ============================================================================================
+// 10. INPUT
+// ============================================================================================
+
+const down = new Set(), hit = new Set();
+const pressed = code => hit.has(code);
+let mouse = { x: 0, y: 0, clicked: false, tile: null };
+addEventListener('keydown', e => {
+  startAudio();
+  if (!e.repeat) { down.add(e.code); hit.add(e.code); }
+  if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
+});
+addEventListener('keyup', e => down.delete(e.code));
+addEventListener('pointerdown', e => { startAudio(); mouse.clicked = true; updateMouse(e); });
+addEventListener('pointermove', e => updateMouse(e));
+addEventListener('blur', () => down.clear());
+function updateMouse(e) {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) / r.width * W;
+  mouse.y = (e.clientY - r.top) / r.height * H;
+}
+// Raycast the board to find the grid square under the pointer.
+let raycaster = null;
+function pickTile() {
+  if (!glReady || !boardGroup) return null;
+  if (!raycaster) raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2((mouse.x / W) * 2 - 1, -(mouse.y / H) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera3);
+  const hits = raycaster.intersectObjects(boardGroup.children, false);
+  if (!hits.length) return null;
+  const p = hits[0].point;
+  const room = state.room;
+  const gx = Math.round(p.x / TILE + (room.w - 1) / 2);
+  const gy = Math.round(p.z / TILE + (room.h - 1) / 2);
+  if (gx < 0 || gy < 0 || gx >= room.w || gy >= room.h) return null;
+  return { x: gx, y: gy };
+}
+
+// ---- Audio -------------------------------------------------------------------------------
+let audio = null, muted = false;
+function startAudio() {
+  if (!audio) {
+    try {
+      const ac = window.GAME_AUDIO || new (window.AudioContext || window.webkitAudioContext)();
+      const out = ac.createGain(); out.gain.value = muted ? 0 : tune.volume;
+      out.connect(ac.destination); audio = { ac, out };
+    } catch (e) { audio = null; return; }
+  }
+  if (audio.ac.state === 'suspended') audio.ac.resume();
+}
+function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
+addEventListener('tune', () => { setMuted(muted); boardKey = ''; });
+function tone(freq, dur, type = 'square', vol = 0.3) {
+  if (!audio || muted) return;
+  const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + dur);
+}
+
+// Camera keys shared by every board scene.
+function cameraKeys() {
+  if (pressed('KeyQ')) { camTurnTarget -= 1; tone(320, 0.05, 'triangle', 0.12); }
+  if (pressed('KeyE')) { camTurnTarget += 1; tone(360, 0.05, 'triangle', 0.12); }
+  if (pressed('KeyR')) { camTilt = camTilt >= 65 ? 25 : camTilt + 10; }
+}
+function animateCamera(dt) {
+  const speed = 1 / Math.max(0.03, tune.cam_rotate_time);
+  const diff = camTurnTarget - camTurnAnim;
+  if (Math.abs(diff) < 0.001) { camTurnAnim = camTurnTarget; }
+  else camTurnAnim += Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
+  camTurn = ((Math.round(camTurnAnim) % 4) + 4) % 4;
+}
+
+// Move the cursor with the arrow keys, in the camera's frame so "up" is always away.
+function moveCursor() {
+  const room = state.room;
+  const rot = camTurn;
+  const map = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  let d = -1;
+  if (pressed('ArrowUp')) d = 0;
+  else if (pressed('ArrowRight')) d = 1;
+  else if (pressed('ArrowDown')) d = 2;
+  else if (pressed('ArrowLeft')) d = 3;
+  if (d < 0) return false;
+  const rd = map[(d + rot) % 4];
+  state.cursor.x = Math.max(0, Math.min(room.w - 1, state.cursor.x + rd[0]));
+  state.cursor.y = Math.max(0, Math.min(room.h - 1, state.cursor.y + rd[1]));
+  return true;
+}
+
+// ============================================================================================
+// 11. THE PLAY SCENE
+// ============================================================================================
+
+function playUpdate(dt) {
+  state.t += dt;
+  cameraKeys(); animateCamera(dt);
+  for (const u of state.units) {
+    u.animT += dt;
+    if (u.shake > 0) u.shake = Math.max(0, u.shake - dt);
+    if (u.flash > 0) u.flash = Math.max(0, u.flash - dt * 2.2);
+    if (u.dead && u.deathFade > 0) u.deathFade = Math.max(0, u.deathFade - dt * 0.7);
+    if (u.anim === 'fire' && u.animT > 4 / tune.anim_fps) u.anim = 'idle';
+  }
+  updateBlood(dt, state.room);
+  if (noticeT > 0) noticeT -= dt;
+
+  if (pressed('KeyP') || pressed('Escape')) { if (state.menu) { state.menu = null; state.phase = state.sel ? 'unit' : 'select'; } else scene = 'pause'; return; }
+
+  if (state.phase === 'animating') { stepMoveAnim(dt); mouse.clicked = false; return; }
+
+  const mt = pickTile();
+  if (mt) mouse.tile = mt;
+
+  // --- the action menu ---------------------------------------------------------------
+  if (state.menu) {
+    const m = state.menu;
+    if (pressed('ArrowUp')) state.menuIndex = (state.menuIndex - 1 + m.items.length) % m.items.length;
+    if (pressed('ArrowDown')) state.menuIndex = (state.menuIndex + 1) % m.items.length;
+    if (pressed('KeyL') && state.sel && state.sel.luckPool > 0) {
+      state.luckSpend++; state.sel.luckPool--; say(`LUCK spent: +${state.luckSpend} to the next check.`);
+    }
+    if (pressed('Enter') || pressed('Space')) {
+      const item = m.items[state.menuIndex];
+      if (m.kind === 'actions') {
+        if (item.targets && item.targets.length > 1) {
+          state.menu = { kind: 'targets', act: item, items: item.targets.map(t => ({ label: `${t.name}  ${Math.round(metresBetween(state.sel, t) * 10) / 10}m  HP ${t.hp}/${t.maxHp}  SP ${t.spBody}`, target: t })) };
+          state.menuIndex = 0;
+        } else {
+          doAction(state.sel, item, item.targets ? item.targets[0] : null);
+        }
+      } else if (m.kind === 'targets') {
+        doAction(state.sel, m.act, item.target);
+      }
+    }
+    mouse.clicked = false;
+    return;
+  }
+
+  // --- setting facing at the end of a unit's turn --------------------------------------
+  if (state.phase === 'facing') {
+    const u = state.sel;
+    if (!u) { state.phase = 'select'; return; }
+    const map = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+    let d = -1;
+    if (pressed('ArrowUp')) d = 0; else if (pressed('ArrowRight')) d = 1;
+    else if (pressed('ArrowDown')) d = 2; else if (pressed('ArrowLeft')) d = 3;
+    if (d >= 0) u.facing = (d + camTurn) % 4;
+    if (pressed('Enter') || pressed('Space')) { pushLog(`${u.name} ends facing ${DIR_NAME[u.facing]}.`); endUnitTurn(u); }
+    mouse.clicked = false;
+    return;
+  }
+
+  // --- the board -----------------------------------------------------------------------
+  moveCursor();
+  if (mouse.clicked && mt) { state.cursor = { x: mt.x, y: mt.y }; }
+  if (pressed('Tab')) {
+    const list = sideUnits(state.side).filter(u => !u.actedThisTurn && !u.down);
+    if (list.length) {
+      const i = state.sel ? (list.indexOf(state.sel) + 1) % list.length : 0;
+      selectUnit(list[i]);
+      state.cursor = { x: list[i].gx, y: list[i].gy };
+    }
+  }
+  if (pressed('KeyV')) { if (state.sel) { state.phase = 'facing'; } else endSideTurn(); }
+  if (pressed('KeyF') && state.sel && !state.sel.acted) {
+    state.menu = { kind: 'actions', items: availableActions(state.sel) }; state.menuIndex = 0;
+  }
+  if (pressed('KeyL') && state.sel && state.sel.luckPool > 0) {
+    state.luckSpend++; state.sel.luckPool--; say(`LUCK spent: +${state.luckSpend} to the next check.`);
+  }
+
+  const confirm = pressed('Enter') || pressed('Space') || mouse.clicked;
+  if (confirm) {
+    const c = state.cursor;
+    const on = unitAt(state, c.x, c.y);
+    if (!state.sel) {
+      if (on && on.side === state.side && !on.actedThisTurn && !on.down) selectUnit(on);
+      else if (on) say(`${on.name}: side ${on.side === 0 ? 'A' : 'B'}${on.actedThisTurn ? ', already acted' : ''}${on.down ? ', down' : ''}.`);
+    } else {
+      const u = state.sel;
+      const key = c.y * state.room.w + c.x;
+      if (on && on.side !== u.side) {
+        state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0;
+      } else if (on === u) {
+        state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0;
+      } else if (state.reach.has(key)) {
+        startMove(u, pathTo(state, u, state.reach, c.x, c.y));
+      } else if (on && on.side === u.side && !on.actedThisTurn && !on.down) {
+        selectUnit(on);
+      }
+    }
+  }
+  mouse.clicked = false;
+}
+
+function playDraw() {
+  // --- the 3D board --------------------------------------------------------------------
+  if (glReady) {
+    buildBoard(state.room);
+    const cells = [];
+    if (state.sel && !state.sel.acted) {
+      for (const [, v] of state.reach) if (!(v.x === state.sel.gx && v.y === state.sel.gy))
+        cells.push({ x: v.x, y: v.y, colour: 0x2b6bff, opacity: 0.4 });      // blue: reach
+      for (const o of state.units) {
+        if (o.dead || o.removed || o.side === state.sel.side) continue;
+        if (!lineOfSight(state, state.sel, o).clear) continue;
+        const dv = rangeDV(state.sel.weapon, metresBetween(state.sel, o));
+        if (dv != null || squaresBetween(state.sel, o) === 1)
+          cells.push({ x: o.gx, y: o.gy, colour: 0xff2b4a, opacity: 0.5 });  // red: can be hit
+      }
+    }
+    cells.push({ x: state.cursor.x, y: state.cursor.y, colour: 0xffffff, opacity: 0.3 });
+    drawHighlights(state.room, cells);
+    syncUnitMeshes(state);
+    const foc = state.sel ? { x: state.sel.px, y: state.sel.py } : state.cursor;
+    placeCamera(state.room, foc);
+    renderGL();
+  }
+  ctx.clearRect(0, 0, W, H);
+  if (!glReady) { clear(COL.bg); text(glError || '3D layer not available', W / 2, H / 2, 24, COL.warn); }
+
+  drawHUD();
+}
+
+function drawHUD() {
+  const u = state.sel;
+  // --- top bar: the goal and the turn, always on screen --------------------------------
+  panel(0, 0, W, 44, COL.panelEdge);
+  text(`TURN ${state.turnNo}`, 16, 22, 20, COL.ink, 'left', 'bold');
+  const sideName = state.side === 0 ? 'SIDE A' : 'SIDE B';
+  const sideCol = state.side === 0 ? COL.scarlet : COL.cobalt;
+  text(sideName, 110, 22, 20, sideCol, 'left', 'bold');
+  text('to act', 190, 22, 16, COL.dim, 'left');
+  text('GOAL: drop every operative on the other side.  Both sides are played here - no AI.',
+    W / 2 + 40, 22, 15, COL.dim);
+  const a = standing(0), b = standing(1);
+  text(`A ${a}`, W - 150, 22, 18, COL.scarlet, 'left', 'bold');
+  text(`vs`, W - 110, 22, 14, COL.dim, 'left');
+  text(`${b} B`, W - 80, 22, 18, COL.cobalt, 'left', 'bold');
+
+  // --- the selected unit ----------------------------------------------------------------
+  if (u) {
+    const x = 10, y = 54, w = 272, h = 232;
+    panel(x, y, w, h, u.side === 0 ? COL.scarlet : COL.cobalt);
+    text(u.name, x + 12, y + 20, 19, COL.ink, 'left', 'bold');
+    text(`${u.role} ${u.roleRank}`, x + w - 12, y + 20, 14, COL.gold, 'right');
+    const st = woundState(u);
+    text(stateLabel(st).toUpperCase(), x + 12, y + 40, 13,
+      st === 'mortal' ? COL.scarlet : st === 'serious' ? COL.warn : COL.dim, 'left');
+    bar(x + 12, y + 50, w - 24, 12, u.hp / u.maxHp, st === 'mortal' ? COL.scarlet : st === 'serious' ? COL.warn : '#4fd08a');
+    text(`HP ${u.hp}/${u.maxHp}   SW at ${seriouslyWoundedAt(u.maxHp)}`, x + 12, y + 74, 13, COL.ink, 'left');
+    text(`SP ${u.spBody}/${u.spBodyMax} body  ${u.spHead}/${u.spHeadMax} head  (${u.armor})`, x + 12, y + 92, 13, COL.ink, 'left');
+    text(`${u.weapon}  ${WEAPONS[u.weapon].dice}d6  ${u.mag}/${WEAPONS[u.weapon].mag || '-'}  ${u.ammo}`, x + 12, y + 110, 13, COL.ink, 'left');
+    const movedLeft = Math.max(0, effStat(u, 'MOVE') - u.movedSquares);
+    text(`MOVE ${movedLeft}/${effStat(u, 'MOVE')} squares   facing ${DIR_NAME[u.facing]}`, x + 12, y + 128, 13, COL.ink, 'left');
+    text(`LUCK ${u.luckPool}/${u.stats.LUCK}  (L to spend)   Death save +${u.deathPenalty}`, x + 12, y + 146, 13, COL.gold, 'left');
+    let iy = y + 166;
+    if (u.injuries.length) {
+      text('INJURIES', x + 12, iy, 12, COL.scarlet, 'left', 'bold'); iy += 15;
+      for (const inj of u.injuries.slice(0, 3)) { text(`- ${inj.name}`, x + 12, iy, 12, COL.ink, 'left'); iy += 14; }
+    } else text('No Critical Injuries.', x + 12, iy, 12, COL.faint, 'left');
+    if (u.grappling) text(`Grappling ${u.grappling.name} (-2 both)`, x + 12, y + h - 14, 12, COL.warn, 'left');
+  }
+
+  // --- what is under the cursor ---------------------------------------------------------
+  const c = state.cursor;
+  const t = tileAt(state.room, c.x, c.y);
+  const onUnit = unitAt(state, c.x, c.y);
+  const bx = 10, by = u ? 294 : 54;
+  panel(bx, by, 272, onUnit ? 136 : 92);
+  text(`TILE ${c.x},${c.y}`, bx + 12, by + 18, 14, COL.dim, 'left', 'bold');
+  if (t) {
+    text(`${TERRAIN[t.t].name}   elevation ${t.e}`, bx + 12, by + 38, 13, COL.ink, 'left');
+    const bits = [];
+    if (TERRAIN[t.t].block) bits.push(`+${TERRAIN[t.t].block}% block`);
+    if (TERRAIN[t.t].cost > 1) bits.push(`${TERRAIN[t.t].cost} move`);
+    if (t.prop && !t.prop.destroyed) bits.push(`${PROPS[t.prop.kind].name} ${t.prop.hp}/${t.prop.maxHp} HP`);
+    text(bits.join('   ') || 'open ground', bx + 12, by + 56, 12, COL.faint, 'left');
+  }
+  if (onUnit) {
+    text(onUnit.name, bx + 12, by + 80, 15, onUnit.side === 0 ? COL.scarlet : COL.cobalt, 'left', 'bold');
+    text(`HP ${onUnit.hp}/${onUnit.maxHp}  SP ${onUnit.spBody}  ${stateLabel(woundState(onUnit))}`, bx + 12, by + 98, 12, COL.ink, 'left');
+    if (u && u !== onUnit && onUnit.side !== u.side) {
+      const m = Math.round(metresBetween(u, onUnit) * 10) / 10;
+      const dv = rangeDV(u.weapon, m);
+      const los = lineOfSight(state, u, onUnit);
+      const face = attackFace(onUnit, u);
+      const bc = blockChance(state, onUnit, u);
+      text(`${m}m  ${dv != null ? 'Range DV ' + dv : 'out of range'}  ${los.clear ? 'line clear' : 'NO LINE'}  ${face} ${bc}% block`,
+        bx + 12, by + 116, 12, dv != null && los.clear ? COL.gold : COL.faint, 'left');
+    }
+  }
+
+  // --- the roll log: the hook, so it gets the right-hand column -------------------------
+  const lx = W - 430, ly = 54, lw = 420, lh = H - 64;
+  panel(lx, ly, lw, lh);
+  text('THE MATH', lx + 12, ly + 18, 14, COL.gold, 'left', 'bold');
+  text('Cyberpunk RED, every roll shown', lx + lw - 12, ly + 18, 12, COL.dim, 'right');
+  ctx.save();
+  ctx.beginPath(); ctx.rect(lx + 6, ly + 28, lw - 12, lh - 36); ctx.clip();
+  const lines = [];
+  for (const l of state.log) for (const w2 of wrapText(l, lw - 28, 12)) lines.push([l, w2]);
+  const show = lines.slice(-Math.floor((lh - 40) / 15));
+  let yy = ly + 40;
+  for (const [orig, line] of show) {
+    let col = COL.ink;
+    if (orig.startsWith('>')) col = COL.gold;
+    else if (orig.startsWith('---') || orig.startsWith('PRACTICE')) col = COL.cobalt;
+    else if (/CRITICAL INJURY|DEAD|MORTALLY/.test(orig)) col = COL.scarlet;
+    else if (/Miss\.|dodged/.test(orig)) col = COL.faint;
+    text(line, lx + 14, yy, 12, col, 'left');
+    yy += 15;
+  }
+  ctx.restore();
+
+  // --- the action menu ------------------------------------------------------------------
+  if (state.menu) {
+    const m = state.menu;
+    const mw = 470, mh = 36 + m.items.length * 26;
+    const mx = W / 2 - mw / 2 - 60, my = H - mh - 70;
+    panel(mx, my, mw, mh, COL.gold);
+    text(m.kind === 'actions' ? 'ACTION' : 'TARGET', mx + 12, my + 18, 13, COL.gold, 'left', 'bold');
+    if (state.luckSpend) text(`+${state.luckSpend} LUCK on this check`, mx + mw - 12, my + 18, 12, COL.gold, 'right');
+    m.items.forEach((it, i) => {
+      const sel = i === state.menuIndex;
+      if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.18)'; ctx.fillRect(mx + 6, my + 28 + i * 26, mw - 12, 24); }
+      text((sel ? '> ' : '  ') + it.label, mx + 14, my + 40 + i * 26, 14, sel ? COL.ink : COL.dim, 'left');
+    });
+  }
+
+  // --- facing prompt ---------------------------------------------------------------------
+  if (state.phase === 'facing' && state.sel) {
+    const pw = 440, ph = 64, px = W / 2 - pw / 2 - 60, py = H - ph - 70;
+    panel(px, py, pw, ph, COL.cobalt);
+    text(`Set ${state.sel.name}'s facing: arrows turn, Enter ends the turn.`, px + 14, py + 24, 14, COL.ink, 'left');
+    text(`Facing ${DIR_NAME[state.sel.facing]} - attacks from behind are hardest to block.`, px + 14, py + 46, 12, COL.dim, 'left');
+  }
+
+  // --- the control strip -----------------------------------------------------------------
+  panel(10, H - 56, W - 450, 46);
+  const help = state.menu ? 'Up/Down choose   Enter confirm   Esc back   L spend LUCK'
+    : state.phase === 'facing' ? 'Arrows set facing   Enter end turn'
+    : state.sel ? 'Arrows/click move cursor   Enter move or attack   F actions   V end turn   Tab next unit   Q/E rotate   R tilt   P pause'
+    : 'Arrows/click cursor   Enter select   Tab next unit   V end side turn   Q/E rotate   R tilt   P pause';
+  text(help, 22, H - 40, 13, COL.dim, 'left');
+  text(`camera ${['S', 'W', 'N', 'E'][camTurn]}  tilt ${Math.round(camTilt)}deg   ${state.room.name}`, 22, H - 22, 12, COL.faint, 'left');
+  if (noticeT > 0) text(notice, W - 460, H - 22, 13, COL.warn, 'right');
+}
+
+// ============================================================================================
+// 12. THE OPENING MENU
+// ============================================================================================
+
+const TITLE_ITEMS = [
+  { id: 'quick', label: 'QUICK PRACTICE', note: 'a courtyard and six operatives, fighting now' },
+  { id: 'operatives', label: 'OPERATIVES', note: 'build one from RED point pools; the roster follows you into every room' },
+  { id: 'rooms', label: 'ROOMS', note: 'paint terrain and elevation, place cover, save the room as a file' },
+  { id: 'setup', label: 'START PRACTICE', note: 'pick Meatspace or Netrunning, then add and remove who is in it' },
+  { id: 'figures', label: 'FIGURES', note: 'every operative chassis and every Black ICE, side by side' },
+];
+let titleIndex = 0;
+
+function titleUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  if (pressed('ArrowUp')) { titleIndex = (titleIndex - 1 + TITLE_ITEMS.length) % TITLE_ITEMS.length; tone(420, 0.04, 'triangle', 0.1); }
+  if (pressed('ArrowDown')) { titleIndex = (titleIndex + 1) % TITLE_ITEMS.length; tone(420, 0.04, 'triangle', 0.1); }
+  if (mouse.clicked) {
+    for (let i = 0; i < TITLE_ITEMS.length; i++) {
+      const y = 300 + i * 52;
+      if (mouse.y > y - 22 && mouse.y < y + 22 && mouse.x > 120 && mouse.x < 820) { titleIndex = i; chooseTitle(); mouse.clicked = false; return; }
+    }
+    mouse.clicked = false;
+  }
+  if (pressed('Enter') || pressed('Space')) chooseTitle();
+}
+function chooseTitle() {
+  const id = TITLE_ITEMS[titleIndex].id;
+  tone(520, 0.08, 'square', 0.18);
+  if (id === 'quick') { startQuickPractice(); }
+  else if (id === 'operatives') { openCreator(0); }
+  else if (id === 'rooms') { openEditor(state.room); }
+  else if (id === 'setup') { openSetup(); }
+  else if (id === 'figures') { scene = 'figures'; }
+}
+function titleDraw() {
+  clear(COL.bg);
+  // a drawn backdrop: the Roman skyline in concrete and neon, no emoji anywhere
+  ctx.save();
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0a0f18'); g.addColorStop(0.55, '#141019'); g.addColorStop(1, '#07080b');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // the dome and the towers, flat silhouettes
+  ctx.fillStyle = '#12161f';
+  for (let i = 0; i < 16; i++) {
+    const bx = i * 86 - 20, bh = 120 + ((i * 97) % 190);
+    ctx.fillRect(bx, H - bh, 74, bh);
+  }
+  ctx.fillStyle = '#171c27';
+  ctx.beginPath(); ctx.arc(980, H - 250, 96, Math.PI, 0); ctx.fill();
+  ctx.fillRect(884, H - 250, 192, 250);
+  ctx.fillStyle = '#0e1219';
+  ctx.fillRect(968, H - 390, 24, 142);
+  // neon strips in the team colours
+  for (let i = 0; i < 26; i++) {
+    ctx.fillStyle = i % 2 ? 'rgba(255,43,74,0.5)' : 'rgba(43,107,255,0.5)';
+    const x = (i * 131) % W, y = H - 90 - ((i * 53) % 260);
+    ctx.fillRect(x, y, 3, 26 + (i % 4) * 10);
+  }
+  // scanline haze
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  for (let y = 0; y < H; y += 3) ctx.fillRect(0, y, W, 1);
+  ctx.restore();
+
+  text(TITLE, 120, 150, 86, COL.ink, 'left', 'bold');
+  text(SUBTITLE, 124, 212, 34, COL.scarlet, 'left', 'bold');
+  text('Cyberpunk RED on a Vandal Hearts grid - Rome, 2077', 126, 250, 16, COL.dim, 'left');
+
+  TITLE_ITEMS.forEach((it, i) => {
+    const y = 300 + i * 52, sel = i === titleIndex;
+    if (sel) {
+      ctx.fillStyle = 'rgba(255,43,74,0.14)'; ctx.fillRect(110, y - 22, 720, 44);
+      ctx.fillStyle = COL.scarlet; ctx.fillRect(110, y - 22, 4, 44);
+    }
+    text(it.label, 132, y - 6, 22, sel ? COL.ink : COL.dim, 'left', 'bold');
+    text(it.note, 132, y + 14, 13, sel ? COL.gold : COL.faint, 'left');
+  });
+
+  // the three chassis standing along the right, drawn from your sheets
+  CHASSIS.forEach((c, i) => {
+    const x = 940 + i * 108, y = 620;
+    drawSpriteCell(c.id, ANIM_ROW.front.idle, i % SHEET.cols, x, y, 1.9, false);
+    text(c.label.split(' ')[0], x, y + 24, 12, COL.faint);
+  });
+  text(CONTROLS[0], 120, H - 58, 13, COL.faint, 'left');
+  text('Arrows choose, Enter confirms. Both sides are played here: there is no AI.', 120, H - 36, 13, COL.faint, 'left');
+  if (spritesFailed.length) text(`sprite sheets missing: ${spritesFailed.join(', ')} - drawn stand-ins in use`, 120, H - 16, 12, COL.warn, 'left');
+  if (noticeT > 0) text(notice, W - 20, H - 16, 13, COL.warn, 'right');
+}
+
+// ============================================================================================
+// 13. THE OPERATIVE CREATOR
+// ============================================================================================
+
+let cr = null;  // { op, index, tab, skillScroll, isNew, slot }
+const CR_TABS = ['IDENTITY', 'STATS', 'SKILLS', 'GEAR'];
+function openCreator(slot) {
+  const op = roster[slot] ? JSON.parse(JSON.stringify(roster[slot])) : blankOperative();
+  cr = { op, slot, index: 0, tab: 0, skillScroll: 0, isNew: !roster[slot] };
+  scene = 'creator';
+}
+function creatorFields() {
+  const op = cr.op;
+  if (cr.tab === 0) return [
+    { k: 'name', label: 'Name', value: op.name, kind: 'text' },
+    { k: 'role', label: 'Role', value: op.role, kind: 'choice', options: Object.keys(ROLES) },
+    { k: 'roleRank', label: 'Role Ability Rank', value: op.roleRank, kind: 'num', min: 1, max: 10 },
+    { k: 'chassis', label: 'Sprite set', value: op.chassis, kind: 'choice', options: CHASSIS.map(c => c.id) },
+    { k: 'slot', label: 'Roster slot', value: String(cr.slot + 1), kind: 'num', min: 0, max: 11 },
+  ];
+  if (cr.tab === 1) return STATS.map(s => ({ k: s, label: `${s} - ${STAT_LONG[s]}`, value: op.stats[s], kind: 'stat' }));
+  if (cr.tab === 2) {
+    const names = Object.keys(SKILLS).sort();
+    return names.map(n => ({ k: n, label: n + (SKILLS[n][1] === 2 ? ' (x2)' : ''), value: op.skills[n] || 0, kind: 'skill', stat: SKILLS[n][0], mult: SKILLS[n][1] }));
+  }
+  return [
+    { k: 'weapon', label: 'Primary weapon', value: op.weapon, kind: 'choice', options: Object.keys(WEAPONS).filter(w => w !== 'Fists') },
+    { k: 'sidearm', label: 'Sidearm', value: op.sidearm, kind: 'choice', options: Object.keys(WEAPONS) },
+    { k: 'armor', label: 'Armor', value: op.armor, kind: 'choice', options: Object.keys(ARMOR) },
+    { k: 'ammo', label: 'Ammunition', value: op.ammo, kind: 'choice', options: Object.keys(AMMO) },
+  ];
+}
+function creatorUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  const op = cr.op;
+  const fields = creatorFields();
+  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('Tab')) { cr.tab = (cr.tab + (down.has('ShiftLeft') ? CR_TABS.length - 1 : 1)) % CR_TABS.length; cr.index = 0; cr.skillScroll = 0; return; }
+  if (pressed('ArrowUp')) cr.index = Math.max(0, cr.index - 1);
+  if (pressed('ArrowDown')) cr.index = Math.min(fields.length - 1, cr.index + 1);
+  if (pressed('PageUp')) cr.index = Math.max(0, cr.index - 10);
+  if (pressed('PageDown')) cr.index = Math.min(fields.length - 1, cr.index + 10);
+  const f = fields[cr.index];
+  const dir = pressed('ArrowRight') ? 1 : pressed('ArrowLeft') ? -1 : 0;
+  if (dir && f) {
+    if (f.kind === 'choice') {
+      const i = f.options.indexOf(f.value);
+      const n = f.options[(i + dir + f.options.length) % f.options.length];
+      if (f.k === 'slot') cr.slot = Math.max(0, Math.min(11, cr.slot + dir)); else op[f.k] = n;
+    } else if (f.kind === 'num') {
+      if (f.k === 'slot') cr.slot = Math.max(0, Math.min(11, cr.slot + dir));
+      else op[f.k] = Math.max(f.min, Math.min(f.max, op[f.k] + dir));
+    } else if (f.kind === 'stat') {
+      const v = op.stats[f.k] + dir;
+      if (v >= tune.stat_min && v <= tune.stat_max) {
+        op.stats[f.k] = v;
+        if (statPointsSpent(op) > tune.stat_points) { op.stats[f.k] -= dir; say('No STAT points left.'); }
+      }
+    } else if (f.kind === 'skill') {
+      const cur = op.skills[f.k] || 0;
+      const floor = BASIC_SKILLS.includes(f.k) ? tune.basic_skill_min : 0;
+      const v = Math.max(floor, Math.min(tune.skill_cap_creation, cur + dir));
+      op.skills[f.k] = v;
+      if (skillPointsSpent(op) > tune.skill_points) { op.skills[f.k] = cur; say('No Skill points left.'); }
+    }
+  }
+  if (pressed('KeyN') && cr.tab === 0) {
+    const names = ['Vespa', 'Kerenzik', 'Tiber', 'Nocca', 'Grana', 'Sette', 'Aurelio', 'Mezzanine', 'Fornaci', 'Chrome'];
+    op.name = names[Math.floor(rng() * names.length)] + ' ' + (1 + Math.floor(rng() * 99));
+  }
+  if (pressed('KeyS')) {
+    const errs = operativeValid(op);
+    if (errs.length) { say('Cannot save: ' + errs[0]); return; }
+    roster[cr.slot] = JSON.parse(JSON.stringify(op));
+    saveRoster(roster);
+    say(`${op.name} saved to roster slot ${cr.slot + 1}.`);
+  }
+  if (pressed('KeyX')) { downloadText(`${op.name.replace(/\W+/g, '-').toLowerCase()}.operative.json`, JSON.stringify(op, null, 1)); say('Operative exported as a file.'); }
+  if (pressed('KeyO')) {
+    openTextFile(txt => {
+      try { const o = JSON.parse(txt); if (!o.stats) throw new Error('x'); cr.op = o; say('Operative file opened.'); }
+      catch (e) { say('That file is not an operative.'); }
+    });
+  }
+  if (pressed('Digit1')) { cr.slot = Math.max(0, cr.slot - 1); cr.op = roster[cr.slot] ? JSON.parse(JSON.stringify(roster[cr.slot])) : blankOperative(); }
+  if (pressed('Digit2')) { cr.slot = Math.min(11, cr.slot + 1); cr.op = roster[cr.slot] ? JSON.parse(JSON.stringify(roster[cr.slot])) : blankOperative(); }
+}
+function creatorDraw() {
+  clear(COL.bg);
+  const op = cr.op;
+  panel(0, 0, W, 44);
+  text('OPERATIVE CREATOR', 16, 22, 20, COL.ink, 'left', 'bold');
+  text('Complete Package - Cyberpunk RED section 2.2', 300, 22, 13, COL.dim, 'left');
+  text('Esc back    Tab section    S save to roster    X export file    O open file    N random name', W - 16, 22, 12, COL.faint, 'right');
+
+  CR_TABS.forEach((t, i) => {
+    const x = 16 + i * 150, sel = i === cr.tab;
+    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.16)'; ctx.fillRect(x - 8, 54, 142, 30); }
+    text(t, x, 70, 15, sel ? COL.ink : COL.faint, 'left', 'bold');
+  });
+
+  // the budget line - always visible, because it is the whole constraint
+  const sp = statPointsSpent(op), sk = skillPointsSpent(op), eb = ebSpent(op);
+  panel(W - 420, 96, 410, 160, COL.gold);
+  text('BUDGETS', W - 408, 114, 13, COL.gold, 'left', 'bold');
+  const budget = (label, used, total, y) => {
+    text(label, W - 408, y, 13, COL.ink, 'left');
+    text(`${used} / ${total}`, W - 20, y, 13, used > total ? COL.scarlet : COL.ink, 'right');
+    bar(W - 408, y + 8, 388, 7, used / total, used > total ? COL.scarlet : '#4fd08a');
+  };
+  budget('STAT points', sp, tune.stat_points, 136);
+  budget('Skill points', sk, tune.skill_points, 170);
+  budget('Eurodollars', eb, tune.starting_eb, 204);
+  const hp = maxHP(op.stats.BODY, op.stats.WILL);
+  text(`HP ${hp}   Seriously Wounded at ${seriouslyWoundedAt(hp)}   Death Save ${op.stats.BODY}   Humanity ${maxHumanity(op.stats.EMP)}`,
+    W - 408, 240, 12, COL.gold, 'left');
+
+  // the live portrait from your sheet
+  panel(W - 420, 270, 410, 180, COL.panelEdge);
+  const ch = CHASSIS.find(c => c.id === op.chassis) || CHASSIS[0];
+  drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 4) % SHEET.cols, W - 330, 420, 2.4, false);
+  drawSpriteCell(op.chassis, ANIM_ROW.back.idle, Math.floor(state.t * 4) % SHEET.cols, W - 230, 420, 2.4, false);
+  drawSpriteCell(op.chassis, ANIM_ROW.front.fire, Math.floor(state.t * 7) % SHEET.cols, W - 120, 420, 2.4, false);
+  text(ch.label, W - 408, 292, 14, COL.ink, 'left', 'bold');
+  text(ch.note, W - 408, 310, 12, COL.faint, 'left');
+  text('front        back        firing', W - 300, 440, 11, COL.faint);
+
+  const errs = operativeValid(op);
+  panel(W - 420, 464, 410, 120, errs.length ? COL.scarlet : COL.panelEdge);
+  text(errs.length ? 'NOT LEGAL YET' : 'LEGAL - ready to save', W - 408, 482, 13, errs.length ? COL.scarlet : '#4fd08a', 'left', 'bold');
+  errs.slice(0, 5).forEach((e, i) => text('- ' + e, W - 408, 502 + i * 16, 12, COL.ink, 'left'));
+  if (!errs.length) text(`${op.name}, ${op.role} ${op.roleRank}: ${ROLES[op.role].ability}`, W - 408, 502, 12, COL.gold, 'left');
+  if (!errs.length) wrapText(ROLES[op.role].blurb, 388, 11).slice(0, 3).forEach((l, i) => text(l, W - 408, 520 + i * 14, 11, COL.faint, 'left'));
+
+  // the field list
+  const fields = creatorFields();
+  const listH = H - 120;
+  const rows = Math.floor(listH / 24);
+  if (cr.index < cr.skillScroll) cr.skillScroll = cr.index;
+  if (cr.index >= cr.skillScroll + rows) cr.skillScroll = cr.index - rows + 1;
+  panel(10, 96, W - 450, H - 110);
+  for (let i = 0; i < Math.min(rows, fields.length - cr.skillScroll); i++) {
+    const f = fields[i + cr.skillScroll];
+    const y = 118 + i * 24, sel = (i + cr.skillScroll) === cr.index;
+    if (sel) { ctx.fillStyle = 'rgba(43,107,255,0.18)'; ctx.fillRect(16, y - 12, W - 462, 23); }
+    text(f.label, 28, y, 14, sel ? COL.ink : COL.dim, 'left');
+    let vs = String(f.value);
+    if (f.kind === 'stat') vs = `${f.value}`;
+    if (f.kind === 'skill') {
+      const base = op.stats[f.stat] + f.value;
+      vs = `${f.value}   (${f.stat} ${op.stats[f.stat]} + ${f.value} = ${base})`;
+    }
+    if (f.kind === 'choice' && WEAPONS[f.value]) {
+      const w = WEAPONS[f.value];
+      vs = `${f.value}   ${w.dice ? w.dice + 'd6' : 'by BODY'}${w.mag ? ' mag ' + w.mag : ''} ROF ${w.rof}  ${w.cost}eb`;
+    }
+    if (f.kind === 'choice' && ARMOR[f.value] && f.k === 'armor') vs = `${f.value}   SP ${ARMOR[f.value].sp}  penalty ${ARMOR[f.value].penalty}  ${ARMOR[f.value].cost}eb`;
+    if (f.k === 'slot') vs = String(cr.slot + 1);
+    text(vs, W - 470, y, 14, sel ? COL.gold : COL.faint, 'right');
+  }
+  text('Left / Right change the value. Up / Down move. PageUp / PageDown jump ten.', 28, H - 24, 12, COL.faint, 'left');
+  if (noticeT > 0) text(notice, W - 470, H - 24, 13, COL.warn, 'right');
+}
+
+// ============================================================================================
+// 14. THE ROOM EDITOR
+// ============================================================================================
+
+let ed = null;  // { room, brush, prop, startSide }
+function openEditor(room) {
+  ed = { room: JSON.parse(JSON.stringify(room)), brush: 'plain', propIndex: 0, startSide: 0, painting: false };
+  state.room = ed.room;
+  boardKey = '';
+  scene = 'editor';
+}
+function editorUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  cameraKeys(); animateCamera(dt);
+  const room = ed.room;
+  if (pressed('Escape')) { scene = 'title'; return; }
+  moveCursor();
+  const mt = pickTile();
+  if (mt && (mouse.clicked || down.has('ShiftLeft'))) state.cursor = { x: mt.x, y: mt.y };
+  const c = state.cursor;
+  const t = tileAt(room, c.x, c.y);
+  if (!t) return;
+
+  // terrain brushes on the number row
+  TERRAIN_KEYS.forEach((k, i) => { if (pressed('Digit' + (i + 1))) { ed.brush = k; say(`Brush: ${TERRAIN[k].name}`); } });
+  if (pressed('Enter') || pressed('Space') || mouse.clicked) { t.t = ed.brush; boardKey = ''; tone(300, 0.03, 'square', 0.1); }
+  if (pressed('BracketRight')) { t.e = Math.min(6, t.e + 1); boardKey = ''; }
+  if (pressed('BracketLeft')) { t.e = Math.max(0, t.e - 1); boardKey = ''; }
+  if (pressed('KeyO')) {
+    ed.propIndex = (ed.propIndex + 1) % (PROP_KEYS.length + 1);
+    say(ed.propIndex === 0 ? 'Prop: none' : `Prop: ${PROPS[PROP_KEYS[ed.propIndex - 1]].name}`);
+  }
+  if (pressed('KeyP')) {
+    t.prop = ed.propIndex === 0 ? null : newProp(PROP_KEYS[ed.propIndex - 1]);
+    boardKey = '';
+    say(t.prop ? `Placed ${PROPS[t.prop.kind].name} (${t.prop.hp} cover HP)` : 'Prop removed');
+  }
+  if (pressed('Delete') || pressed('Backspace')) { t.prop = null; boardKey = ''; }
+  if (pressed('KeyA')) { toggleStart(room, 0, c.x, c.y); }
+  if (pressed('KeyB')) { toggleStart(room, 1, c.x, c.y); }
+  if (pressed('KeyN')) { ed.room = blankRoom(tune.default_room_w, tune.default_room_h, 'Untitled Room'); state.room = ed.room; boardKey = ''; say('New empty room.'); }
+  if (pressed('KeyS')) {
+    const fname = room.name.replace(/\W+/g, '-').toLowerCase() + '.room.json';
+    const ok = downloadText(fname, roomToJSON(room));
+    const idx = roomList.findIndex(r => r.name === room.name);
+    if (idx >= 0) roomList[idx] = JSON.parse(roomToJSON(room)); else roomList.push(JSON.parse(roomToJSON(room)));
+    saveRooms(roomList);
+    say(ok ? `Saved ${fname} and kept it in Rooms.` : 'Kept in Rooms (the download was refused).');
+  }
+  if (pressed('KeyL')) {
+    openTextFile(txt => {
+      try { ed.room = roomFromJSON(txt); state.room = ed.room; boardKey = ''; say(`Opened ${ed.room.name}.`); }
+      catch (e) { say('That file is not a room.'); }
+    });
+  }
+  if (pressed('KeyT')) { openSetupWith(ed.room); }
+}
+function toggleStart(room, side, x, y) {
+  const list = room.starts[side] || (room.starts[side] = []);
+  const i = list.findIndex(p => p[0] === x && p[1] === y);
+  if (i >= 0) { list.splice(i, 1); say(`Removed a side ${side === 0 ? 'A' : 'B'} start.`); }
+  else { list.push([x, y]); say(`Side ${side === 0 ? 'A' : 'B'} start added (${list.length}).`); }
+}
+function editorDraw() {
+  const room = ed.room;
+  if (glReady) {
+    buildBoard(room);
+    const cells = [{ x: state.cursor.x, y: state.cursor.y, colour: 0xffffff, opacity: 0.45 }];
+    for (const p of (room.starts[0] || [])) cells.push({ x: p[0], y: p[1], colour: 0xff2b4a, opacity: 0.45 });
+    for (const p of (room.starts[1] || [])) cells.push({ x: p[0], y: p[1], colour: 0x2b6bff, opacity: 0.45 });
+    drawHighlights(room, cells);
+    for (const [, rec] of unitMeshes) { rec.mesh.visible = false; rec.ring.visible = false; rec.chev.visible = false; }
+    placeCamera(room, state.cursor);
+    renderGL();
+  }
+  ctx.clearRect(0, 0, W, H);
+  panel(0, 0, W, 44);
+  text('ROOM EDITOR', 16, 22, 20, COL.ink, 'left', 'bold');
+  text(room.name, 220, 22, 15, COL.gold, 'left');
+  text(`${room.w} x ${room.h} squares, ${tune.tile_metres}m each`, W - 16, 22, 12, COL.faint, 'right');
+
+  const x = 10, y = 54, w = 300;
+  panel(x, y, w, 330);
+  text('BRUSH', x + 12, y + 18, 13, COL.gold, 'left', 'bold');
+  TERRAIN_KEYS.forEach((k, i) => {
+    const yy = y + 40 + i * 22, sel = ed.brush === k;
+    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.16)'; ctx.fillRect(x + 6, yy - 11, w - 12, 21); }
+    ctx.fillStyle = '#' + TERRAIN[k].colour.toString(16).padStart(6, '0');
+    ctx.fillRect(x + 12, yy - 7, 14, 14);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x + 12.5, yy - 6.5, 13, 13);
+    text(`${i + 1}  ${TERRAIN[k].name}`, x + 34, yy, 13, sel ? COL.ink : COL.dim, 'left');
+    const bits = [];
+    if (!TERRAIN[k].walk) bits.push('impassable');
+    if (TERRAIN[k].block) bits.push(`+${TERRAIN[k].block}% block`);
+    if (TERRAIN[k].cost > 1) bits.push(`${TERRAIN[k].cost} move`);
+    text(bits.join(' '), x + w - 12, yy, 11, COL.faint, 'right');
+  });
+  const py = y + 40 + TERRAIN_KEYS.length * 22 + 14;
+  text('PROP', x + 12, py, 13, COL.gold, 'left', 'bold');
+  const pk = ed.propIndex === 0 ? null : PROP_KEYS[ed.propIndex - 1];
+  text(pk ? PROPS[pk].name : 'none', x + 12, py + 20, 13, COL.ink, 'left');
+  if (pk) text(`${PROPS[pk].material}  ${COVER_HP[PROPS[pk].material][PROPS[pk].thick ? 0 : 1]} cover HP${PROPS[pk].blocksLos ? '  blocks line of sight' : ''}`,
+    x + 12, py + 38, 11, COL.faint, 'left');
+  text(`Side A starts: ${(room.starts[0] || []).length}    Side B starts: ${(room.starts[1] || []).length}`,
+    x + 12, py + 62, 12, COL.dim, 'left');
+
+  const c = state.cursor, t = tileAt(room, c.x, c.y);
+  panel(x, 394, w, 110);
+  text(`TILE ${c.x},${c.y}`, x + 12, 412, 13, COL.gold, 'left', 'bold');
+  if (t) {
+    text(`${TERRAIN[t.t].name}  elevation ${t.e}`, x + 12, 434, 13, COL.ink, 'left');
+    text(t.prop ? `${PROPS[t.prop.kind].name}  ${t.prop.hp} HP` : 'no prop', x + 12, 454, 12, COL.faint, 'left');
+    text(`height ${(t.e * tune.elev_step_height).toFixed(2)} units; a unit may step ${tune.climb_steps}`, x + 12, 474, 11, COL.faint, 'left');
+  }
+
+  panel(x, 514, W - 20, H - 524);
+  const keys = [
+    '1-6 terrain brush    Enter / click paint    [ ] raise and lower elevation',
+    'O cycle prop    P place or clear it    Delete clear    A / B set a start square for that side',
+    'S save as a .room.json file (and keep it in Rooms)    L open a room file    N new empty room',
+    'T take this room into Start Practice    Q / E rotate    R tilt    Esc back to the menu',
+  ];
+  keys.forEach((k, i) => text(k, x + 14, 536 + i * 20, 13, COL.dim, 'left'));
+  if (noticeT > 0) text(notice, W - 24, H - 18, 13, COL.warn, 'right');
+}
+
+// ============================================================================================
+// 15. PRACTICE SETUP - the mode, and who and what is in the room
+// ============================================================================================
+
+let su = null;
+function openSetup() { openSetupWith(state.room); }
+function openSetupWith(room) {
+  su = {
+    room: JSON.parse(JSON.stringify(room)),
+    mode: 'meat', side: 0, rosterIndex: 0, pane: 0, propIndex: 0,
+  };
+  state.room = su.room;
+  state.units = [];
+  nextUnitId = 1;
+  boardKey = '';
+  scene = 'setup';
+}
+function setupUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  cameraKeys(); animateCamera(dt);
+  for (const u of state.units) u.animT += dt;
+  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('KeyM') === false) { /* M is mute, handled globally */ }
+  if (pressed('Digit1')) { su.mode = 'meat'; say('Meatspace room: the tactical grid.'); }
+  if (pressed('Digit2')) { su.mode = 'net'; say('Netrunning room: a NET Architecture instead of a grid.'); }
+  if (pressed('Tab')) su.pane = (su.pane + 1) % 2;
+  if (pressed('KeyS')) { su.side = su.side === 0 ? 1 : 0; say(`Placing for side ${su.side === 0 ? 'A (scarlet)' : 'B (cobalt)'}.`); }
+
+  if (su.mode === 'net') {
+    if (pressed('ArrowUp')) su.rosterIndex = Math.max(0, su.rosterIndex - 1);
+    if (pressed('ArrowDown')) su.rosterIndex = Math.min(roster.length - 1, su.rosterIndex + 1);
+    if (pressed('Enter') || pressed('Space')) startNetrun(roster[su.rosterIndex]);
+    return;
+  }
+
+  moveCursor();
+  const mt = pickTile();
+  if (mt && mouse.clicked) state.cursor = { x: mt.x, y: mt.y };
+  const c = state.cursor;
+  if (pressed('ArrowUp') && down.has('ShiftLeft')) su.rosterIndex = Math.max(0, su.rosterIndex - 1);
+  if (pressed('BracketLeft')) su.rosterIndex = Math.max(0, su.rosterIndex - 1);
+  if (pressed('BracketRight')) su.rosterIndex = Math.min(roster.length - 1, su.rosterIndex + 1);
+
+  // add and remove characters
+  if (pressed('Enter') || pressed('Space') || mouse.clicked) {
+    const on = unitAt(state, c.x, c.y);
+    const t = tileAt(su.room, c.x, c.y);
+    if (on) { state.units = state.units.filter(x => x !== on); say(`${on.name} removed.`); }
+    else if (t && TERRAIN[t.t].walk && !(t.prop && PROPS[t.prop.kind].blocksLos)) {
+      const op = roster[su.rosterIndex];
+      if (op) {
+        const name = state.units.some(x => x.name === op.name) ? `${op.name} ${String.fromCharCode(65 + state.units.length)}` : op.name;
+        state.units.push(makeUnit(cloneOp(op, name), su.side, c.x, c.y, su.side === 0 ? 2 : 0));
+        say(`${name} placed for side ${su.side === 0 ? 'A' : 'B'}.`);
+      }
+    } else say('That square cannot hold a unit.');
+  }
+  if (pressed('Delete') || pressed('Backspace')) {
+    const on = unitAt(state, c.x, c.y);
+    if (on) { state.units = state.units.filter(x => x !== on); say(`${on.name} removed.`); }
+  }
+  // add and remove items before the practice starts
+  if (pressed('KeyO')) {
+    su.propIndex = (su.propIndex + 1) % (PROP_KEYS.length + 1);
+    say(su.propIndex === 0 ? 'Item: none' : `Item: ${PROPS[PROP_KEYS[su.propIndex - 1]].name}`);
+  }
+  if (pressed('KeyP')) {
+    const t = tileAt(su.room, c.x, c.y);
+    if (t) {
+      t.prop = su.propIndex === 0 ? null : newProp(PROP_KEYS[su.propIndex - 1]);
+      boardKey = '';
+      say(t.prop ? `${PROPS[t.prop.kind].name} added` : 'item removed');
+    }
+  }
+  if (pressed('KeyA')) {   // fill both sides from their start squares
+    state.units = [];
+    for (const side of [0, 1]) {
+      (su.room.starts[side] || []).forEach((p, i) => {
+        const op = roster[i % roster.length];
+        state.units.push(makeUnit(cloneOp(op, op.name + (side ? ' II' : '')), side, p[0], p[1], side === 0 ? 0 : 2));
+      });
+    }
+    say('Both sides filled from the room\'s start squares.');
+  }
+  if (pressed('KeyC')) { state.units = []; say('Everyone cleared.'); }
+  if (pressed('KeyE')) { openEditor(su.room); }
+  if (pressed('KeyG')) {
+    if (!state.units.some(u => u.side === 0) || !state.units.some(u => u.side === 1)) { say('Both sides need at least one operative.'); return; }
+    state.mode = 'meat';
+    state.room = su.room;
+    beginPractice();
+  }
+}
+function setupDraw() {
+  if (su.mode === 'meat' && glReady) {
+    buildBoard(su.room);
+    const cells = [{ x: state.cursor.x, y: state.cursor.y, colour: 0xffffff, opacity: 0.45 }];
+    for (const p of (su.room.starts[0] || [])) cells.push({ x: p[0], y: p[1], colour: 0xff2b4a, opacity: 0.25 });
+    for (const p of (su.room.starts[1] || [])) cells.push({ x: p[0], y: p[1], colour: 0x2b6bff, opacity: 0.25 });
+    drawHighlights(su.room, cells);
+    syncUnitMeshes(state);
+    placeCamera(su.room, state.cursor);
+    renderGL();
+  } else if (glReady) { renderer.clear(); }
+  ctx.clearRect(0, 0, W, H);
+  if (su.mode === 'net') clear(COL.bg);
+  panel(0, 0, W, 44);
+  text('START PRACTICE', 16, 22, 20, COL.ink, 'left', 'bold');
+  const mt = (id, label, x) => {
+    const sel = su.mode === id;
+    if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.2)'; ctx.fillRect(x - 8, 6, 214, 32); }
+    text(label, x, 22, 14, sel ? COL.ink : COL.faint, 'left', sel ? 'bold' : '');
+  };
+  mt('meat', '1  MEATSPACE ROOM', 240);
+  mt('net', '2  NETRUNNING ROOM', 470);
+  text('choose the room type before you go in', W - 16, 22, 12, COL.faint, 'right');
+
+  // the roster pane
+  const x = 10, y = 54, w = 300;
+  panel(x, y, w, 300, su.side === 0 ? COL.scarlet : COL.cobalt);
+  text('ROSTER', x + 12, y + 18, 13, COL.gold, 'left', 'bold');
+  text(su.mode === 'net' ? 'pick the netrunner' : `placing for SIDE ${su.side === 0 ? 'A' : 'B'}  (S swaps)`,
+    x + w - 12, y + 18, 11, su.side === 0 ? COL.scarlet : COL.cobalt, 'right');
+  roster.forEach((op, i) => {
+    const yy = y + 42 + i * 48, sel = i === su.rosterIndex;
+    if (yy > y + 280) return;
+    if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.16)'; ctx.fillRect(x + 6, yy - 18, w - 12, 44); }
+    drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 3) % SHEET.cols, x + 32, yy + 18, 0.85, false);
+    text(op.name, x + 62, yy - 2, 14, sel ? COL.ink : COL.dim, 'left', 'bold');
+    const hp = maxHP(op.stats.BODY, op.stats.WILL);
+    text(`${op.role} ${op.roleRank}   HP ${hp}   SP ${ARMOR[op.armor].sp}   ${op.weapon}`, x + 62, yy + 16, 11, COL.faint, 'left');
+  });
+
+  if (su.mode === 'net') {
+    panel(x + 320, y, W - x - 330, 300, COL.green);
+    text('NETRUNNING ROOM', x + 334, y + 20, 16, COL.green, 'left', 'bold');
+    const lines = [
+      'A NET Architecture is generated instead of a grid: 3d6 floors, a branch on a 1d10 of 7 or more,',
+      'the Lobby table on floors 1 and 2, then the difficulty tiers (Basic DV6, Standard DV8,',
+      'Uncommon DV10, Advanced DV12).',
+      '',
+      'Your netrunner takes NET Actions by Interface Rank: 2 at Rank 1-3, 3 at 4-6, 4 at 7-9, 5 at 10.',
+      'Pathfinder reveals floors, Backdoor beats Passwords, Eye-Dee values Files, Control seizes',
+      'Control Nodes, Zap burns REZ, Slide escapes Black ICE. Black ICE answers on its own initiative.',
+      '',
+      'Pick a netrunner on the left and press Enter to jack in.',
+      'A Netrunner Role gives the best Interface Rank; any operative may try at Rank 1.',
+    ];
+    lines.forEach((l, i) => text(l, x + 334, y + 48 + i * 20, 12, i >= 8 ? COL.gold : COL.dim, 'left'));
+  } else {
+    // who is in the room
+    panel(x + 320, y, 290, 300);
+    text('IN THE ROOM', x + 334, y + 18, 13, COL.gold, 'left', 'bold');
+    const a = state.units.filter(u => u.side === 0), b = state.units.filter(u => u.side === 1);
+    text(`SIDE A - ${a.length}`, x + 334, y + 42, 12, COL.scarlet, 'left', 'bold');
+    a.forEach((u, i) => text(`${u.name}  ${u.gx},${u.gy}`, x + 334, y + 60 + i * 16, 11, COL.ink, 'left'));
+    const by = y + 70 + a.length * 16;
+    text(`SIDE B - ${b.length}`, x + 334, by, 12, COL.cobalt, 'left', 'bold');
+    b.forEach((u, i) => text(`${u.name}  ${u.gx},${u.gy}`, x + 334, by + 18 + i * 16, 11, COL.ink, 'left'));
+
+    const c = state.cursor, t = tileAt(su.room, c.x, c.y);
+    panel(x, 364, 600, 92);
+    text(`CURSOR ${c.x},${c.y}`, x + 12, 382, 13, COL.gold, 'left', 'bold');
+    if (t) text(`${TERRAIN[t.t].name}  elevation ${t.e}  ${t.prop ? PROPS[t.prop.kind].name + ' ' + t.prop.hp + ' HP' : 'no item'}`, x + 12, 402, 12, COL.ink, 'left');
+    const ip = su.propIndex === 0 ? 'none' : PROPS[PROP_KEYS[su.propIndex - 1]].name;
+    text(`Item on the brush: ${ip}   (O cycles, P adds or removes it)`, x + 12, 424, 12, COL.faint, 'left');
+  }
+
+  panel(10, H - 100, W - 20, 90);
+  const help = su.mode === 'net'
+    ? ['Up / Down pick the netrunner    Enter jack in    1 / 2 switch room type    Esc back']
+    : ['Arrows or click move the cursor    Enter place or remove an operative    Delete remove',
+       '[ ] pick from the roster    S swap side    O / P add or remove an item    A fill from the start squares    C clear everyone',
+       'E open this room in the editor    G BEGIN THE PRACTICE    Q / E rotate    R tilt    Esc back'];
+  help.forEach((l, i) => text(l, 24, H - 76 + i * 22, 13, i === help.length - 1 ? COL.gold : COL.dim, 'left'));
+  if (noticeT > 0) text(notice, W - 24, H - 16, 13, COL.warn, 'right');
+}
+
+// ============================================================================================
+// 16. THE NETRUNNING ROOM - a NET Architecture instead of a grid (spec section 6)
+// ============================================================================================
+
+// 6.3 Procedural generation. The 3d6 -> tier bands are ASSUMED; the tiers and DVs are the spec's.
+function generateArchitecture() {
+  const floors = [];
+  const total = d6() + d6() + d6();
+  for (let i = 0; i < total; i++) {
+    let f;
+    if (i < 2) {
+      const l = NET_LOBBY[d6() - 1];
+      f = Object.assign({}, l);
+    } else {
+      const r = d6() + d6() + d6();
+      const tier = NET_TIERS.find(t => r <= t.max) || NET_TIERS[NET_TIERS.length - 1];
+      // what sits on the floor: the spec gives the tiers, not the contents, so this spread
+      // is ASSUMED and reported as a guess.
+      const pick = d6();
+      if (pick <= 2) f = { kind: 'Password', dv: tier.dv, tier: tier.name };
+      else if (pick <= 3) f = { kind: 'File', dv: tier.dv, tier: tier.name };
+      else if (pick <= 4) f = { kind: 'Control Node', dv: tier.dv, tier: tier.name };
+      else {
+        const names = Object.keys(BLACK_ICE);
+        f = { kind: 'ICE', ice: names[Math.floor(rng() * names.length)], tier: tier.name, dv: tier.dv };
+      }
+    }
+    f.n = i + 1;
+    f.branch = 0;
+    f.cleared = false;
+    f.revealed = i < 1;
+    if (f.kind === 'ICE') {
+      const st = BLACK_ICE[f.ice];
+      f.rez = st.rez; f.maxRez = st.rez; f.alive = true;
+    }
+    floors.push(f);
+  }
+  // branches: 1d10 of 7+ adds one, repeating, starting after floor 2
+  let branches = 0;
+  while (d10() >= tune.net_branch_threshold && branches < 4) branches++;
+  for (let b = 1; b <= branches; b++) {
+    const at = 2 + Math.floor(rng() * Math.max(1, floors.length - 2));
+    const len = 1 + Math.floor(rng() * 3);
+    for (let i = 0; i < len; i++) {
+      const r = d6() + d6() + d6();
+      const tier = NET_TIERS.find(t => r <= t.max) || NET_TIERS[NET_TIERS.length - 1];
+      const names = Object.keys(BLACK_ICE);
+      const f = d6() <= 3
+        ? { kind: 'File', dv: tier.dv, tier: tier.name }
+        : { kind: 'ICE', ice: names[Math.floor(rng() * names.length)], tier: tier.name, dv: tier.dv };
+      f.n = at + i + 1; f.branch = b; f.cleared = false; f.revealed = false;
+      if (f.kind === 'ICE') { const st = BLACK_ICE[f.ice]; f.rez = st.rez; f.maxRez = st.rez; f.alive = true; }
+      floors.push(f);
+    }
+  }
+  floors.sort((a, b) => a.n - b.n || a.branch - b.branch);
+  // 6.2 Demons: at most one per six floors. They ignore Passwords, cannot be Slid away from,
+  // prioritise Control Nodes and spend what is left Zapping.
+  const demons = [];
+  const names = Object.keys(DEMONS);
+  const count = Math.floor(floors.length / 6);
+  for (let i = 0; i < count; i++) {
+    const nm = names[Math.min(names.length - 1, Math.floor(rng() * names.length))];
+    const st = DEMONS[nm];
+    demons.push({ name: nm, rez: st.rez, maxRez: st.rez, iface: st.interface,
+                  actions: st.actions, cn: st.cn, alive: true });
+  }
+  return { floors, branches, demons };
+}
+
+const NET_ACTIONS = [
+  { id: 'pathfinder', label: 'Pathfinder - reveal floors ahead' },
+  { id: 'backdoor', label: 'Backdoor - bypass a Password' },
+  { id: 'eyedee', label: 'Eye-Dee - decrypt and value a File' },
+  { id: 'control', label: 'Control - seize a Control Node' },
+  { id: 'zap', label: 'Zap - 1d6 to REZ or a brain' },
+  { id: 'slide', label: 'Slide - escape Black ICE to the floor behind' },
+  { id: 'cloak', label: 'Cloak - raise the DV to trace you' },
+  { id: 'move', label: 'Move up one cleared floor (free)' },
+  { id: 'jackout', label: 'Jack Out - leave safely, defences reset' },
+];
+
+function startNetrun(op) {
+  const arch = generateArchitecture();
+  const iface = op.role === 'Netrunner' ? op.roleRank : 1;
+  state.mode = 'net';
+  // A Standard Cyberdeck: 7 Option Slots. Boosters lift one Interface ability, Defenders
+  // stand between Black ICE and the brain.
+  const deck = {
+    quality: 'Standard', slots: 7,
+    programs: ['Eraser', 'See Ya', 'Worm', 'Armor', 'Shield'].filter(n => PROGRAMS[n]),
+    shieldUp: true,
+  };
+  state.net = {
+    arch, op, deck,
+    iface,
+    actionsLeft: netActions(iface),
+    maxActions: netActions(iface),
+    floor: 0,
+    brain: maxHP(op.stats.BODY, op.stats.WILL),
+    maxBrain: maxHP(op.stats.BODY, op.stats.WILL),
+    turn: 1,
+    menuIndex: 0,
+    files: 0, nodes: 0,
+    jackedOut: false,
+    cloak: 0,
+  };
+  state.log = [];
+  pushLog(`JACKED IN. Interface Rank ${iface}: ${netActions(iface)} NET Actions a turn.`);
+  pushLog(`Architecture: ${arch.floors.length} floors, ${arch.branches} branch${arch.branches === 1 ? '' : 'es'}.`);
+  scene = 'netrun';
+}
+
+// A Booster adds its +2 to the one ability it names (spec 6.2).
+function programBonus(ability) {
+  const n = state.net;
+  if (!n || !n.deck) return 0;
+  let b = 0;
+  for (const name of n.deck.programs) {
+    const p = PROGRAMS[name];
+    if (p && p.kind === 'booster' && p.bonus[0] === ability) b += p.bonus[1];
+  }
+  return b;
+}
+function netCheck(nameBonus, ability) {
+  const n = state.net;
+  return skillCheck(n.iface, 0, (nameBonus || 0) + programBonus(ability));
+}
+function netrunUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  const n = state.net;
+  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('ArrowUp')) n.menuIndex = (n.menuIndex - 1 + NET_ACTIONS.length) % NET_ACTIONS.length;
+  if (pressed('ArrowDown')) n.menuIndex = (n.menuIndex + 1) % NET_ACTIONS.length;
+  if (!(pressed('Enter') || pressed('Space'))) return;
+
+  const act = NET_ACTIONS[n.menuIndex];
+  const cur = n.arch.floors.filter(f => f.branch === 0)[n.floor];
+  const spend = () => { n.actionsLeft--; if (n.actionsLeft <= 0) endNetTurn(); };
+
+  if (act.id === 'jackout') {
+    pushLog('JACKED OUT safely. Every defence in the architecture resets.');
+    n.jackedOut = true;
+    state.gained = `Jacked out with ${n.files} file${n.files === 1 ? '' : 's'} and ${n.nodes} node${n.nodes === 1 ? '' : 's'}`;
+    scene = 'results';
+    return;
+  }
+  if (act.id === 'move') {
+    if (cur && !cur.cleared) { say('This floor is not clear yet.'); return; }
+    const main = n.arch.floors.filter(f => f.branch === 0);
+    if (n.floor >= main.length - 1) { say('This is the bottom floor.'); return; }
+    n.floor++;
+    const nf = main[n.floor]; nf.revealed = true;
+    pushLog(`Moved to floor ${nf.n}: ${describeFloor(nf)}  (moving through a cleared floor is free)`);
+    if (nf.kind === 'ICE' && nf.alive) netIceEncounter(nf);
+    return;
+  }
+  if (!cur) { say('Nothing here.'); return; }
+
+  if (act.id === 'pathfinder') {
+    const c = netCheck(n.cloak, 'Pathfinder');
+    const main = n.arch.floors.filter(f => f.branch === 0);
+    let revealed = 0;
+    for (let i = n.floor; i < main.length; i++) {
+      const f = main[i];
+      f.revealed = true; revealed++;
+      if (f.kind === 'Password' && !f.cleared) break;     // stops at the first unbeaten Password
+      if (c.total < f.dv) break;
+    }
+    pushLog(`Pathfinder: Interface ${n.iface} + 1d10(${c.nat}) = ${c.total} - ${revealed} floor${revealed === 1 ? '' : 's'} revealed.`);
+    spend(); return;
+  }
+  if (act.id === 'backdoor') {
+    if (cur.kind !== 'Password') { say('No Password on this floor.'); return; }
+    const c = netCheck(n.cloak, 'Backdoor');
+    const ok = beatsDV(c, cur.dv);
+    pushLog(`Backdoor: ${n.iface} + 1d10(${c.nat})${c.bonus ? (c.bonus > 0 ? '+' : '') + c.bonus : ''} = ${c.total} vs DV${cur.dv} -> ${ok ? 'PASSED' : 'held'}`);
+    if (ok) cur.cleared = true;
+    spend(); return;
+  }
+  if (act.id === 'eyedee') {
+    if (cur.kind !== 'File') { say('No File on this floor.'); return; }
+    const c = netCheck(n.cloak);
+    const ok = beatsDV(c, cur.dv);
+    pushLog(`Eye-Dee: ${c.total} vs DV${cur.dv} -> ${ok ? 'the file is yours' : 'encrypted still'}`);
+    if (ok) { cur.cleared = true; n.files++; }
+    spend(); return;
+  }
+  if (act.id === 'control') {
+    if (cur.kind !== 'Control Node') { say('No Control Node on this floor.'); return; }
+    const c = netCheck(n.cloak);
+    const ok = beatsDV(c, cur.dv);
+    pushLog(`Control: ${c.total} vs DV${cur.dv} -> ${ok ? 'node seized' : 'rejected'}`);
+    if (ok) { cur.cleared = true; n.nodes++; }
+    spend(); return;
+  }
+  if (act.id === 'cloak') {
+    const c = netCheck(0, 'Cloak');
+    n.cloak = Math.max(n.cloak, Math.floor(c.total / 6));
+    pushLog(`Cloak: ${c.total} - traces now face a harder check (+${n.cloak} to your rolls).`);
+    spend(); return;
+  }
+  if (act.id === 'zap') {
+    if (cur.kind !== 'ICE' || !cur.alive) {
+      const dm = (n.arch.demons || []).find(x => x.alive);
+      if (!dm) { say('Nothing to Zap here.'); return; }
+      const a = netCheck(n.cloak), df = skillCheck(dm.iface, 0);
+      const dmg = sum(roll(tune.net_zap_damage_dice, 6));
+      if (opposed(a, df)) {
+        dm.rez -= dmg;
+        pushLog(`Zap at ${dm.name}: ${a.total} vs ${df.total} -> ${dmg} REZ off (${Math.max(0, dm.rez)}/${dm.maxRez})`);
+        if (dm.rez <= 0) { dm.alive = false; pushLog(`${dm.name} is DEREZZED.`); }
+      } else pushLog(`Zap at ${dm.name}: ${a.total} vs ${df.total} -> missed.`);
+      spend(); return;
+    }
+    const st = BLACK_ICE[cur.ice];
+    const a = netCheck(n.cloak);
+    const def = skillCheck(st.def, 0);
+    const dmg = sum(roll(tune.net_zap_damage_dice, 6));
+    if (opposed(a, def)) {
+      cur.rez -= dmg;
+      pushLog(`Zap: ${a.total} vs ${cur.ice} DEF ${st.def} + 1d10 = ${def.total} -> ${dmg} REZ off (${Math.max(0, cur.rez)}/${cur.maxRez})`);
+      if (cur.rez <= 0) {
+        cur.alive = false; cur.cleared = true;
+        pushLog(`${cur.ice} is DEREZZED.`);
+        tone(140, 0.3, 'sawtooth', 0.25);
+      }
+    } else pushLog(`Zap: ${a.total} vs ${cur.ice} ${def.total} -> missed.`);
+    spend(); return;
+  }
+  if (act.id === 'slide') {
+    const st = cur.kind === 'ICE' ? BLACK_ICE[cur.ice] : null;
+    if (!st) { say('Nothing to Slide away from.'); return; }
+    const a = netCheck(n.cloak);
+    const def = skillCheck(st.per, 0);
+    if (opposed(a, def)) {
+      n.floor = Math.max(0, n.floor - 1);
+      pushLog(`Slide: ${a.total} vs ${cur.ice} PER ${st.per} + 1d10 = ${def.total} -> slipped back a floor.`);
+    } else pushLog(`Slide: ${a.total} vs ${def.total} -> ${cur.ice} holds you here.`);
+    spend(); return;
+  }
+}
+function describeFloor(f) {
+  if (f.kind === 'ICE') return `${f.ice} (Black ICE${f.tier ? ', ' + f.tier : ''})`;
+  return `${f.kind} DV${f.dv}${f.tier ? ' (' + f.tier + ')' : ''}`;
+}
+// 6.2 On meeting Black ICE: Interface + Speed vs its SPD; losing takes the hit at once.
+function netIceEncounter(f) {
+  const n = state.net, st = BLACK_ICE[f.ice];
+  const a = netCheck(n.cloak);
+  const s = skillCheck(st.spd, 0);
+  pushLog(`${f.ice} rezzes: your ${a.total} vs its SPD ${st.spd} + 1d10 = ${s.total}`);
+  if (!opposed(a, s)) { pushLog(`  it struck first.`); netIceAttack(f); }
+  else pushLog('  you saw it coming.');
+}
+function netIceAttack(f) {
+  const n = state.net, st = BLACK_ICE[f.ice];
+  const a = skillCheck(st.atk, 0);
+  const def = netCheck(0);
+  if (opposed(a, def)) {
+    let dmg = 0;
+    if (st.brain) dmg = sum(roll(st.brain, 6));
+    dmg = soakBrain(dmg);
+    n.brain -= dmg;
+    pushLog(`  ${f.ice} ATK ${st.atk} + 1d10 = ${a.total} vs your ${def.total} -> HIT. ${st.effect}${dmg ? ` (${dmg} to the brain)` : ''}`);
+    if (st.kind === 'prog' && n.deck.programs.length) {
+      // 6.2 anti-Program ICE burns a Program off the deck
+      const i = Math.floor(rng() * n.deck.programs.length);
+      const lost = n.deck.programs.splice(i, 1)[0];
+      pushLog(`  ${st.progDice}d6 burns ${lost} off the deck.`);
+      if (lost === 'Shield') n.deck.shieldUp = false;
+    } else if (f.ice === 'Asp' && n.deck.programs.length) {
+      const i = Math.floor(rng() * n.deck.programs.length);
+      pushLog(`  Asp destroys ${n.deck.programs.splice(i, 1)[0]}.`);
+    }
+    if (dmg) tone(110, 0.2, 'sawtooth', 0.3);
+    if (n.brain <= 0) {
+      pushLog('BRAIN FRIED. The run is over.');
+      state.gained = 'Flatlined in the NET';
+      scene = 'results';
+    }
+  } else pushLog(`  ${f.ice} ATK ${a.total} vs your ${def.total} -> it missed.`);
+}
+// Defenders on the deck: Armor takes 4 off, Shield eats the first hit then derezzes.
+function soakBrain(dmg) {
+  const n = state.net;
+  if (!dmg || !n.deck) return dmg;
+  if (n.deck.programs.includes('Shield') && n.deck.shieldUp) {
+    n.deck.shieldUp = false;
+    pushLog('  Shield takes the hit and derezzes.');
+    return 0;
+  }
+  if (n.deck.programs.includes('Armor')) {
+    const cut = Math.min(dmg, 4);
+    if (cut) pushLog(`  Armor absorbs ${cut}.`);
+    return dmg - cut;
+  }
+  return dmg;
+}
+// 6.2 A Demon takes its own NET Actions: it re-locks Control Nodes first, then Zaps.
+function demonTurn() {
+  const n = state.net;
+  for (const dm of n.arch.demons || []) {
+    if (!dm.alive) continue;
+    for (let i = 0; i < dm.actions; i++) {
+      const node = n.arch.floors.find(f => f.kind === 'Control Node' && f.cleared);
+      if (node) {
+        node.cleared = false;
+        pushLog(`${dm.name} re-secures the Control Node on floor ${node.n}.`);
+        n.nodes = Math.max(0, n.nodes - 1);
+        continue;
+      }
+      const a = skillCheck(dm.iface, 0);
+      const def = netCheck(0);
+      if (opposed(a, def)) {
+        const dmg = soakBrain(sum(roll(tune.net_zap_damage_dice, 6)));
+        n.brain -= dmg;
+        pushLog(`${dm.name} Zaps: ${a.total} vs your ${def.total} -> ${dmg} to the brain.`);
+        if (n.brain <= 0) { pushLog('BRAIN FRIED. The run is over.'); state.gained = 'Flatlined in the NET'; scene = 'results'; return; }
+      } else pushLog(`${dm.name} Zaps: ${a.total} vs your ${def.total} -> missed.`);
+    }
+  }
+}
+function endNetTurn() {
+  const n = state.net;
+  const main = n.arch.floors.filter(f => f.branch === 0);
+  const cur = main[n.floor];
+  if (cur && cur.kind === 'ICE' && cur.alive) netIceAttack(cur);
+  demonTurn();
+  if (scene !== 'netrun') return;
+  n.turn++;
+  n.actionsLeft = n.maxActions;
+  pushLog(`--- NET turn ${n.turn}: ${n.actionsLeft} NET Actions ---`);
+}
+function netrunDraw() {
+  clear('#04070a');
+  const n = state.net;
+  // the architecture, drawn as a green wireframe stack: the brief's sickly green
+  const main = n.arch.floors.filter(f => f.branch === 0);
+  const bx = 150, by = 110, fh = Math.min(46, (H - 240) / Math.max(1, main.length));
+  ctx.save();
+  for (let i = 0; i < main.length; i++) {
+    const f = main[i], y = by + i * fh;
+    const here = i === n.floor;
+    ctx.strokeStyle = f.revealed ? (here ? COL.green : 'rgba(57,255,136,0.45)') : 'rgba(57,255,136,0.12)';
+    ctx.lineWidth = here ? 2.5 : 1.2;
+    // an isometric slab per floor, drawn not filled
+    ctx.beginPath();
+    ctx.moveTo(bx, y); ctx.lineTo(bx + 150, y - 26); ctx.lineTo(bx + 300, y); ctx.lineTo(bx + 150, y + 26);
+    ctx.closePath(); ctx.stroke();
+    if (here) { ctx.fillStyle = 'rgba(57,255,136,0.10)'; ctx.fill(); }
+    if (i > 0) { ctx.beginPath(); ctx.moveTo(bx + 150, y - 26); ctx.lineTo(bx + 150, y - fh + 26); ctx.stroke(); }
+    const label = f.revealed ? `${f.n}. ${describeFloor(f)}${f.cleared ? '  [clear]' : ''}` : `${f.n}. unmapped`;
+    text(label, bx + 320, y, 13, f.cleared ? COL.faint : f.revealed ? COL.ink : 'rgba(230,235,242,0.3)', 'left', here ? 'bold' : '');
+    if (f.kind === 'ICE' && f.revealed && f.alive) {
+      drawICE(f.ice, bx + 150, y, 0.42, COL.green);
+      text(`REZ ${f.rez}/${f.maxRez}`, bx + 320 + 250, y, 12, COL.scarlet, 'left');
+    }
+  }
+  ctx.restore();
+  if (n.arch.branches) text(`${n.arch.branches} branch${n.arch.branches === 1 ? '' : 'es'} hang off this architecture, unmapped.`, bx, H - 120, 12, COL.faint, 'left');
+
+  panel(0, 0, W, 44);
+  text('NETRUNNING ROOM', 16, 22, 20, COL.green, 'left', 'bold');
+  text(`${n.op.name}   Interface ${n.iface}   NET Actions ${n.actionsLeft}/${n.maxActions}   turn ${n.turn}`, 280, 22, 14, COL.ink, 'left');
+  text(`Brain ${Math.max(0, n.brain)}/${n.maxBrain}   files ${n.files}   nodes ${n.nodes}`, W - 16, 22, 13, n.brain < n.maxBrain / 2 ? COL.scarlet : COL.ink, 'right');
+  const live = (n.arch.demons || []).filter(dm => dm.alive);
+  text(`${n.deck.quality} deck: ${n.deck.programs.join(', ') || 'empty'}${n.deck.shieldUp ? '' : ' (Shield down)'}`,
+    150, H - 36, 12, COL.faint, 'left');
+  if (live.length) text(`DEMON: ${live.map(dm => `${dm.name} REZ ${Math.max(0, dm.rez)}/${dm.maxRez}, ${dm.actions} actions`).join('   ')}`,
+    150, H - 16, 12, COL.scarlet, 'left');
+
+  // the action list
+  const mx = W - 430, my = 54;
+  panel(mx, my, 420, 280, COL.green);
+  text('NET ACTIONS', mx + 12, my + 18, 13, COL.green, 'left', 'bold');
+  NET_ACTIONS.forEach((a, i) => {
+    const y = my + 44 + i * 25, sel = i === n.menuIndex;
+    if (sel) { ctx.fillStyle = 'rgba(57,255,136,0.14)'; ctx.fillRect(mx + 6, y - 12, 408, 23); }
+    text((sel ? '> ' : '  ') + a.label, mx + 14, y, 13, sel ? COL.ink : COL.dim, 'left');
+  });
+  // the log
+  panel(mx, 344, 420, H - 354);
+  text('THE MATH', mx + 12, 362, 13, COL.gold, 'left', 'bold');
+  const lines = [];
+  for (const l of state.log) for (const w2 of wrapText(l, 396, 12)) lines.push([l, w2]);
+  const show = lines.slice(-Math.floor((H - 400) / 15));
+  let yy = 384;
+  for (const [orig, line] of show) {
+    const col = /DEREZZED|FRIED|HIT/.test(orig) ? COL.scarlet : /JACKED|---/.test(orig) ? COL.green : COL.ink;
+    text(line, mx + 14, yy, 12, col, 'left'); yy += 15;
+  }
+  text('Up / Down choose    Enter take the action    Esc leave', 150, H - 80, 13, COL.dim, 'left');
+  text('Black ICE answers at the end of your actions. Moving through a cleared floor is free.', 150, H - 58, 12, COL.faint, 'left');
+  if (noticeT > 0) text(notice, W - 450, H - 16, 13, COL.warn, 'right');
+}
+
+// ============================================================================================
+// 17. RESULTS, PAUSE AND THE FIGURES BOARD
+// ============================================================================================
+
+function resultsDraw() {
+  if (state.mode === 'meat' && glReady) { syncUnitMeshes(state); placeCamera(state.room, state.cursor); renderGL(); ctx.clearRect(0, 0, W, H); }
+  else clear(COL.bg);
+  const bw = 620, bh = 300, bx = W / 2 - bw / 2, by = H / 2 - bh / 2;
+  panel(bx, by, bw, bh, COL.gold);
+  text('PRACTICE OVER', W / 2, by + 40, 32, COL.ink, 'center', 'bold');
+  text(state.gained || 'The room is quiet.', W / 2, by + 84, 20,
+    state.winner === 0 ? COL.scarlet : state.winner === 1 ? COL.cobalt : COL.gold);
+  if (state.mode === 'meat') {
+    const a = standing(0), b = standing(1);
+    text(`Side A standing: ${a}        Side B standing: ${b}`, W / 2, by + 124, 15, COL.dim);
+    const dead = state.units.filter(u => u.dead).length;
+    const crit = state.units.reduce((n, u) => n + u.injuries.length, 0);
+    text(`${dead} dead, ${crit} Critical Injur${crit === 1 ? 'y' : 'ies'} on the board, ${state.turnNo} turns.`, W / 2, by + 150, 14, COL.faint);
+  }
+  text('Nothing carries over: this is a one-and-done training room.', W / 2, by + 186, 13, COL.faint);
+  text('Enter - set the same room up again        Esc - the opening menu', W / 2, by + 232, 15, COL.gold);
+  text('R - replay this exact practice from the top (same seed)', W / 2, by + 258, 13, COL.dim);
+}
+function resultsUpdate(dt) {
+  state.t += dt;
+  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('Enter') || pressed('Space')) { openSetupWith(state.room); return; }
+  if (pressed('KeyR')) { seed = Number(params.get('seed')) || CONFIG.seed; startQuickPractice(); }
+}
+
+// The outline check reads this scene: every unit and every enemy kind, side by side, named.
+function figuresDraw() {
+  clear('#0a0d13');
+  text('FIGURES - every operative chassis and every Black ICE, each with its own outline',
+    W / 2, 28, 16, COL.ink, 'center', 'bold');
+  text('drawn from your sprite sheets and in code; no emoji anywhere in this game', W / 2, 50, 12, COL.faint);
+
+  text('OPERATIVE CHASSIS (your sheets: front, back, firing)', 40, 86, 13, COL.gold, 'left', 'bold');
+  CHASSIS.forEach((c, i) => {
+    const x = 110 + i * 200, y = 210;
+    drawSpriteCell(c.id, ANIM_ROW.front.idle, 0, x - 46, y, 1.7, false);
+    drawSpriteCell(c.id, ANIM_ROW.back.idle, 0, x + 6, y, 1.7, false);
+    drawSpriteCell(c.id, ANIM_ROW.front.fire, 1, x + 58, y, 1.7, false);
+    text(c.label, x + 6, y + 22, 12, COL.ink);
+    text(c.note, x + 6, y + 38, 10, COL.faint);
+  });
+  const px = 740;
+  text('TERRAIN AND COVER', px, 86, 13, COL.gold, 'left', 'bold');
+  TERRAIN_KEYS.forEach((k, i) => {
+    const x = px + (i % 3) * 110, y = 112 + Math.floor(i / 3) * 56;
+    ctx.fillStyle = '#' + TERRAIN[k].colour.toString(16).padStart(6, '0');
+    ctx.fillRect(x, y, 34, 24);
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, 33, 23);
+    text(TERRAIN[k].name, x, y + 36, 11, COL.dim, 'left');
+  });
+  PROP_KEYS.forEach((k, i) => {
+    const x = px + (i % 3) * 110, y = 236 + Math.floor(i / 3) * 70;
+    const p = PROPS[k];
+    ctx.strokeStyle = COL.dim; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(140,150,165,0.15)';
+    ctx.beginPath();
+    if (k === 'pillar' || k === 'barrel') { ctx.ellipse(x + 17, y + 10, 13, 5, 0, 0, 7); ctx.moveTo(x + 4, y + 10); ctx.lineTo(x + 4, y + 36); ctx.moveTo(x + 30, y + 10); ctx.lineTo(x + 30, y + 36); ctx.ellipse(x + 17, y + 36, 13, 5, 0, 0, Math.PI); }
+    else if (k === 'glass') { ctx.rect(x + 2, y + 2, 30, 36); ctx.moveTo(x + 6, y + 38); ctx.lineTo(x + 18, y + 6); }
+    else if (k === 'server') { ctx.rect(x + 6, y, 22, 40); ctx.moveTo(x + 9, y + 8); ctx.lineTo(x + 25, y + 8); ctx.moveTo(x + 9, y + 18); ctx.lineTo(x + 25, y + 18); ctx.moveTo(x + 9, y + 28); ctx.lineTo(x + 25, y + 28); }
+    else if (k === 'barrier') { ctx.moveTo(x, y + 36); ctx.lineTo(x + 7, y + 10); ctx.lineTo(x + 27, y + 10); ctx.lineTo(x + 34, y + 36); ctx.closePath(); }
+    else { ctx.rect(x + 3, y + 8, 28, 28); ctx.moveTo(x + 3, y + 8); ctx.lineTo(x + 31, y + 36); ctx.moveTo(x + 31, y + 8); ctx.lineTo(x + 3, y + 36); }
+    ctx.fill(); ctx.stroke();
+    text(p.name, x, y + 52, 10, COL.dim, 'left');
+    text(`${COVER_HP[p.material][p.thick ? 0 : 1]} HP`, x, y + 64, 9, COL.faint, 'left');
+  });
+
+  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, 320, 13, COL.green, 'left', 'bold');
+  const names = Object.keys(BLACK_ICE);
+  names.forEach((nme, i) => {
+    const cx = 92 + (i % 6) * 112, cy = 400 + Math.floor(i / 6) * 150;
+    drawICE(nme, cx, cy, 1.25, COL.green);
+    const st = BLACK_ICE[nme];
+    text(nme, cx, cy + 44, 13, COL.ink, 'center', 'bold');
+    text(`PER${st.per} SPD${st.spd}`, cx, cy + 60, 10, COL.faint);
+    text(`ATK${st.atk} DEF${st.def} REZ${st.rez}`, cx, cy + 73, 10, COL.faint);
+  });
+  text('Esc / Enter - back to the opening menu', W / 2, H - 16, 13, COL.dim);
+}
+function figuresUpdate(dt) {
+  state.t += dt;
+  if (pressed('Escape') || pressed('Enter') || pressed('Space')) scene = 'title';
+}
+
+// ============================================================================================
+// 18. SCENES, THE LOOP AND THE CHECK HOOKS
+// ============================================================================================
+
+const scenes = {
+  title:    { update: titleUpdate,   draw: titleDraw },
+  creator:  { update: creatorUpdate, draw: creatorDraw },
+  editor:   { update: editorUpdate,  draw: editorDraw },
+  setup:    { update: setupUpdate,   draw: setupDraw },
+  play:     { update: playUpdate,    draw: playDraw },
+  netrun:   { update: netrunUpdate,  draw: netrunDraw },
+  results:  { update: resultsUpdate, draw: resultsDraw },
+  figures:  { update: figuresUpdate, draw: figuresDraw },
+  pause: {
+    update(dt) {
+      state.t += dt;
+      if (pressed('KeyP') || pressed('Escape')) scene = 'play';
+      if (pressed('KeyQ') && down.has('ShiftLeft')) scene = 'title';
+    },
+    draw() {
+      scenes.play.draw();
+      ctx.fillStyle = 'rgba(7,8,11,0.72)'; ctx.fillRect(0, 0, W, H);
+      const bw = 560, bh = 230, bx = W / 2 - bw / 2, by = H / 2 - bh / 2;
+      panel(bx, by, bw, bh, COL.gold);
+      text('PAUSED', W / 2, by + 44, 34, COL.ink, 'center', 'bold');
+      CONTROLS.forEach((c, i) => text(c, W / 2, by + 96 + i * 26, 14, COL.dim));
+      text('P or Esc - back in        Shift+Q - give up and return to the menu', W / 2, by + 192, 13, COL.gold);
+    },
+  },
+};
+
+function step() {
+  if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); say(muted ? 'Muted.' : 'Sound on.'); }
+  scenes[scene].update(STEP);
+  hit.clear();
+  mouse.clicked = false;
+}
+let last, acc = 0, ALPHA = 1;
+function tick() {
+  const now = clock.now();
+  acc += Math.min(now - last, 0.25); last = now;
+  while (acc >= STEP) { step(); acc -= STEP; }
+  ALPHA = acc / STEP;
+  drawFrame();
+}
+function drawFrame() { scenes[scene].draw(); }
+function frame() { tick(); requestAnimationFrame(frame); }
+function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
+
+// ---- What a check can read and drive -------------------------------------------------------
+window.game = {
+  get scene() { return scene; },
+  get state() {
+    // a flat, readable snapshot: the checks and the person both read this
+    const s = {
+      t: Math.round(state.t * 100) / 100,
+      score: state.score, gained: state.gained,
+      mode: state.mode, scene,
+      room: state.room ? { name: state.room.name, w: state.room.w, h: state.room.h } : null,
+      turn: state.turnNo, side: state.side, phase: state.phase,
+      cursor: state.cursor,
+      selected: state.sel ? state.sel.name : null,
+      standingA: state.units ? standing(0) : 0,
+      standingB: state.units ? standing(1) : 0,
+      units: (state.units || []).map(u => ({
+        name: u.name, side: u.side, x: u.gx, y: u.gy, facing: DIR_NAME[u.facing],
+        hp: u.hp, maxHp: u.maxHp, sp: u.spBody, state: woundState(u),
+        injuries: u.injuries.map(i => i.name), dead: u.dead, acted: u.actedThisTurn,
+      })),
+      over: state.over, winner: state.winner,
+      logTail: (state.log || []).slice(-6),
+      camera: { turn: camTurn, tilt: Math.round(camTilt) },
+      sprites: { loaded: CHASSIS.filter(c => sprites[c.id] && sprites[c.id].ok).length, failed: spritesFailed.slice() },
+      gl: glReady ? 'ok' : (glError || 'not ready'),
+    };
+    if (state.net) s.net = {
+      floor: state.net.floor, floors: state.net.arch.floors.length,
+      brain: state.net.brain, actionsLeft: state.net.actionsLeft,
+      files: state.net.files, nodes: state.net.nodes,
+    };
+    return s;
+  },
+  press(code) { hit.add(code); },
+  hold(code, on) { on ? down.add(code) : down.delete(code); },
+  get events() { return events; },
+  step(n = 1, draw = true, alpha = 1) {
+    for (let i = 0; i < n; i++) step();
+    if (draw) { ALPHA = alpha; drawFrame(); }
+  },
+};
+
+// ---- Boot ------------------------------------------------------------------------------------
+reset();
+roster = loadRoster();
+roomList = loadRooms();
+initGL();
+fit();
+loadSprites();
+scene = params.get('scene') || 'title';
+// A scene asked for by name must bring its own state with it, or it would read a null.
+if (scene === 'play' && !state.units.length) startQuickPractice();
+else if (scene === 'creator') openCreator(0);
+else if (scene === 'editor') openEditor(state.room);
+else if (scene === 'setup') openSetupWith(state.room);
+else if (scene === 'netrun') startNetrun(roster[0]);
+else if (scene === 'results' && !state.units.length) { startQuickPractice(); scene = 'results'; state.gained = 'Side A (scarlet) holds the room'; state.winner = 0; }
+last = clock.now();
+if (params.get('manual') === '1') drawFrame();
+else { requestAnimationFrame(frame); setInterval(timer, 50); }
+</script>
+</body>
+</html>

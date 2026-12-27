@@ -1,0 +1,107 @@
+# Game Brief: Chrome Anima — Training Room
+
+## In your words
+
+> i want to create a tactics game with cyberpunk theme. for that purpose, i uploaded the game's rules on the cyberpunk_rules.md. i also uploaded vandal-hearts-mechanics-reference.md to give you an idea that i want a game similar to vandal hearts 1 that is a tactical rpg with a very retro ps1 design. the overall storyline is in the chrome-annima.md
+
+1. Slice: "as a prototype, we will have a customizable single room as training mode. players will be able to create a room, position the objects and insert the characters. to make it easy, it must be able to create a character in the opening menu, so one can use the same character in several rooms. the rooms will also be saved as files, so i can reopen a previous room and improve it. dont forget that i must be able to add and remove chars and items before the start of a practice. also, players will control both teams so there is no ai"
+2. Feel: "the closest do RED's d10"
+3. Rules depth: "all of RED's math go in, but netrunning will need a different type of room. make it possible to chose before entering training"
+4. Fallen unit: "for now dont worry about next match. we will use a one and done training room"
+5. Camera: "vandal hearts camera"
+6. Look: "vandal hearts 2d sprites nd 3d terrain. ill provide the sprites, just tell me where to upload them"
+7. Squad: "not important in trainin mode"
+8. Challenge: "not important now in trainingg mode" · "all campaign related decisions will be left for later"
+9. Facings: "optioon 2. i fixed the sprites for you" — front and back sheets provided
+
+**Pitch:** Build a room, drop in operatives you made yourself, and fight both sides of a Cyberpunk RED firefight on a rotatable Vandal Hearts grid.
+
+**Genre:** tactical RPG (sandbox training room)
+
+**Controls:** Mouse to select a unit, click a lit tile to move, click a target to attack. `Q`/`E` rotate the camera 90°. `R` tilts. `Tab` switches the acting side. `Space` ends a unit's turn and sets facing with the arrow keys. In the editor: `1`–`4` pick terrain, `[`/`]` raise and lower elevation, `O` places props.
+
+**Question:** Does Cyberpunk RED's full math play cleanly on a Vandal Hearts grid — and is a room you built yourself enough to want to practise in it?
+
+**Hooks:** You are the GM and both players. Every roll is RED's real math, shown openly: `STAT + Skill + 1d10` against a Range DV, SP ablating a point a hit, a Critical Injury when two damage dice come up 6. Rooms and operatives are files you keep and re-open.
+
+**Intent:** *no goal to reach* (you said) · *soft or no failure* (you said)
+
+## Look and references
+- Look: PS1-era 2.5D — your 2D sprites billboarded upright on 3D grid terrain with discrete elevation steps. Low-res dithered ground textures, point filtering (no smoothing), heavy distance fog, slight vertex jitter on the terrain. Palette with roles: gray concrete `#4a4e56` and wet asphalt for ground; white stone and gold for Papal-tier blocks; scarlet `#ff2b4a` = side A, cobalt `#2b6bff` = side B, carried as a rim-light on the sprite and as the team colour in the HUD; sickly green `#39ff88` reserved for the netrunning room's wireframe architecture. Tile highlights: blue for movement range, red for attack range, as Vandal Hearts. Signature detail: the exaggerated stylised blood fountain on a KO, drawn in code. Every figure drawn, no emoji, no plain circles.
+- Sprites (yours, in `references/`): `igor-ironclad-1.png`, `ivo-maltine-1.png`, `paul-shane-1.png` — each 320x384 RGBA, a 4x6 grid of 80x64 cells, binary alpha, ~40 colours. Rows 1-3 front view, rows 4-6 back view; each triplet is idle / walk / fire (brace, flash, flash+smoke, recover). Mirrored horizontally for the two side facings, giving all four the rotating camera needs. Anchored to the cell baseline at y=60. Hit and death frames are not in the sheets: a flash, a shake and the code-drawn blood fountain stand in. An operative made in the creator picks one of the three sets as its look.
+- References: Vandal Hearts 1 (the grid, elevation, facing, counters, the camera, sprites-on-terrain, the blood spray); Cyberpunk RED (every formula, DV table and damage die); Chrome Anima (the palette of Rome 2077 — concrete ruins, exposed wiring, scarlet/cobalt neon); Signalis and Crow Country (PS1 dithered software-render feel).
+- View: 2.5D · Camera: angled isometric, rotatable in 90° steps and tiltable, as Vandal Hearts — *(you said)*
+
+## First minute
+
+The opening menu offers Operatives, Rooms and Start Practice. You open Operatives and build one: allocate 62 STAT points across the ten STATs, 86 skill points (the 13 Basic Skills already at 2), pick a Role, spend 2,550eb on a Heavy Pistol and Light Armorjack, and choose Ironclad's chassis as her look. HP computes itself: `10 + 5 * ceil((BODY + WILL) / 2)`. You save her. You open Rooms, take an empty 12x12 plate, paint concrete, raise a two-step block with `]`, drop three crates and a stretch of thin wood cover, and save the room to a file. Start Practice: you pick Meatspace, place her on a scarlet tile and a Boosterganger on a cobalt one, press Begin. You move her four squares, the tiles light blue, you click the ganger 9m away — the panel reads `REF 7 + Handgun 5 + 1d10 vs DV15`, rolls a natural 10, explodes into another d10, and 3d6 goes in against SP11, which drops to SP10. Two sixes come up. The Critical Injury table takes over, +5 straight to HP, and a Broken Arm makes him drop the pistol. That's the hook paying off: RED's math, fully visible, on a board you built.
+
+## Challenge
+
+No difficulty curve — the trouble is whatever you place on the board. A practice ends when one side has no standing units, or when you end it from the menu; a loss costs nothing but restarting. RED's own lethality supplies the tension: Seriously Wounded at half HP is `-2` to everything, Mortally Wounded is a death save every turn, and a single Critical Injury can end a unit. *(provisional — you parked difficulty)*
+
+## Core loop
+- Make an operative in the menu → saved to your roster, reusable in any room.
+- Build or re-open a room → paint terrain and elevation, place cover and props → save it as a file.
+- Set up a practice → pick Meatspace or Netrunning, add and remove units and items on both sides until you press Begin.
+- Play both sides turn by turn → Player Phase A, Player Phase B, every roll shown → someone drops → you learn what the room and the build actually do, and go change one of them.
+
+## Goal & fail state
+- A practice is complete when one side has no standing units, or you end it from the menu. There is no campaign win and no permanent loss — a downed unit is simply out of *this* practice.
+
+## Features
+- [x] Room editor — square grid, integer elevation, terrain types (plain, rubble/thicket, water, wall, bridge) with defence and evasion bonuses, placeable cover props carrying RED's cover HP by material (steel 50/25, concrete 25/10, wood 20/5, plaster 15/0). Save and re-open rooms as `.json` files.
+- [x] Operative creator in the opening menu — Complete Package generation (62 STAT points bounded [2,8], 86 skill points, 13 Basic Skills at 2, 2,550eb + 800eb fashion), all ten Roles with their Rank 4 ability, derived HP / Seriously Wounded / Death Save / Humanity, and a choice of the three sprite sets. Roster persists across rooms and exports as a file.
+- [x] Practice setup — choose Meatspace or Netrunning before entering, then add and remove characters and items on either side freely until Begin.
+- [x] Vandal Hearts turn loop — strict phase-based turns, both sides player-controlled (no AI), split movement, orthogonal 4-direction moves, non-committing Examine and Push, facing chosen at turn end, front/side/back block chances, melee counter-attacks, ranged counter asymmetry, elevation advantage.
+- [x] Cyberpunk RED combat math, in full — `STAT + Skill + 1d10` vs DV, the seven difficulty tiers, criticals on natural 10 and 1, LUCK spend, the full Range DV table per weapon class, autofire `2d6 * margin`, shotgun shells, suppressive fire, explosives in a 5x5 area, melee halving SP, brawling damage by BODY, grapple/choke/throw, SP ablation (-1, -2 for AP), both Critical Injury tables, wound states, death saves, armour and cover.
+- [x] Netrunning room — a different room type: procedurally generated NET architecture (3d6 floors, branches on 7+, Lobby table, difficulty tiers), Interface actions by Rank, Black ICE, Demons, programs in cyberdeck slots, REZ and brain damage.
+- [x] PS1 presentation — your sprite sheets sliced to 80x64 cells and billboarded on 3D elevated terrain, four facings from front + back + mirror, idle/walk/fire animation, 90° camera rotation and tilt, dithering, point-filtered textures, distance fog, blue move / red attack tile highlights, blood fountain on KO.
+
+## Your systems
+- customizable single room as training mode · in the slice
+- create a room, position the objects, insert the characters · in the slice
+- create a character in the opening menu, reusable across rooms · in the slice
+- rooms saved as files, reopen a previous room and improve it · in the slice
+- add and remove chars and items before the start of a practice · in the slice
+- players control both teams, so there is no ai · in the slice
+- all of RED's math · in the slice
+- netrunning as a different room type, chosen before entering training · in the slice
+- your sprites, front and back facings · in the slice
+- campaign, story, missions, the Chrome Anima plot · later
+- progression between matches · later
+
+## Keep
+-
+
+## Avoid
+- Enemy AI of any kind — you said players control both teams
+- Anything that carries between practices: XP, gold penalties, wounds, a roster that remembers the last fight — you said one and done
+- Campaign, story beats, cutscenes, the four-faction plot, named NPCs as fixed squadmates — you said all campaign decisions are left for later
+- Difficulty tuning and balance curves — you parked them
+- Vandal Hearts' own characters, art, names and UI, and CD Projekt / R. Talsorian branding: the rules are built from your spec, the game is yours
+
+## Out of scope
+- Hit and death sprite frames → add them to the sheets later; flash, shake and a code-drawn blood fountain stand in
+- A campaign map of battles with a story → grow it
+- Classes and promotions (the Dojo tree) → add it as a feature
+- A base, research and gear between battles → add it as a feature
+- Soldiers with names, histories and a memorial → add it as a feature
+- Fire, rain and lightning on the battlefield → change it after play
+- Moves queued and played together in real time → change it after play
+- No online or shared play of any kind: both sides are played at one keyboard, hotseat
+- No mid-practice save; a room file stores the layout, not a fight in progress
+
+## Build order
+1. The slice: opening menu → operative creator → room editor with save/load → practice setup with add/remove → the Meatspace turn loop with RED's core resolution, SP ablation, criticals and wound states, on the rotatable 3D grid with your sprites.
+2. RED's fuller combat math: autofire, shotgun, suppressive fire, explosives, grapple/choke/throw, both Critical Injury tables, death saves, Role abilities.
+3. The Netrunning room as the second room type.
+4. Cyberware, Humanity and the gear economy in the creator.
+
+---
+
+**Kill condition:** if setting up a practice takes longer than playing one, two simplification rounds in.
+
+**Who it's for / what they feel:** you, testing whether RED's tabletop math survives contact with a tactics grid — the feeling of being both players and the GM, with nothing hidden.
+
+**Games you love / don't:** Love Vandal Hearts 1 (the grid, elevation, facing, the camera); love Cyberpunk RED (the math is the point).

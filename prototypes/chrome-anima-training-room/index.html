@@ -321,11 +321,11 @@ function roll(n, sides) { const r = []; for (let i = 0; i < n; i++) r.push(d(sid
 function sum(a) { return a.reduce((x, y) => x + y, 0); }
 
 // 1.1 / 1.2 A skill check. Returns every part so the HUD can show the working.
-function skillCheck(statVal, skillVal, mods = 0, luck = 0) {
+function skillCheck(statVal, skillVal, mods = 0, luck = 0, opts = {}) {
   const nat = d10();
   let bonus = 0, crit = null;
   if (nat === 10) { bonus = d10(); crit = 'success'; }
-  else if (nat === 1) { bonus = -d10(); crit = 'failure'; }
+  else if (nat === 1 && !opts.noFumble) { bonus = -d10(); crit = 'failure'; }
   const total = statVal + skillVal + nat + bonus + mods + luck;
   return { nat, bonus, crit, mods, luck, base: statVal + skillVal, total };
 }
@@ -340,6 +340,12 @@ function seriouslyWoundedAt(hp) { return Math.ceil(hp / 2); }
 function maxHumanity(emp) { return emp * 10; }
 
 // 5.1 Wound state from current HP
+// The wound state as a word for the panels.
+function woundLabel(u) {
+  const st = woundState(u);
+  return st === 'mortal' ? 'MORTALLY WOUNDED' : st === 'serious' ? 'SERIOUSLY WOUNDED'
+       : st === 'light' ? 'LIGHTLY WOUNDED' : 'UNHURT';
+}
 function woundState(u) {
   if (u.hp < 1) return 'mortal';
   if (u.hp < seriouslyWoundedAt(u.maxHp)) return 'serious';
@@ -447,6 +453,13 @@ function applyDamage(u, dice, opts = {}) {
 
   if (opts.blockFrac) { const cut = Math.round(dmg * opts.blockFrac); out.blocked = cut; dmg -= cut; }
   if (opts.flatBonus) { dmg += opts.flatBonus; out.flatBonus = opts.flatBonus; } // high ground, before armour
+  // 3.1 Solo - Damage Deflection: 2 points = -1 off the first damage this Round, up to -5.
+  const defl = deflectAmount(u);
+  if (defl && !u.deflectUsed) {
+    u.deflectUsed = true;
+    const cut = Math.min(defl, dmg);
+    dmg -= cut; out.deflected = cut;
+  }
 
   let through = Math.max(0, dmg - sp);
   if (opts.ap && tune.ap_damage_halved && through > 0) through = Math.floor(through / 2);
@@ -518,6 +531,7 @@ function blankOperative(name) {
     role: 'Solo', roleRank: tune.role_rank_start,
     stats, skills,
     weapon: 'Medium Pistol', sidearm: 'Fists', armor: 'Light Armorjack', ammo: 'Basic',
+    speedware: 'None',
     chassis: 'ironclad',
     spent: { stat: 0, skill: 0, eb: 0 },
   };
@@ -533,9 +547,16 @@ function skillPointsSpent(op) {
   }
   return n;
 }
+// 8.2 Neuralware. Max 1 Speedware; the Neural Link it needs is priced in.
+const SPEEDWARE = {
+  'None':        { cost: 0,    init: 0, note: 'no speedware' },
+  'Kerenzikov':  { cost: 1000, init: 2, note: '+2 Initiative, always on once switched in' },
+  'Sandevistan': { cost: 1500, init: 3, note: '+3 Initiative for 1 minute, then an hour cold' },
+};
 function ebSpent(op) {
   return (WEAPONS[op.weapon].cost || 0) + (WEAPONS[op.sidearm].cost || 0) +
-         (ARMOR[op.armor].cost || 0) + (AMMO[op.ammo].cost || 0);
+         (ARMOR[op.armor].cost || 0) + (AMMO[op.ammo].cost || 0) +
+         ((SPEEDWARE[op.speedware] || SPEEDWARE.None).cost);
 }
 function operativeValid(op) {
   const errs = [];
@@ -573,6 +594,10 @@ function makeUnit(op, side, gx, gy, facing) {
     grappling: null, grappledBy: null, prone: false,
     droppedWeapon: false, loseNextAction: false,
     chassis: op.chassis,
+    speedware: op.speedware && op.speedware !== 'None' ? op.speedware : null,
+    speedwareOn: false,
+    aware: { deflect: 0, fumble: 0, init: 0, precision: 0, spot: 0 },
+    init: 0, initRoll: 0,
     anim: 'idle', animT: 0, shake: 0, flash: 0, deathFade: 0,
     px: gx, py: gy, // drawn position; eases toward gx/gy while a move plays
   };
@@ -642,27 +667,64 @@ function blankRoom(w, h, name) {
   return { name: name || 'Untitled Room', w, h, tiles, starts: { 0: [], 1: [] }, version: 1 };
 }
 
-// The plate the game opens on: a Via dei Fornaci courtyard, concrete with a raised block.
+// The plate the game opens on: a Via dei Fornaci courtyard. Everything is derived from w and h,
+// so the layout reads the same at 12x12 and at 32x32 instead of sitting in a corner of the plate.
 function defaultRoom() {
   const w = tune.default_room_w, h = tune.default_room_h;
   const r = blankRoom(w, h, 'Via dei Fornaci - courtyard');
+  const cx = (w - 1) / 2, cy = (h - 1) / 2;
+  const inset = Math.max(2, Math.round(Math.min(w, h) * 0.18));   // the colonnade walk
+  const daisR = Math.max(1, Math.round(Math.min(w, h) * 0.16));   // the marble dais
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const t = r.tiles[y][x];
     if (x === 0 || y === 0 || x === w - 1 || y === h - 1) { t.t = 'wall'; t.e = 2; continue; }
-    // a raised marble dais through the middle, two steps up
-    if (y >= 5 && y <= 6 && x >= 3 && x <= w - 4) { t.t = 'stone'; t.e = 2; }
-    else if (y === 4 && x >= 3 && x <= w - 4) { t.t = 'stone'; t.e = 1; }
-    else if (y === 7 && x >= 3 && x <= w - 4) { t.t = 'stone'; t.e = 1; }
-    // rubble in two corners
-    else if ((x <= 3 && y >= h - 4) || (x >= w - 4 && y <= 3)) { t.t = 'rubble'; }
+    const dy = Math.abs(y - cy), dx = Math.abs(x - cx);
+    // a raised marble dais across the middle, two steps up with a step around it
+    if (dy <= daisR && dx <= Math.round(w * 0.3)) { t.t = 'stone'; t.e = 2; }
+    else if (dy <= daisR + 1 && dx <= Math.round(w * 0.3) + 1) { t.t = 'stone'; t.e = 1; }
+    // rubble spills from two opposite corners
+    else if ((x <= inset && y >= h - 1 - inset) || (x >= w - 1 - inset && y <= inset)) t.t = 'rubble';
   }
-  const put = (x, y, kind) => { if (r.tiles[y] && r.tiles[y][x]) r.tiles[y][x].prop = newProp(kind); };
-  put(3, 2, 'crate'); put(4, 2, 'crate'); put(3, 3, 'barrier');
-  put(w - 4, h - 3, 'crate'); put(w - 5, h - 3, 'barrier'); put(w - 4, h - 4, 'crate');
-  put(2, 5, 'pillar'); put(w - 3, 6, 'pillar');
-  put(6, 9, 'server'); put(7, 2, 'barrel');
-  r.starts[0] = [[2, h - 2], [3, h - 2], [4, h - 3]];
-  r.starts[1] = [[w - 3, 1], [w - 4, 1], [w - 5, 2]];
+  // a flooded gutter down one side, and a bridge over it
+  const gx = Math.max(2, Math.round(w * 0.78));
+  for (let y = 2; y < h - 2; y++) {
+    const t = r.tiles[y][gx];
+    if (t.e === 0) t.t = 'water';
+  }
+  if (r.tiles[Math.round(cy)][gx].t === 'water') r.tiles[Math.round(cy)][gx].t = 'bridge';
+  const put = (x, y, kind) => {
+    const t = tileAt(r, Math.round(x), Math.round(y));
+    if (t && t.t !== 'wall' && t.t !== 'water' && !t.prop) t.prop = newProp(kind);
+  };
+  // cover scattered in both halves, scaled to the plate so a big room is not empty
+  const clusters = Math.max(3, Math.round((w * h) / 90));
+  for (let i = 0; i < clusters; i++) {
+    const bx = 2 + Math.floor(rng() * (w - 4)), by = 2 + Math.floor(rng() * (h - 4));
+    const kinds = ['crate', 'crate', 'barrier', 'barrel', 'pillar', 'server'];
+    put(bx, by, kinds[Math.floor(rng() * kinds.length)]);
+    if (rng() < 0.6) put(bx + 1, by, 'crate');
+    if (rng() < 0.4) put(bx, by + 1, 'barrier');
+  }
+  // the colonnade: pillars down the two long walls
+  for (let y = inset; y < h - inset; y += Math.max(2, Math.round(h / 8))) {
+    put(1 + 1, y, 'pillar'); put(w - 3, y, 'pillar');
+  }
+  // Start squares face each other across the plate, not in opposite corners. On a 32x32 room
+  // corner-to-corner is 76m: past every weapon's useful band, so the first rounds would be
+  // nothing but walking. A fifth in from each end is about 38m - inside an Assault Rifle's
+  // best band and a long shot for an SMG, which is the practice this room is for.
+  const n = Math.min(6, Math.max(3, Math.round(Math.min(w, h) / 5)));
+  const rowA = Math.max(1, Math.round(h * 0.8)), rowB = Math.max(1, Math.round(h * 0.2));
+  const midX = Math.round(w / 2);
+  r.starts[0] = []; r.starts[1] = [];
+  for (let i = 0; i < n; i++) {
+    const off = (i % 3) - 1, lane = Math.floor(i / 3);
+    const ax = Math.min(w - 2, Math.max(1, midX + off * 2)), ay = Math.min(h - 2, rowA + lane);
+    const bx = Math.min(w - 2, Math.max(1, midX + off * 2)), by = Math.max(1, rowB - lane);
+    const ta = tileAt(r, ax, ay), tb = tileAt(r, bx, by);
+    if (ta && ta.t !== 'wall') { ta.prop = null; if (ta.t === 'water') ta.t = 'plain'; r.starts[0].push([ax, ay]); }
+    if (tb && tb.t !== 'wall') { tb.prop = null; if (tb.t === 'water') tb.t = 'plain'; r.starts[1].push([bx, by]); }
+  }
   return r;
 }
 
@@ -807,13 +869,13 @@ function lineOfSight(g, a, b) {
     if (e2 < dx) { err += dx; y0 += sy; }
     if (x0 === x1 && y0 === y1) break;
     const t = tileAt(room, x0, y0);
-    if (!t) return { clear: false, blockers };
+    if (!t) return { clear: false, blockers, blockedAt: { x: x0, y: y0 } };
     // Shooting from high ground looks over low cover.
     const eyeline = Math.max(hiA, hiB);
-    if (TERRAIN[t.t].solid && t.e >= eyeline) return { clear: false, blockers, wall: true };
+    if (TERRAIN[t.t].solid && t.e >= eyeline) return { clear: false, blockers, wall: true, blockedAt: { x: x0, y: y0 } };
     if (t.prop && !t.prop.destroyed) {
       const p = PROPS[t.prop.kind];
-      if (p.blocksLos && t.e >= eyeline) return { clear: false, blockers, prop: t.prop, px: x0, py: y0 };
+      if (p.blocksLos && t.e >= eyeline) return { clear: false, blockers, prop: t.prop, px: x0, py: y0, blockedAt: { x: x0, y: y0 } };
       blockers.push({ prop: t.prop, x: x0, y: y0 });   // low cover the shot may still clip
     }
   }
@@ -853,6 +915,113 @@ function elevationBonus(g, attacker, target) {
   return diff > 0 ? diff * tune.high_ground_damage : 0;
 }
 
+// The shape of an attack before any die is thrown: who rolls what, against what. resolveAttack
+// rolls this, and the forecast panel reads the same object, so the preview cannot drift from
+// the result. Returns null when the attack is not possible at all.
+function attackProfile(g, att, def, mode, opts = {}) {
+  const w = WEAPONS[att.weapon];
+  const metres = def ? metresBetween(att, def) : 0;
+  if (att.droppedWeapon && mode !== 'brawl') return null;
+  const prec = precisionBonus(att);                   // 3.1 Solo: Precision Attack
+  if (mode === 'melee' || mode === 'brawl') {
+    const skillName = mode === 'brawl' ? 'Brawling' : w.skill;
+    return {
+      kind: 'opposed', metres, skillName,
+      stat: 'DEX', statVal: effStat(att, 'DEX'), skillVal: skillLevel(att, skillName),
+      mods: actionMods(att, 'melee') + prec + (opts.mods || 0), prec,
+      defStat: effStat(def, 'DEX'), defSkill: skillLevel(def, 'Evasion'),
+      defMods: actionMods(def, 'melee'), defLabel: 'DEX + Evasion',
+      dice: mode === 'brawl' ? brawlDice(effStat(att, 'BODY'), false) : w.dice,
+      halfSP: mode === 'melee',
+    };
+  }
+  if (mode === 'autofire') {
+    const dv = autofireDV(att.weapon, metres);
+    if (dv == null) return null;
+    return { kind: 'dv', dv, metres, skillName: 'Autofire', stat: 'REF',
+             statVal: effStat(att, 'REF'), skillVal: skillLevel(att, 'Autofire'),
+             mods: actionMods(att, 'ranged') + prec + (opts.mods || 0), prec,
+             dvLabel: `Autofire DV ${dv} at ${Math.round(metres * 10) / 10}m`, dice: 2, autofire: true };
+  }
+  if (mode === 'shells') {
+    return { kind: 'dv', dv: 13, metres, skillName: 'Shoulder Arms', stat: 'REF',
+             statVal: effStat(att, 'REF'), skillVal: skillLevel(att, 'Shoulder Arms'),
+             mods: actionMods(att, 'ranged') + prec + (opts.mods || 0), prec,
+             dvLabel: `DV 13, everything within ${tune.shotgun_shell_range_m}m in front`, dice: w.dice };
+  }
+  const dv = rangeDV(att.weapon, metres);
+  if (dv == null) return null;
+  let mods = actionMods(att, 'ranged') + prec + (opts.mods || 0);
+  if (mode === 'aimed-head' || mode === 'aimed-leg') mods -= 8;      // 4.1 Aimed Shot
+  const canDodge = def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
+  const base = { metres, skillName: w.skill, stat: 'REF', statVal: effStat(att, 'REF'),
+                 skillVal: skillLevel(att, w.skill), mods, prec, dice: w.dice,
+                 aimedHead: mode === 'aimed-head', rangeDV: dv };
+  if (canDodge && opts.dodge !== false) {
+    return Object.assign(base, { kind: 'opposed',
+      defStat: effStat(def, 'DEX'), defSkill: skillLevel(def, 'Evasion'),
+      defMods: actionMods(def, 'melee'), defLabel: `DEX + Evasion (REF ${effStat(def, 'REF')}, may dodge)` });
+  }
+  return Object.assign(base, { kind: 'dv', dv, dvLabel: `Range DV ${dv} at ${Math.round(metres * 10) / 10}m` });
+}
+
+// ---- The odds, by enumeration, not by a formula anyone has to trust ----------------------
+// 1.2: a natural 10 rolls again and adds, a natural 1 rolls again and subtracts. Enumerating
+// every d10 (and every bonus d10) is 100 cases, so the numbers below are exact, not estimated.
+function checkOutcomes(base) {
+  const out = [];                       // [total, weight] over a 100-case space
+  for (let n = 1; n <= 10; n++) {
+    if (n === 10) for (let b = 1; b <= 10; b++) out.push([base + 10 + b, 1]);
+    else if (n === 1) for (let b = 1; b <= 10; b++) out.push([base + 1 - b, 1]);
+    else out.push([base + n, 10]);
+  }
+  return out;                            // weights sum to 100
+}
+function forecast(g, att, def, mode, opts) {
+  const prof = attackProfile(g, att, def, mode, opts || {});
+  if (!prof) return null;
+  const luck = (opts && opts.luck) || 0;
+  const base = prof.statVal + prof.skillVal + prof.mods + luck;
+  const mine = checkOutcomes(base);
+  let hitW = 0, totalW = 0;
+  if (prof.kind === 'dv') {
+    for (const [t, w] of mine) { totalW += w; if (t > prof.dv) hitW += w; }   // 1.1 ties fail
+  } else {
+    const theirs = checkOutcomes(prof.defStat + prof.defSkill + prof.defMods);
+    for (const [t, w] of mine) for (const [d, dw] of theirs) {
+      totalW += w * dw;
+      if (t > d) hitW += w * dw;        // 4.3 the defender wins ties
+    }
+  }
+  const pHit = totalW ? hitW / totalW : 0;
+  // what the d10 has to show, when a plain roll can do it
+  let needs = null;
+  if (prof.kind === 'dv') {
+    const n = prof.dv - base + 1;
+    needs = n <= 2 ? 'any roll but a bad 1' : n > 10 ? 'only an exploding 10' : `${n}+ on the d10`;
+  }
+  // damage: dice, then armour
+  const dice = prof.dice || 1;
+  const sp = prof.halfSP ? Math.floor((def ? def.spBody : 0) / 2)
+           : (def ? (prof.aimedHead ? def.spHead : def.spBody) : 0);
+  const mult = prof.aimedHead ? 2 : 1;
+  const spot = spotBonus(att) && !att.spotUsed ? spotBonus(att) : 0;
+  const elev = def ? elevationBonus(g, att, def) : 0;
+  const rawMin = dice * 1 + spot + elev, rawMax = dice * 6 + spot + elev;
+  const rawAvg = dice * 3.5 + spot + elev;
+  const f = v => Math.max(0, Math.round((v - sp) * mult));
+  // P(two or more sixes) on `dice` d6, exactly: 1 - P(0 sixes) - P(1 six)
+  const p0 = Math.pow(5 / 6, dice), p1 = dice * (1 / 6) * Math.pow(5 / 6, dice - 1);
+  const pCrit = dice >= 2 ? 1 - p0 - p1 : 0;
+  return {
+    prof, base, pHit, needs, sp, mult, spot, elev, dice,
+    dmgMin: f(rawMin), dmgMax: f(rawMax), dmgAvg: Math.round(f(rawAvg)),
+    critDmg: Math.round(f(rawAvg)) + tune.crit_bonus_damage,
+    pCrit, kills: def ? (f(rawAvg) >= def.hp) : false,
+    killsOnMax: def ? (f(rawMax) >= def.hp) : false,
+  };
+}
+
 // ---- The attack. Everything the HUD shows comes out of this one call. --------------------
 // mode: 'single' | 'aimed-head' | 'aimed-leg' | 'autofire' | 'shells' | 'suppress' | 'melee' | 'brawl' | 'blast'
 function resolveAttack(g, att, def, mode, opts = {}) {
@@ -871,10 +1040,12 @@ function resolveAttack(g, att, def, mode, opts = {}) {
   const luck = opts.luck || 0;
   if (luck > 0) att.luckPool = Math.max(0, att.luckPool - luck);
 
+  const prof = attackProfile(g, att, def, mode, opts);
+  log.profile = prof;
   if (mode === 'melee' || mode === 'brawl') {
     const skillName = mode === 'brawl' ? 'Brawling' : w.skill;
-    const mods = actionMods(att, 'melee') + (opts.mods || 0);
-    check = skillCheck(effStat(att, 'DEX'), skillLevel(att, skillName), mods, luck);
+    const mods = prof.mods;
+    check = skillCheck(effStat(att, 'DEX'), skillLevel(att, skillName), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
     const defCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def, 'melee'));
     log.defenderCheck = defCheck;
     hit = opposed(check, defCheck);                     // 4.3 the defender wins ties
@@ -882,25 +1053,24 @@ function resolveAttack(g, att, def, mode, opts = {}) {
   } else if (mode === 'autofire') {
     dv = autofireDV(att.weapon, metres);
     if (dv == null) { log.lines.push('Out of autofire range for this weapon.'); log.failed = true; return log; }
-    const mods = actionMods(att, 'ranged') + (opts.mods || 0);
-    check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Autofire'), mods, luck);
+    const mods = prof.mods;
+    check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Autofire'), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
     hit = beatsDV(check, dv);
     log.dvLabel = `vs Autofire DV ${dv} at ${log.metres}m`;
   } else if (mode === 'shells') {
     dv = 13;                                            // 4.2 shotgun shells: flat DV13
-    const mods = actionMods(att, 'ranged') + (opts.mods || 0);
-    check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Shoulder Arms'), mods, luck);
+    const mods = prof.mods;
+    check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Shoulder Arms'), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
     hit = beatsDV(check, dv);
     log.dvLabel = `vs DV13 (shotgun shells, everything within ${tune.shotgun_shell_range_m}m in front)`;
   } else {
     // single shot, aimed shot, or a blast weapon
     dv = rangeDV(att.weapon, metres);
     if (dv == null) { log.lines.push(`Out of range: ${log.metres}m is beyond this weapon.`); log.failed = true; return log; }
-    let mods = actionMods(att, 'ranged') + (opts.mods || 0);
-    if (mode === 'aimed-head' || mode === 'aimed-leg') mods -= 8;     // 4.1 Aimed Shot
+    const mods = prof.mods;   // the Aimed Shot -8 and Precision Attack are already in it
     // 4.2 a defender with REF 8+ may dodge instead of standing against the range DV
     const canDodge = def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
-    check = skillCheck(effStat(att, 'REF'), skillLevel(att, w.skill), mods, luck);
+    check = skillCheck(effStat(att, 'REF'), skillLevel(att, w.skill), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
     if (canDodge && opts.dodge !== false) {
       const dodgeCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def, 'melee'));
       log.defenderCheck = dodgeCheck;
@@ -934,6 +1104,12 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     flatBonus: def ? elevationBonus(g, att, def) : 0,
   };
   if (dmgOpts.flatBonus) log.lines.push(`High ground: +${dmgOpts.flatBonus} damage before armour.`);
+  const spot = spotBonus(att);
+  if (spot && !att.spotUsed) {
+    att.spotUsed = true;                       // first successful Attack this Round only
+    dmgOpts.flatBonus += spot;
+    log.lines.push(`Spot Weakness: +${spot} damage before armour.`);
+  }
 
   // --- damage ---------------------------------------------------------------------------
   const targets = [];
@@ -1173,25 +1349,80 @@ function tileTop(room, gx, gy) {
   return (t ? t.e : 0) * tune.elev_step_height;
 }
 
+// A point in the 3D world as a point on the 2D canvas, so labels and the firing line can be
+// drawn over the board in the HUD layer. Returns null when the point is behind the camera.
+const _pv = new THREE.Vector3();
+function toScreen(wx, wy, wz) {
+  if (!glReady) return null;
+  _pv.set(wx, wy, wz).project(camera3);
+  if (_pv.z > 1) return null;
+  return { x: (_pv.x * 0.5 + 0.5) * W, y: (-_pv.y * 0.5 + 0.5) * H };
+}
+function unitScreen(u, lift) {
+  return toScreen(worldX(u.px, state.room), tileTop(state.room, u.gx, u.gy) + (lift == null ? 1.1 : lift), worldZ(u.py, state.room));
+}
+
 // Rebuild the board meshes. Called when the room changes, never every frame.
-let boardKey = '';
+let boardKey = 0;
+let camZoom = 1;        // 0 close over the cursor, 1 the whole room in frame
+// One material per terrain type, not per tile: a 32x32 room is 1024 tiles, and a material each
+// would be 1024 draw calls and 1024 shader objects. Six InstancedMeshes carry the whole floor.
+const terrainMatCache = new Map();
+function terrainMaterial(kind) {
+  if (!terrainMatCache.has(kind)) terrainMatCache.set(kind, jitterMaterial(makeTerrainTexture(kind)));
+  return terrainMatCache.get(kind);
+}
+// A cheap dirty-check. JSON.stringify of every tile ran each frame and is O(tiles) in string
+// building; this is O(tiles) in integer math, which at 1024 tiles is the difference that matters.
+function boardHash(room) {
+  let h = (room.w * 73856093) ^ (room.h * 19349663);
+  for (let y = 0; y < room.h; y++) {
+    const row = room.tiles[y];
+    for (let x = 0; x < room.w; x++) {
+      const t = row[x];
+      h = (h * 31 + t.t.charCodeAt(0) * 7 + t.t.length) | 0;
+      h = (h * 31 + t.e) | 0;
+      h = (h * 31 + (t.prop ? (t.prop.kind.charCodeAt(0) + (t.prop.destroyed ? 128 : 0)) : 0)) | 0;
+    }
+  }
+  return h;
+}
+const _bm = new THREE.Matrix4(), _bq = new THREE.Quaternion(),
+      _bp = new THREE.Vector3(), _bs = new THREE.Vector3();
 function buildBoard(room, force) {
   if (!glReady) return;
-  const key = JSON.stringify([room.w, room.h, room.tiles.map(r => r.map(t => t.t + t.e + (t.prop ? t.prop.kind + (t.prop.destroyed ? 'x' : '') : '')).join(''))]);
+  const key = boardHash(room);
   if (key === boardKey && !force) return;
   boardKey = key;
   while (boardGroup.children.length) {
     const c = boardGroup.children.pop();
-    if (c.geometry) c.geometry.dispose();
+    if (c.isInstancedMesh) c.dispose();
+    else if (c.geometry) c.geometry.dispose();
   }
-  const geo = new THREE.BoxGeometry(TILE, 1, TILE);
+  // bucket the tiles by terrain type, then one InstancedMesh per bucket
+  const buckets = new Map();
   for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
     const t = room.tiles[y][x];
-    const h = Math.max(0.25, t.e * tune.elev_step_height + 0.25);
-    const mesh = new THREE.Mesh(geo, jitterMaterial(makeTerrainTexture(t.t)));
-    mesh.position.set(worldX(x, room), h / 2 - 0.25, worldZ(y, room));
-    mesh.scale.set(1, h, 1);
-    boardGroup.add(mesh);
+    if (!buckets.has(t.t)) buckets.set(t.t, []);
+    buckets.get(t.t).push([x, y, t.e]);
+  }
+  const geo = new THREE.BoxGeometry(TILE, 1, TILE);
+  for (const [kind, cells] of buckets) {
+    const im = new THREE.InstancedMesh(geo, terrainMaterial(kind), cells.length);
+    im.frustumCulled = false;
+    for (let i = 0; i < cells.length; i++) {
+      const [x, y, e] = cells[i];
+      const h = Math.max(0.25, e * tune.elev_step_height + 0.25);
+      _bp.set(worldX(x, room), h / 2 - 0.25, worldZ(y, room));
+      _bs.set(1, h, 1);
+      _bm.compose(_bp, _bq, _bs);
+      im.setMatrixAt(i, _bm);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    boardGroup.add(im);
+  }
+  for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
+    const t = room.tiles[y][x];
     if (t.prop && !t.prop.destroyed) boardGroup.add(makePropMesh(t.prop, x, y, room));
   }
 }
@@ -1378,23 +1609,41 @@ function placeCamera(room, focus) {
   if (!glReady) return;
   const yaw = camYaw();
   const tilt = camTilt * Math.PI / 180;
-  const dist = tune.cam_distance;
-  // follow the cursor, but lean toward the middle of the room so the board stays in frame
+  // A 32x32 room is 64 metres across: one fixed distance cannot serve both it and a 12x12.
+  // camZoom 1 pulls back far enough to hold the whole plate, 0 sits close over the cursor.
+  // How far back the whole plate needs: half its diagonal over tan(half the vertical FOV).
+  // The 0.8 that was here ignored the 42-degree lens and framed about half a 32x32 room.
+  // Half the plate's diagonal, over tan(half the vertical FOV). Divided again by sin(tilt),
+  // because a tilted camera sees the ground foreshortened: the near edge is what falls out
+  // of frame first, and a sphere-shaped estimate misses that.
+  // Half the plate's diagonal over tan(half the vertical FOV): far enough that a 32x32 room
+  // sits inside the frame, close enough that its figures still read.
+  const span = Math.hypot(room.w, room.h) * TILE * 0.5;
+  const halfFov = (42 / 2) * Math.PI / 180;
+  const fit = tune.cam_fit_room ? span / Math.tan(halfFov) : tune.cam_distance;
+  const dist = tune.cam_distance + (Math.max(0, fit - tune.cam_distance)) * camZoom;
+  // close in, the cursor leads; pulled back, the room's middle does
+  const lead = 0.55 * (1 - camZoom);
   const fx = focus ? focus.x : (room.w - 1) / 2, fy = focus ? focus.y : (room.h - 1) / 2;
-  const mx = fx * 0.45 + ((room.w - 1) / 2) * 0.55;
-  const my = fy * 0.45 + ((room.h - 1) / 2) * 0.55;
+  const mx = fx * lead + ((room.w - 1) / 2) * (1 - lead);
+  const my = fy * lead + ((room.h - 1) / 2) * (1 - lead);
   const cx = worldX(mx, room);
   const cz = worldZ(my, room);
-  // the left panel and the log box the board in: pan along the camera's right axis so the
-  // room sits in the gap between them, not under the log
-  const panX = -1.5;
+  // The left card and the right log box the board into the gap between them. Work out how
+  // many world units that gap's centre is off screen centre, instead of guessing a constant.
+  const aspect = GL_W / GL_H;
+  const gapCentrePx = (300 + (W - 435)) / 2;
+  const unitsPerPx = (2 * dist * Math.tan(halfFov) * aspect) / W;
+  // moving camera and target together along +right slides the world the other way, so the
+  // sign is screen-centre minus gap-centre, not the reverse
+  const panX = (W / 2 - gapCentrePx) * unitsPerPx;
   const rx = Math.cos(yaw) * panX, rz = -Math.sin(yaw) * panX;
   camera3.position.set(
     cx + Math.sin(yaw) * Math.cos(tilt) * dist + rx,
     Math.sin(tilt) * dist + 1.2,
     cz + Math.cos(yaw) * Math.cos(tilt) * dist + rz);
   camera3.lookAt(cx + rx, 0.6, cz + rz);
-  scene3.fog.density = tune.fog_density;
+  scene3.fog.density = tune.fog_density * (17 / Math.max(6, dist));
 }
 function renderGL() {
   if (!glReady) return;
@@ -1432,6 +1681,17 @@ function fit() {
 }
 addEventListener('resize', fit);
 function clear(c) { ctx.fillStyle = c; ctx.fillRect(0, 0, W, H); }
+// Every screen ends with this. One place to draw the keys means no screen can lose them.
+function keyBar(lines, opts) {
+  const o = opts || {};
+  const n = lines.length;
+  const h = 14 + n * 20;
+  const y = H - h - 6;
+  panel(10, y, (o.w || W - 20), h);
+  lines.forEach((l, i) => text(l, 24, y + 22 + i * 20, 13, i === 0 ? COL.dim : COL.faint, 'left'));
+  if (noticeT > 0) text(notice, W - 24, y + 22, 13, COL.warn, 'right');
+  return y;
+}
 function text(s, x, y, size, c, align = 'center', weight = '') {
   ctx.fillStyle = c; ctx.font = `${weight} ${size}px ${FONT}`.trim(); ctx.textAlign = align;
   ctx.textBaseline = 'middle'; ctx.fillText(s, x, y);
@@ -1584,6 +1844,10 @@ function reset() {
     room: defaultRoom(),
     units: [],
     side: 0, turnNo: 1,
+    stage: 'combat',            // prep -> roll -> combat
+    order: [], orderIdx: 0,
+    prep: { i: 0, field: 0 },
+    inspect: null,
     phase: 'select',
     cursor: { x: 2, y: 2 },
     sel: null, reach: new Map(), targets: [],
@@ -1616,12 +1880,124 @@ function beginPractice() {
   state.side = 0; state.turnNo = 1; state.over = false; state.winner = null;
   state.phase = 'select'; state.sel = null; state.log = [];
   state.cursor = { x: state.units[0] ? state.units[0].gx : 2, y: state.units[0] ? state.units[0].gy : 2 };
-  for (const u of state.units) { u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false; }
+  for (const u of state.units) {
+    u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false;
+    u.init = 0; u.initRoll = 0;
+    // 3.1 Solo - Combat Awareness, allocated before Initiative, and 8.2 Speedware
+    u.aware = { deflect: 0, fumble: 0, init: 0, precision: 0, spot: 0 };
+    u.speedware = u.speedware || null; u.speedwareOn = false;
+  }
+  state.order = []; state.orderIdx = 0;
+  state.prep = { i: 0, field: 0 };
+  state.inspect = null;
   pushLog(`PRACTICE BEGINS - ${state.room.name}`);
-  pushLog(`Side A (scarlet) moves first. Turn 1.`);
+  pushLog(`PREPARATION. Spend Role Rank points and switch on speedware, then roll Initiative.`);
   buildBoard(state.room, true);
-  startTurnFor(0);
+  state.stage = 'prep';
   scene = 'play';
+}
+
+// ---- 4. The three stages: Preparation -> Initiative -> Combat ------------------------------
+const AWARE_FIELDS = [
+  { k: 'init',      label: 'Initiative Reaction', cost: 1, note: '+1 Initiative per point' },
+  { k: 'precision', label: 'Precision Attack',    cost: 3, note: '+1 to Attacks per 3 points' },
+  { k: 'deflect',   label: 'Damage Deflection',   cost: 2, note: '-1 to the first damage each Round per 2 points' },
+  { k: 'spot',      label: 'Spot Weakness',       cost: 1, note: '+1 damage on the first hit each Round per point' },
+  { k: 'fumble',    label: 'Fumble Recovery',     cost: 4, note: 'ignore Critical Failure 1s on attacks' },
+];
+function awareSpent(u) {
+  let n = 0;
+  for (const f of AWARE_FIELDS) n += (u.aware[f.k] || 0) * f.cost;
+  return n;
+}
+function awarePool(u) { return u.role === 'Solo' ? u.roleRank : 0; }
+// Solo's Precision Attack: 3 points = +1, 6 = +2, 9 = +3
+function precisionBonus(u) { return Math.floor(((u.aware && u.aware.precision) || 0) / 3); }
+function deflectAmount(u) { return Math.floor(((u.aware && u.aware.deflect) || 0) / 2); }
+function spotBonus(u) { return (u.aware && u.aware.spot) || 0; }
+
+// 4. Initiative = REF + 1d10, ties rerolled, descending. Rolled once; the order holds.
+function rollInitiative() {
+  const live = state.units.filter(u => !u.dead && !u.removed);
+  for (const u of live) {
+    u.initRoll = 1 + Math.floor(rng() * 10);
+    const speed = u.speedwareOn ? (u.speedware === 'Sandevistan' ? 3 : 2) : 0;
+    u.init = effStat(u, 'REF') + u.initRoll + (u.aware.init || 0) + speed;
+    u.initParts = { ref: effStat(u, 'REF'), roll: u.initRoll, react: u.aware.init || 0, speed };
+  }
+  // reroll ties until every total is distinct, as the rules ask
+  for (let guard = 0; guard < 200; guard++) {
+    let tied = false;
+    for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+      if (live[i].init === live[j].init) {
+        tied = true;
+        const u = live[j];
+        u.initRoll = 1 + Math.floor(rng() * 10);
+        const speed = u.speedwareOn ? (u.speedware === 'Sandevistan' ? 3 : 2) : 0;
+        u.init = effStat(u, 'REF') + u.initRoll + (u.aware.init || 0) + speed;
+        u.initParts.roll = u.initRoll;
+      }
+    }
+    if (!tied) break;
+  }
+  live.sort((a, b) => b.init - a.init);
+  state.order = live.map(u => u.id);
+  state.orderIdx = 0;
+  pushLog('--- INITIATIVE (REF + 1d10, ties rerolled) ---');
+  for (const u of live) {
+    const p = u.initParts;
+    pushLog(`  ${u.init}  ${u.name}  REF ${p.ref} + 1d10(${p.roll})${p.react ? ` + ${p.react} Reaction` : ''}${p.speed ? ` + ${p.speed} speedware` : ''}`);
+  }
+}
+function activeUnit() {
+  if (!state.order || !state.order.length) return null;
+  return state.units.find(u => u.id === state.order[state.orderIdx]) || null;
+}
+function beginCombat() {
+  state.stage = 'combat';
+  state.turnNo = 1;
+  pushLog(`--- ROUND 1 ---`);
+  startUnitTurn(activeUnit());
+}
+// Each unit's own turn begins: its action economy resets and its Death Save comes due.
+function startUnitTurn(u) {
+  if (!u) return;
+  state.side = u.side;
+  u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false;
+  u.deflectUsed = false; u.spotUsed = false;
+  if (u.loseNextAction) { u.actedThisTurn = true; u.loseNextAction = false; pushLog(`${u.name}: Spinal Injury - no Action this turn.`); }
+  if (u.hp < 1 && !u.dead) {
+    const ds = deathSave(u);
+    pushLog(`${u.name} DEATH SAVE: 1d10(${ds.nat}) + ${ds.penalty} = ${ds.total} vs BODY ${u.body} -> ${ds.survived ? 'survives' : 'DEAD'}`);
+    if (ds.survived) u.deathPenalty += 1; else killUnit(u);
+    logEvent('deathsave', { unit: u.name, survived: ds.survived });
+  }
+  checkOver();
+  if (state.over) return;
+  if (u.dead || u.removed || u.down) { advanceInitiative(); return; }
+  state.cursor = { x: u.gx, y: u.gy };
+  selectUnit(u);
+}
+// The next name down the initiative list; past the end, a new Round starts at the top.
+function advanceInitiative() {
+  if (state.over) return;
+  state.sel = null; state.reach = new Map(); state.menu = null; state.phase = 'select';
+  let guard = 0;
+  do {
+    state.orderIdx++;
+    if (state.orderIdx >= state.order.length) {
+      state.orderIdx = 0;
+      state.turnNo++;
+      pushLog(`--- ROUND ${state.turnNo} ---`);
+    }
+    guard++;
+  } while (guard < state.order.length * 2 + 2 && (() => {
+    const u = activeUnit();
+    return !u || u.dead || u.removed || u.down;
+  })());
+  const u = activeUnit();
+  if (!u || u.dead || u.removed || u.down) { checkOver(); return; }
+  startUnitTurn(u);
 }
 function pushLog(line) {
   state.log.push(line);
@@ -1631,22 +2007,7 @@ function pushLog(line) {
 function sideUnits(side) { return state.units.filter(u => u.side === side && !u.dead && !u.removed); }
 function standing(side) { return sideUnits(side).filter(u => !u.down).length; }
 
-// 5.1 A Mortally Wounded unit rolls a Death Save at the start of its turn.
-function startTurnFor(side) {
-  for (const u of state.units) {
-    if (u.side !== side || u.dead || u.removed) continue;
-    u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false;
-    if (u.loseNextAction) { u.actedThisTurn = true; u.loseNextAction = false; pushLog(`${u.name}: Spinal Injury - no Action this turn.`); }
-    if (u.hp < 1 && !u.dead) {
-      const ds = deathSave(u);
-      pushLog(`${u.name} DEATH SAVE: 1d10(${ds.nat}) + ${ds.penalty} = ${ds.total} vs BODY ${u.body} -> ${ds.survived ? 'survives' : 'DEAD'}`);
-      if (ds.survived) { u.deathPenalty += 1; }
-      else { killUnit(u); }
-      logEvent('deathsave', { unit: u.name, survived: ds.survived });
-    }
-  }
-  checkOver();
-}
+
 function killUnit(u) {
   u.dead = true; u.down = true; u.deathFade = 1;
   spawnBlood(u, 30);                      // the Vandal Hearts KO fountain
@@ -1666,21 +2027,7 @@ function checkOver() {
 
 function endUnitTurn(u) {
   u.actedThisTurn = true;
-  state.sel = null; state.reach = new Map(); state.phase = 'select';
-  state.menu = null;
-  const left = sideUnits(state.side).filter(x => !x.actedThisTurn && !x.down);
-  if (left.length === 0) endSideTurn();
-  else { const n = left[0]; state.cursor = { x: n.gx, y: n.gy }; }
-}
-function endSideTurn() {
-  const next = state.side === 0 ? 1 : 0;
-  if (next === 0) state.turnNo++;
-  state.side = next;
-  pushLog(`--- Turn ${state.turnNo}: Side ${next === 0 ? 'A (scarlet)' : 'B (cobalt)'} ---`);
-  startTurnFor(next);
-  const first = sideUnits(next).filter(u => !u.down)[0];
-  if (first) state.cursor = { x: first.gx, y: first.gy };
-  state.phase = 'select';
+  advanceInitiative();
 }
 
 function selectUnit(u) {
@@ -1941,6 +2288,9 @@ function cameraKeys() {
   if (pressed('KeyQ')) { camTurnTarget -= 1; tone(320, 0.05, 'triangle', 0.12); }
   if (pressed('KeyE')) { camTurnTarget += 1; tone(360, 0.05, 'triangle', 0.12); }
   if (pressed('KeyR')) { camTilt = camTilt >= 65 ? 25 : camTilt + 10; }
+  const zs = tune.cam_zoom_step / 40;
+  if (pressed('Equal') || pressed('NumpadAdd')) camZoom = Math.max(0, camZoom - zs);
+  if (pressed('Minus') || pressed('NumpadSubtract')) camZoom = Math.min(1, camZoom + zs);
 }
 function animateCamera(dt) {
   const speed = 1 / Math.max(0.03, tune.cam_rotate_time);
@@ -1984,7 +2334,20 @@ function playUpdate(dt) {
   updateBlood(dt, state.room);
   if (noticeT > 0) noticeT -= dt;
 
-  if (pressed('KeyP') || pressed('Escape')) { if (state.menu) { state.menu = null; state.phase = state.sel ? 'unit' : 'select'; } else scene = 'pause'; return; }
+  if (state.stage === 'prep') { prepUpdate(); mouse.clicked = false; return; }
+  if (state.stage === 'roll') {
+    if (pressed('Enter') || pressed('Space')) beginCombat();
+    if (pressed('KeyB')) { state.stage = 'prep'; pushLog('Back to PREPARATION.'); }
+    if (pressed('KeyP')) scene = 'pause';
+    mouse.clicked = false; return;
+  }
+  if (pressed('KeyP')) { scene = 'pause'; return; }
+  if (pressed('Escape')) {
+    if (state.menu) { state.menu = null; state.phase = state.sel ? 'unit' : 'select'; }
+    else if (state.inspect) { state.inspect = null; }
+    else scene = 'pause';
+    return;
+  }
 
   if (state.phase === 'animating') { stepMoveAnim(dt); mouse.clicked = false; return; }
 
@@ -2033,15 +2396,17 @@ function playUpdate(dt) {
   // --- the board -----------------------------------------------------------------------
   moveCursor();
   if (mouse.clicked && mt) { state.cursor = { x: mt.x, y: mt.y }; }
+  // Tab walks the initiative list for planning: it inspects, it never steals the turn.
   if (pressed('Tab')) {
-    const list = sideUnits(state.side).filter(u => !u.actedThisTurn && !u.down);
+    const list = state.order.map(id => state.units.find(u => u.id === id)).filter(u => u && !u.dead && !u.removed);
     if (list.length) {
-      const i = state.sel ? (list.indexOf(state.sel) + 1) % list.length : 0;
-      selectUnit(list[i]);
+      const i = state.inspect ? (list.indexOf(state.inspect) + 1) % list.length : 0;
+      state.inspect = list[i];
       state.cursor = { x: list[i].gx, y: list[i].gy };
     }
   }
-  if (pressed('KeyV')) { if (state.sel) { state.phase = 'facing'; } else endSideTurn(); }
+  if (pressed('KeyC')) { state.inspect = unitAt(state, state.cursor.x, state.cursor.y) || null; }
+  if (pressed('KeyV')) { if (state.sel) state.phase = 'facing'; }
   if (pressed('KeyF') && state.sel && !state.sel.acted) {
     state.menu = { kind: 'actions', items: availableActions(state.sel) }; state.menuIndex = 0;
   }
@@ -2053,27 +2418,157 @@ function playUpdate(dt) {
   if (confirm) {
     const c = state.cursor;
     const on = unitAt(state, c.x, c.y);
-    if (!state.sel) {
-      if (on && on.side === state.side && !on.actedThisTurn && !on.down) selectUnit(on);
-      else if (on) say(`${on.name}: side ${on.side === 0 ? 'A' : 'B'}${on.actedThisTurn ? ', already acted' : ''}${on.down ? ', down' : ''}.`);
-    } else {
-      const u = state.sel;
+    const u = state.sel || activeUnit();
+    if (!u) { if (on) state.inspect = on; }
+    else {
       const key = c.y * state.room.w + c.x;
       if (on && on.side !== u.side) {
+        state.inspect = on;
         state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0;
       } else if (on === u) {
         state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0;
       } else if (state.reach.has(key)) {
         startMove(u, pathTo(state, u, state.reach, c.x, c.y));
-      } else if (on && on.side === u.side && !on.actedThisTurn && !on.down) {
-        selectUnit(on);
+      } else if (on) {
+        // anyone else on the board: look them over, do not take their turn
+        state.inspect = on;
       }
     }
   }
   mouse.clicked = false;
 }
 
+// ---- Stage 1: PREPARATION ------------------------------------------------------------------
+// 3.1 Solo - Combat Awareness is allocated "outside combat, before Initiative", and 8.2 says a
+// Sandevistan is switched on for a minute. Both belong here, before any die is rolled.
+function prepUnits() { return state.units.filter(u => !u.dead && !u.removed); }
+function prepUpdate() {
+  const list = prepUnits();
+  if (!list.length) { state.stage = 'roll'; rollInitiative(); return; }
+  state.prep.i = Math.max(0, Math.min(list.length - 1, state.prep.i));
+  const u = list[state.prep.i];
+  const pool = awarePool(u);
+  if (pressed('BracketLeft') || pressed('PageUp')) { state.prep.i = (state.prep.i - 1 + list.length) % list.length; state.prep.field = 0; }
+  if (pressed('BracketRight') || pressed('PageDown')) { state.prep.i = (state.prep.i + 1) % list.length; state.prep.field = 0; }
+  if (pressed('ArrowUp')) state.prep.field = (state.prep.field - 1 + AWARE_FIELDS.length) % AWARE_FIELDS.length;
+  if (pressed('ArrowDown')) state.prep.field = (state.prep.field + 1) % AWARE_FIELDS.length;
+  const f = AWARE_FIELDS[state.prep.field];
+  const dir = pressed('ArrowRight') ? 1 : pressed('ArrowLeft') ? -1 : 0;
+  if (dir && pool > 0) {
+    const cur = u.aware[f.k] || 0;
+    const next = Math.max(0, cur + dir);
+    u.aware[f.k] = next;
+    if (awareSpent(u) > pool) { u.aware[f.k] = cur; say(`${u.name} has only ${pool} Rank points.`); }
+  } else if (dir && pool === 0) say(`${u.name} is a ${u.role}: Combat Awareness is the Solo's.`);
+  if (pressed('KeyK')) {
+    if (!u.speedware) say(`${u.name} has no speedware fitted. Add it in the creator's GEAR tab.`);
+    else { u.speedwareOn = !u.speedwareOn; say(`${u.name}: ${u.speedware} ${u.speedwareOn ? 'ON' : 'off'}.`); }
+  }
+  if (pressed('KeyA')) {  // fill this unit's pool into Initiative Reaction
+    if (pool > 0) { u.aware = { deflect: 0, fumble: 0, init: pool, precision: 0, spot: 0 }; say(`${u.name}: all ${pool} into Initiative Reaction.`); }
+  }
+  if (pressed('KeyZ')) { u.aware = { deflect: 0, fumble: 0, init: 0, precision: 0, spot: 0 }; say(`${u.name}: points cleared.`); }
+  if (pressed('Enter') || pressed('Space') || pressed('KeyG')) {
+    state.stage = 'roll';
+    rollInitiative();
+  }
+  if (pressed('KeyP')) scene = 'pause';
+  if (pressed('Escape')) scene = 'pause';
+  state.cursor = { x: u.gx, y: u.gy };
+}
+function prepDraw() {
+  const list = prepUnits();
+  const u = list[Math.max(0, Math.min(list.length - 1, state.prep.i))];
+  panel(0, 0, W, 44);
+  text('PREPARATION', 16, 22, 20, COL.gold, 'left', 'bold');
+  text('stage 1 of 3 - spend Role Rank points and switch on speedware, before any die is rolled', 190, 22, 13, COL.dim, 'left');
+  text('1 PREPARATION', W - 430, 22, 12, COL.gold, 'left', 'bold');
+  text('2 INITIATIVE', W - 300, 22, 12, COL.faint, 'left');
+  text('3 COMBAT', W - 180, 22, 12, COL.faint, 'left');
+  if (!u) return;
+
+  // the roster of everyone in the room
+  panel(10, 56, 300, 56 + list.length * 26 + 14);
+  text('IN THE ROOM', 22, 76, 12, COL.gold, 'left', 'bold');
+  list.forEach((o, i) => {
+    const y = 98 + i * 26, sel = o === u;
+    if (sel) { ctx.fillStyle = 'rgba(255,255,255,0.07)'; ctx.fillRect(14, y - 15, 292, 24); }
+    text(o.name, 24, y, 13, sel ? COL.ink : COL.dim, 'left', sel ? 'bold' : '');
+    text(o.side === 0 ? 'A' : 'B', 290, y, 12, o.side === 0 ? COL.scarlet : COL.cobalt, 'right', 'bold');
+    const spent = awareSpent(o), pool = awarePool(o);
+    text(pool ? `${spent}/${pool}` : '-', 262, y, 11, spent ? COL.gold : COL.faint, 'right');
+    if (o.speedwareOn) text('SPD', 232, y, 10, COL.good, 'right', 'bold');
+  });
+
+  // Combat Awareness for the chosen unit
+  const px = 330, pw = 540;
+  panel(px, 56, pw, 300);
+  text(`${u.name}  -  ${u.role} ${u.roleRank}`, px + 12, 80, 16, COL.ink, 'left', 'bold');
+  const pool = awarePool(u), spent = awareSpent(u);
+  if (pool > 0) {
+    text(`COMBAT AWARENESS  ${spent} / ${pool} Rank points`, px + 12, 104, 12, spent > pool ? COL.scarlet : COL.gold, 'left', 'bold');
+    AWARE_FIELDS.forEach((f, i) => {
+      const y = 134 + i * 34, sel = i === state.prep.field;
+      if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.12)'; ctx.fillRect(px + 6, y - 17, pw - 12, 30); }
+      text(f.label, px + 18, y, 13, sel ? COL.ink : COL.dim, 'left', sel ? 'bold' : '');
+      text(f.note, px + 18, y + 14, 11, COL.faint, 'left');
+      const v = u.aware[f.k] || 0;
+      text(`${v}`, px + pw - 70, y, 15, v ? COL.gold : COL.faint, 'right', 'bold');
+      text(`x${f.cost}`, px + pw - 20, y, 11, COL.faint, 'right');
+    });
+  } else {
+    text(`Combat Awareness is the Solo's Role Ability. ${u.name} is a ${u.role}.`, px + 12, 116, 13, COL.faint, 'left');
+    text('Their Role Ability is listed on the creator; it does not spend points here.', px + 12, 136, 12, COL.faint, 'left');
+  }
+  const sw = u.speedware ? `${u.speedware} - ${u.speedwareOn ? 'ON' : 'off'}` : 'none fitted';
+  text(`SPEEDWARE  ${sw}`, px + 12, 322, 13, u.speedwareOn ? COL.good : COL.dim, 'left', 'bold');
+  if (u.speedware) text(SPEEDWARE[u.speedware].note, px + 230, 322, 11, COL.faint, 'left');
+
+  // what it will be worth
+  panel(px, 368, pw, 92);
+  text('INITIATIVE WILL BE', px + 12, 392, 12, COL.gold, 'left', 'bold');
+  const react = u.aware.init || 0, spd = u.speedwareOn ? SPEEDWARE[u.speedware].init : 0;
+  text(`REF ${effStat(u, 'REF')} + 1d10${react ? ` + ${react} Reaction` : ''}${spd ? ` + ${spd} ${u.speedware}` : ''}`,
+    px + 12, 416, 15, COL.ink, 'left');
+  text(`= ${effStat(u, 'REF') + react + spd + 1} to ${effStat(u, 'REF') + react + spd + 10}`, px + 12, 440, 13, COL.dim, 'left');
+  keyBar([
+    '[ ] previous / next operative    Up/Down choose an effect    Left/Right spend a point',
+    'K speedware on or off    A all points into Initiative    Z clear    ENTER roll Initiative    P pause',
+  ]);
+}
+
+// ---- Stage 2: INITIATIVE --------------------------------------------------------------------
+function rollDraw() {
+  const list = state.order.map(id => state.units.find(u => u.id === id)).filter(Boolean);
+  panel(0, 0, W, 44);
+  text('INITIATIVE', 16, 22, 20, COL.gold, 'left', 'bold');
+  text('stage 2 of 3 - REF + 1d10, ties rerolled, highest acts first', 160, 22, 13, COL.dim, 'left');
+  text('1 PREPARATION', W - 430, 22, 12, COL.faint, 'left');
+  text('2 INITIATIVE', W - 300, 22, 12, COL.gold, 'left', 'bold');
+  text('3 COMBAT', W - 180, 22, 12, COL.faint, 'left');
+  const top = 70, rowH = Math.min(44, Math.floor((H - top - 110) / Math.max(1, list.length)));
+  list.forEach((u, i) => {
+    const y = top + i * rowH + rowH / 2;
+    const col = u.side === 0 ? COL.scarlet : COL.cobalt;
+    ctx.fillStyle = i === 0 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.03)';
+    ctx.fillRect(60, y - rowH / 2 + 3, W - 120, rowH - 6);
+    ctx.fillStyle = col; ctx.fillRect(60, y - rowH / 2 + 3, 4, rowH - 6);
+    text(String(i + 1), 86, y + 5, 14, COL.faint, 'right');
+    text(u.name, 104, y + 5, 15, COL.ink, 'left', i === 0 ? 'bold' : '');
+    text(u.side === 0 ? 'SIDE A' : 'SIDE B', 330, y + 5, 12, col, 'left', 'bold');
+    const p = u.initParts || { ref: 0, roll: 0, react: 0, speed: 0 };
+    text(`REF ${p.ref} + 1d10(${p.roll})${p.react ? ` + ${p.react} Reaction` : ''}${p.speed ? ` + ${p.speed} ${u.speedware}` : ''}`,
+      440, y + 5, 13, COL.dim, 'left');
+    text(String(u.init), W - 80, y + 6, 20, i === 0 ? COL.gold : COL.ink, 'right', 'bold');
+  });
+  keyBar([
+    'ENTER begin combat, in this order    B back to Preparation    P pause',
+    'The order holds for the whole fight; each Round runs down the list from the top.',
+  ]);
+}
+
 function playDraw() {
+  if (state.stage === 'roll') { clear(COL.bg); rollDraw(); return; }
   // --- the 3D board --------------------------------------------------------------------
   if (glReady) {
     buildBoard(state.room);
@@ -2099,6 +2594,9 @@ function playDraw() {
   ctx.clearRect(0, 0, W, H);
   if (!glReady) { clear(COL.bg); text(glError || '3D layer not available', W / 2, H / 2, 24, COL.warn); }
 
+  if (state.stage === 'prep') { prepDraw(); return; }
+  drawFiringLine();
+  drawRangeLabels();
   drawHUD();
 }
 
@@ -2106,7 +2604,7 @@ function drawHUD() {
   const u = state.sel;
   // --- top bar: the goal and the turn, always on screen --------------------------------
   panel(0, 0, W, 44, COL.panelEdge);
-  text(`TURN ${state.turnNo}`, 16, 22, 20, COL.ink, 'left', 'bold');
+  text(`ROUND ${state.turnNo}`, 16, 22, 20, COL.ink, 'left', 'bold');
   const sideName = state.side === 0 ? 'SIDE A' : 'SIDE B';
   const sideCol = state.side === 0 ? COL.scarlet : COL.cobalt;
   text(sideName, 110, 22, 20, sideCol, 'left', 'bold');
@@ -2172,7 +2670,8 @@ function drawHUD() {
   }
 
   // --- the roll log: the hook, so it gets the right-hand column -------------------------
-  const lx = W - 430, ly = 54, lw = 420, lh = H - 64;
+  const trackH = (state.order && state.order.length) ? 46 + state.order.length * 22 : 0;
+  const lx = W - 430, ly = 54 + trackH, lw = 420, lh = H - 74 - trackH;
   panel(lx, ly, lw, lh);
   text('THE MATH', lx + 12, ly + 18, 14, COL.gold, 'left', 'bold');
   text('Cyberpunk RED, every roll shown', lx + lw - 12, ly + 18, 12, COL.dim, 'right');
@@ -2216,15 +2715,239 @@ function drawHUD() {
     text(`Facing ${DIR_NAME[state.sel.facing]} - attacks from behind are hardest to block.`, px + 14, py + 46, 12, COL.dim, 'left');
   }
 
-  // --- the control strip -----------------------------------------------------------------
-  panel(10, H - 56, W - 450, 46);
-  const help = state.menu ? 'Up/Down choose   Enter confirm   Esc back   L spend LUCK'
-    : state.phase === 'facing' ? 'Arrows set facing   Enter end turn'
-    : state.sel ? 'Arrows/click move cursor   Enter move or attack   F actions   V end turn   Tab next unit   Q/E rotate   R tilt   P pause'
-    : 'Arrows/click cursor   Enter select   Tab next unit   V end side turn   Q/E rotate   R tilt   P pause';
-  text(help, 22, H - 40, 13, COL.dim, 'left');
-  text(`camera ${['S', 'W', 'N', 'E'][camTurn]}  tilt ${Math.round(camTilt)}deg   ${state.room.name}`, 22, H - 22, 12, COL.faint, 'left');
-  if (noticeT > 0) text(notice, W - 460, H - 22, 13, COL.warn, 'right');
+  drawInitiativeTrack();
+  drawForecast();
+  drawInspect();
+
+  // --- the control strip: every key this screen answers to, in the state it is in --------
+  panel(10, H - 96, W - 450, 86);
+  const line1 = state.menu
+      ? 'Up/Down choose    ENTER confirm    ESC back    L spend LUCK'
+    : state.phase === 'facing'
+      ? 'Arrows set facing    ENTER end this turn'
+      : 'Arrows/click cursor    ENTER move or attack    F actions    V end this turn    C inspect    TAB walk the order';
+  const line2 = state.menu
+      ? 'The odds panel on the right reads the whole roll before you commit.'
+    : state.phase === 'facing'
+      ? 'Attacks from behind are hardest to block.'
+      : 'Q/E rotate 90    R tilt    + / - zoom    ESC clear inspect    P pause';
+  text(line1, 22, H - 52, 13, COL.dim, 'left');
+  text(line2, 22, H - 30, 12, COL.faint, 'left');
+  // the notice gets a row of its own: it is a whole sentence and will not share one
+  if (noticeT > 0) text(notice, 22, H - 74, 13, COL.warn, 'left');
+  text(`camera ${['S', 'W', 'N', 'E'][camTurn]}  tilt ${Math.round(camTilt)}deg  zoom ${Math.round((1 - camZoom) * 100)}%   ${state.room.name}`,
+    W - 462, H - 16, 11, COL.faint, 'right');
+}
+
+// Who is being aimed at right now: the highlighted target in the menu, else the inspected foe.
+function aimTarget() {
+  const m = state.menu;
+  if (m && m.kind === 'targets') { const it = m.items[state.menuIndex]; return it ? it.target : null; }
+  if (m && m.kind === 'actions') {
+    const it = m.items[state.menuIndex];
+    if (it && it.targets && it.targets.length) {
+      // an inspected foe if it is one of them, otherwise the nearest: never "nobody", which
+      // would forecast a shot at 0m against SP 0 and read as a near-certain hit
+      if (state.inspect && it.targets.includes(state.inspect)) return state.inspect;
+      return it.targets.slice().sort((a, b) => metresBetween(state.sel, a) - metresBetween(state.sel, b))[0];
+    }
+  }
+  if (state.sel && state.inspect && state.inspect.side !== state.sel.side) return state.inspect;
+  return null;
+}
+// The shot, drawn as a line: green where it is clear, scarlet where something is in the way.
+function drawFiringLine() {
+  const u = state.sel; if (!u) return;
+  const t = aimTarget(); if (!t || t === u) return;
+  const a = unitScreen(u, 1.15), b = unitScreen(t, 1.15);
+  if (!a || !b) return;
+  const los = lineOfSight(state, u, t);
+  const clear = los.clear;
+  const dv = rangeDV(u.weapon, metresBetween(u, t));
+  const col = !clear ? 'rgba(255,43,74,0.95)' : dv == null ? 'rgba(255,176,46,0.9)' : 'rgba(79,208,138,0.95)';
+  ctx.save();
+  ctx.setLineDash(clear ? [] : [7, 6]);
+  ctx.strokeStyle = 'rgba(0,0,0,0.65)'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  ctx.strokeStyle = col; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+  // where the line is stopped, mark the blocking square
+  if (!clear && los.blockedAt) {
+    const p = toScreen(worldX(los.blockedAt.x, state.room), tileTop(state.room, los.blockedAt.x, los.blockedAt.y) + 0.9, worldZ(los.blockedAt.y, state.room));
+    if (p) {
+      ctx.strokeStyle = 'rgba(255,43,74,0.95)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x - 8, p.y - 8); ctx.lineTo(p.x + 8, p.y + 8); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p.x + 8, p.y - 8); ctx.lineTo(p.x - 8, p.y + 8); ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+  // the midpoint carries the distance
+  const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+  const label = `${Math.round(metresBetween(u, t) * 10) / 10}m`;
+  ctx.fillStyle = 'rgba(8,10,14,0.85)'; ctx.fillRect(mx - 26, my - 11, 52, 18);
+  text(label, mx, my + 3, 12, clear && dv != null ? COL.good : COL.warn);
+  ctx.restore();
+}
+// As soon as a unit is picked, every enemy carries its distance and its Range DV.
+function drawRangeLabels() {
+  const u = state.sel; if (!u || state.stage !== 'combat') return;
+  const placed = [];
+  for (const o of state.units) {
+    if (o.dead || o.removed || o.side === u.side) continue;
+    const p = unitScreen(o, 1.75); if (!p) continue;
+    // off the board area, or sitting on a label already drawn: leave it out
+    if (p.x < 320 || p.x > W - 440 || p.y < 50 || p.y > H - 90) continue;
+    if (placed.some(q => Math.abs(q.x - p.x) < 70 && Math.abs(q.y - p.y) < 20)) continue;
+    placed.push(p);
+    const m = metresBetween(u, o);
+    const dv = rangeDV(u.weapon, m);
+    const adj = squaresBetween(u, o) === 1;
+    const clear = lineOfSight(state, u, o).clear;
+    const can = (dv != null && clear) || adj;
+    const txt = adj && dv == null ? `${Math.round(m * 10) / 10}m  melee`
+      : dv == null ? `${Math.round(m * 10) / 10}m  far`
+      : !clear ? `${Math.round(m * 10) / 10}m  blocked`
+      : `${Math.round(m * 10) / 10}m  DV${dv}`;
+    const wpx = txt.length * 7 + 12;
+    ctx.save();
+    ctx.fillStyle = can ? 'rgba(8,10,14,0.85)' : 'rgba(8,10,14,0.6)';
+    ctx.fillRect(p.x - wpx / 2, p.y - 10, wpx, 17);
+    ctx.strokeStyle = can ? 'rgba(255,43,74,0.8)' : 'rgba(120,130,145,0.5)';
+    ctx.lineWidth = 1; ctx.strokeRect(p.x - wpx / 2 + 0.5, p.y - 9.5, wpx - 1, 16);
+    text(txt, p.x, p.y + 3, 11, can ? COL.ink : COL.faint);
+    ctx.restore();
+  }
+}
+
+// The initiative list down the right edge: whose turn it is, and who is next.
+function drawInitiativeTrack() {
+  if (!state.order || !state.order.length) return;
+  const list = state.order.map(id => state.units.find(u => u.id === id)).filter(Boolean);
+  const x = W - 420, rowH = 22, top = 64;
+  panel(W - 430, 54, 420, 36 + list.length * rowH, COL.gold);
+  text(`ROUND ${state.turnNo}  -  INITIATIVE ORDER`, x, top + 8, 11, COL.gold, 'left', 'bold');
+  list.forEach((u, i) => {
+    const y = top + 30 + i * rowH;
+    const act = i === state.orderIdx;
+    const col = u.side === 0 ? COL.scarlet : COL.cobalt;
+    const rw = 404;
+    if (act) { ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(x - 6, y - 13, rw, rowH - 2); }
+    if (state.inspect === u) { ctx.strokeStyle = COL.gold; ctx.lineWidth = 1; ctx.strokeRect(x - 6.5, y - 13.5, rw, rowH - 2); }
+    ctx.fillStyle = col; ctx.fillRect(x - 6, y - 13, 3, rowH - 2);
+    const down = u.dead || u.down;
+    text(act ? '>' : '', x + 6, y + 3, 12, COL.gold, 'left', 'bold');
+    text(String(u.init), x + 36, y + 3, 12, act ? COL.gold : COL.faint, 'right', act ? 'bold' : '');
+    text(u.name, x + 46, y + 3, 12, down ? COL.faint : (act ? COL.ink : COL.dim), 'left', act ? 'bold' : '');
+    text(u.side === 0 ? 'A' : 'B', x + 210, y + 3, 11, col, 'left', 'bold');
+    text(`${WEAPONS[u.weapon].dice}d6 ${u.weapon}`, x + 232, y + 3, 10, COL.faint, 'left');
+    if (down) text(u.dead ? 'DEAD' : 'DOWN', x + rw - 12, y + 3, 10, COL.scarlet, 'right', 'bold');
+    else text(`${u.hp}/${u.maxHp}`, x + rw - 12, y + 3, 11, u.hp < u.maxHp / 2 ? COL.warn : COL.faint, 'right');
+  });
+}
+
+// The model that opens the moment an attack is picked: both sides' numbers, the odds, and
+// what the d10 does. Everything here comes out of attackProfile, the same object the roll uses.
+function drawForecast() {
+  if (!tune.forecast_on) return;
+  const m = state.menu; if (!m) return;
+  const u = state.sel; if (!u) return;
+  const item = m.kind === 'targets' ? m.act : m.items[state.menuIndex];
+  if (!item || !item.id) return;
+  const t = aimTarget();
+  const MODES = ['single', 'aimed-head', 'aimed-leg', 'autofire', 'melee', 'brawl', 'blast', 'shells'];
+  if (!MODES.includes(item.id)) return;
+  // a shot needs someone to be aimed at; only the area attacks forecast without one
+  if (!t && item.id !== 'shells') return;
+  const many = m.kind === 'actions' && item.targets && item.targets.length > 1;
+  const f = forecast(state, u, t, item.id, { luck: state.luckSpend });
+  const pw = 420, ph = 318, px = W / 2 - pw / 2, py = 70;
+  panel(px, py, pw, ph, COL.gold);
+  text('THE SHOT', px + 14, py + 24, 15, COL.gold, 'left', 'bold');
+  text(item.label.replace(/\s*\(.*/, ''), px + pw - 14, py + 24, 13, COL.ink, 'right');
+  if (!f) {
+    text('This attack cannot be made from here.', px + 14, py + 56, 13, COL.scarlet, 'left');
+    text(t ? `${Math.round(metresBetween(u, t) * 10) / 10}m is outside the weapon's bands.` : 'No target chosen.',
+      px + 14, py + 78, 12, COL.faint, 'left');
+    return;
+  }
+  const p = f.prof;
+  let y = py + 52;
+  const row = (l, r, c, bold) => { text(l, px + 14, y, 12, COL.faint, 'left'); text(r, px + pw - 14, y, 13, c || COL.ink, 'right', bold || ''); y += 21; };
+
+  text(u.name, px + 14, y, 13, COL.scarlet, 'left', 'bold');
+  text(t ? t.name : 'everything in front', px + pw - 14, y, 13, COL.cobalt, 'right', 'bold'); y += 22;
+  if (many) { text(`nearest of ${item.targets.length} - ENTER to choose another`, px + pw - 14, y + 7, 10, COL.faint, 'right'); y += 16; }
+  ctx.fillStyle = COL.panelEdge; ctx.fillRect(px + 12, y - 12, pw - 24, 1);
+
+  row(`${p.stat} ${p.statVal} + ${p.skillName} ${p.skillVal}` +
+      `${p.mods ? ` ${p.mods > 0 ? '+' : ''}${p.mods}` : ''}${state.luckSpend ? ` +LUCK ${state.luckSpend}` : ''}`,
+      `${f.base} + 1d10`, COL.ink, 'bold');
+  if (p.prec) row('  of which Precision Attack', `+${p.prec}`, COL.gold);
+  if (p.kind === 'dv') row('against', p.dvLabel, COL.ink);
+  else row(`against ${t ? t.name : ''} ${p.defLabel}`, `${p.defStat + p.defSkill + p.defMods} + 1d10`, COL.cobalt);
+
+  // the odds
+  const pct = Math.round(f.pHit * 100);
+  const col = pct >= 65 ? COL.good : pct >= 35 ? COL.warn : COL.scarlet;
+  ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(px + 12, y - 14, pw - 24, 30);
+  ctx.fillStyle = col; ctx.fillRect(px + 12, y - 14, (pw - 24) * f.pHit, 30);
+  // the label straddles filled and empty bar, so one flat colour is unreadable on one half:
+  // white with a dark halo reads on both
+  ctx.save();
+  ctx.font = 'bold 17px ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,8,12,0.95)';
+  ctx.strokeText(`${pct}% to hit`, px + pw / 2, y + 6);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${pct}% to hit`, px + pw / 2, y + 6);
+  ctx.restore();
+  y += 38;
+  if (f.needs) row('the d10 needs', f.needs, COL.gold);
+  row('natural 10', 'explodes: roll again and add', COL.good);
+  row('natural 1', 'subtracts a second d10', COL.scarlet);
+  ctx.fillStyle = COL.panelEdge; ctx.fillRect(px + 12, y - 12, pw - 24, 1);
+
+  // the damage
+  row(`${f.dice}d6${f.spot ? ` +${f.spot} Spot Weakness` : ''}${f.elev ? ` +${f.elev} high ground` : ''}` +
+      `${f.mult > 1 ? ' , doubled at the head' : ''}`,
+      `${f.dmgMin}-${f.dmgMax} to HP`, COL.ink, 'bold');
+  row(`after SP ${f.sp}${p.halfSP ? ' (melee halves it)' : ''}`, `about ${f.dmgAvg}`, COL.dim);
+  row(`two sixes: Critical Injury`, `${Math.round(f.pCrit * 100)}% , about ${f.critDmg}`, COL.scarlet);
+  if (t) {
+    const lethal = f.kills ? `drops ${t.name} on an average roll`
+      : f.killsOnMax ? `could drop ${t.name} at the top end` : `${t.name} has ${t.hp} HP left`;
+    text(lethal, px + 14, y + 4, 12, f.kills ? COL.scarlet : COL.faint, 'left');
+  }
+}
+
+// Click or Tab to anyone: their full card, without taking their turn.
+function drawInspect() {
+  const u = state.inspect;
+  if (!u || u === state.sel) return;
+  const pw = 310, px = 10, py = 300;
+  panel(px, py, pw, 212, u.side === 0 ? COL.scarlet : COL.cobalt);
+  text(`INSPECTING  ${u.name}`, px + 12, py + 22, 14, COL.ink, 'left', 'bold');
+  text(`${u.role} ${u.roleRank}   side ${u.side === 0 ? 'A' : 'B'}   init ${u.init}`, px + 12, py + 42, 12, COL.dim, 'left');
+  const w = WEAPONS[u.weapon];
+  const rows = [
+    `HP ${u.hp}/${u.maxHp}   SW at ${Math.ceil(u.maxHp / 2)}   ${woundLabel(u)}`,
+    `SP ${u.spBody}/${u.spBodyMax} body   ${u.spHead}/${u.spHeadMax} head   (${u.armor})`,
+    `${u.weapon}  ${w.dice}d6  ${u.mag}/${w.mag || 0}  ROF ${w.rof}`,
+    `REF ${effStat(u, 'REF')}  DEX ${effStat(u, 'DEX')}  BODY ${effStat(u, 'BODY')}  MOVE ${effStat(u, 'MOVE')}`,
+    `Evasion ${skillLevel(u, 'Evasion')}   ${w.skill} ${skillLevel(u, w.skill)}   LUCK ${u.luckPool}/${u.stats.LUCK}`,
+    `Death save penalty +${u.deathPenalty}   facing ${DIR_NAME[u.facing]}`,
+  ];
+  rows.forEach((r, i) => text(r, px + 12, py + 68 + i * 19, 12, COL.dim, 'left'));
+  const inj = u.injuries.length ? u.injuries.map(i => i.name).join(', ') : 'none';
+  text(`Critical Injuries: ${inj}`, px + 12, py + 188, 11, u.injuries.length ? COL.scarlet : COL.faint, 'left');
+  if (state.sel && state.sel !== u) {
+    const d = Math.round(metresBetween(state.sel, u) * 10) / 10;
+    const dv = rangeDV(state.sel.weapon, metresBetween(state.sel, u));
+    const los = lineOfSight(state, state.sel, u).clear;
+    text(`${d}m from ${state.sel.name}   ${dv != null ? `Range DV ${dv}` : 'out of range'}   ${los ? 'line is clear' : 'no line of sight'}`,
+      px + 12, py + 204, 11, los && dv != null ? COL.good : COL.warn, 'left');
+  }
 }
 
 // ============================================================================================
@@ -2236,7 +2959,6 @@ const TITLE_ITEMS = [
   { id: 'operatives', label: 'OPERATIVES', note: 'build one from RED point pools; the roster follows you into every room' },
   { id: 'rooms', label: 'ROOMS', note: 'paint terrain and elevation, place cover, save the room as a file' },
   { id: 'setup', label: 'START PRACTICE', note: 'pick Meatspace or Netrunning, then add and remove who is in it' },
-  { id: 'figures', label: 'FIGURES', note: 'every operative chassis and every Black ICE, side by side' },
 ];
 let titleIndex = 0;
 
@@ -2258,10 +2980,9 @@ function chooseTitle() {
   const id = TITLE_ITEMS[titleIndex].id;
   tone(520, 0.08, 'square', 0.18);
   if (id === 'quick') { startQuickPractice(); }
-  else if (id === 'operatives') { openCreator(0); }
-  else if (id === 'rooms') { openEditor(state.room); }
+  else if (id === 'operatives') { openRoster(); }
+  else if (id === 'rooms') { openRooms(); }
   else if (id === 'setup') { openSetup(); }
-  else if (id === 'figures') { scene = 'figures'; }
 }
 function titleDraw() {
   clear(COL.bg);
@@ -2312,15 +3033,220 @@ function titleDraw() {
     drawSpriteCell(c.id, ANIM_ROW.front.idle, i % SHEET.cols, x, y, 1.9, false);
     text(c.label.split(' ')[0], x, y + 24, 12, COL.faint);
   });
-  text(CONTROLS[0], 120, H - 58, 13, COL.faint, 'left');
-  text('Arrows choose, Enter confirms. Both sides are played here: there is no AI.', 120, H - 36, 13, COL.faint, 'left');
-  if (spritesFailed.length) text(`sprite sheets missing: ${spritesFailed.join(', ')} - drawn stand-ins in use`, 120, H - 16, 12, COL.warn, 'left');
-  if (noticeT > 0) text(notice, W - 20, H - 16, 13, COL.warn, 'right');
+  if (spritesFailed.length) text(`sprite sheets missing: ${spritesFailed.join(', ')} - drawn stand-ins in use`, 120, H - 96, 12, COL.warn, 'left');
+  keyBar([
+    'Up/Down choose    ENTER or click open    M mute sound',
+    'Both sides are played at this keyboard: there is no AI.',
+  ]);
 }
 
 // ============================================================================================
 // 13. THE OPERATIVE CREATOR
 // ============================================================================================
+
+// ---- The roster: every operative you have, always one key from the menu --------------------
+let rosterSel = 0;
+function openRoster() { rosterSel = Math.max(0, Math.min(11, rosterSel)); scene = 'roster'; }
+function firstEmptySlot() {
+  for (let i = 0; i < 12; i++) if (!roster[i]) return i;
+  return -1;
+}
+function rosterUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  const cols = 3;
+  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('ArrowLeft')) rosterSel = (rosterSel + 11) % 12;
+  if (pressed('ArrowRight')) rosterSel = (rosterSel + 1) % 12;
+  if (pressed('ArrowUp')) rosterSel = (rosterSel - cols + 12) % 12;
+  if (pressed('ArrowDown')) rosterSel = (rosterSel + cols) % 12;
+  if (mouse.clicked) {
+    for (let i = 0; i < 12; i++) {
+      const r = rosterCardRect(i);
+      if (mouse.x > r.x && mouse.x < r.x + r.w && mouse.y > r.y && mouse.y < r.y + r.h) {
+        if (rosterSel === i) { openCreator(i); mouse.clicked = false; return; }
+        rosterSel = i;
+      }
+    }
+    mouse.clicked = false;
+  }
+  if (pressed('Enter') || pressed('Space')) { openCreator(rosterSel); return; }
+  if (pressed('KeyN')) {
+    const slot = roster[rosterSel] ? firstEmptySlot() : rosterSel;
+    if (slot < 0) { say('Every one of the 12 slots is taken. Delete one first.'); return; }
+    rosterSel = slot; openCreator(slot); return;
+  }
+  if (pressed('KeyD') || pressed('Delete')) {
+    if (!roster[rosterSel]) { say('That slot is already empty.'); return; }
+    const gone = roster[rosterSel].name;
+    roster[rosterSel] = null; saveRoster(roster); say(`${gone} removed from the roster.`);
+  }
+  if (pressed('KeyC') && roster[rosterSel]) {
+    const slot = firstEmptySlot();
+    if (slot < 0) { say('No empty slot to copy into.'); return; }
+    const copy = JSON.parse(JSON.stringify(roster[rosterSel]));
+    copy.name = copy.name + ' II';
+    roster[slot] = copy; saveRoster(roster); rosterSel = slot; say(`Copied to slot ${slot + 1}.`);
+  }
+  if (pressed('KeyX') && roster[rosterSel]) {
+    const op = roster[rosterSel];
+    downloadText(`${op.name.replace(/\W+/g, '-').toLowerCase()}.operative.json`, JSON.stringify(op, null, 1));
+    say('Operative exported as a file.');
+  }
+  if (pressed('KeyO')) {
+    openTextFile(txt => {
+      try {
+        const o = JSON.parse(txt); if (!o.stats) throw new Error('x');
+        const slot = firstEmptySlot() >= 0 ? firstEmptySlot() : rosterSel;
+        roster[slot] = o; saveRoster(roster); rosterSel = slot; say(`${o.name} opened into slot ${slot + 1}.`);
+      } catch (e) { say('That file is not an operative.'); }
+    });
+  }
+  if (pressed('KeyG')) { openSetup(); }
+}
+function rosterCardRect(i) {
+  const cols = 3, cw = 400, ch = 112, gx = 20, gy = 100;
+  return { x: gx + (i % cols) * (cw + 14), y: gy + Math.floor(i / cols) * (ch + 12), w: cw, h: ch };
+}
+function rosterDraw() {
+  clear(COL.bg);
+  panel(0, 0, W, 44);
+  text('OPERATIVES', 16, 22, 20, COL.ink, 'left', 'bold');
+  text('your roster - every room and every practice reads this list', 190, 22, 13, COL.dim, 'left');
+  const filled = roster.filter(Boolean).length;
+  text(`${filled} of 12 slots`, W - 16, 22, 13, COL.gold, 'right');
+  text('Pick a slot and press ENTER. An empty slot builds a new operative.', 20, 74, 13, COL.faint, 'left');
+
+  for (let i = 0; i < 12; i++) {
+    const r = rosterCardRect(i), op = roster[i], sel = i === rosterSel;
+    panel(r.x, r.y, r.w, r.h, sel ? COL.scarlet : null);
+    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.08)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
+    text(`${i + 1}`, r.x + 10, r.y + 20, 12, COL.faint, 'left');
+    if (!op) {
+      text('EMPTY SLOT', r.x + r.w / 2, r.y + 52, 15, sel ? COL.gold : COL.faint, 'center', 'bold');
+      text(sel ? 'ENTER builds one here' : '', r.x + r.w / 2, r.y + 74, 12, COL.faint, 'center');
+      continue;
+    }
+    drawSpriteCell(op.chassis, ANIM_ROW.front.idle, 0, r.x + 48, r.y + 92, 1.25, false);
+    text(op.name, r.x + 94, r.y + 30, 16, COL.ink, 'left', 'bold');
+    text(`${op.role} ${op.roleRank}`, r.x + r.w - 12, r.y + 30, 13, COL.gold, 'right');
+    const hp = maxHP(op.stats.BODY, op.stats.WILL), sp = ARMOR[op.armor].sp;
+    text(`HP ${hp}   SP ${sp}   MOVE ${op.stats.MOVE}   REF ${op.stats.REF}`, r.x + 94, r.y + 52, 12, COL.dim, 'left');
+    text(`${op.weapon}  -  ${op.armor}`, r.x + 94, r.y + 72, 12, COL.dim, 'left');
+    const sw = op.speedware && op.speedware !== 'None' ? op.speedware : '';
+    text(sw, r.x + 94, r.y + 92, 11, COL.good, 'left');
+    const errs = operativeValid(op);
+    text(errs.length ? errs[0] : 'legal', r.x + r.w - 12, r.y + 92, 11, errs.length ? COL.scarlet : COL.faint, 'right');
+  }
+  keyBar([
+    'Arrows choose a slot    ENTER edit or build    N new operative    D or DELETE remove    C copy',
+    'X export to a file    O open a file    G go to Start Practice    ESC back to the menu',
+  ]);
+}
+
+// ---- The rooms list: every plate you have saved -------------------------------------------
+let roomsSel = 0;
+function openRooms() { roomsSel = Math.max(0, Math.min(allRooms().length - 1, roomsSel)); scene = 'rooms'; }
+// The built-in courtyard first, then everything saved, so the list is never empty.
+function allRooms() {
+  const out = [{ name: 'Via dei Fornaci - courtyard', builtIn: true, room: null }];
+  for (const r of roomList) out.push({ name: r.name, builtIn: false, room: r });
+  return out;
+}
+function roomsUpdate(dt) {
+  state.t += dt;
+  if (noticeT > 0) noticeT -= dt;
+  const list = allRooms();
+  roomsSel = Math.max(0, Math.min(list.length - 1, roomsSel));
+  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('ArrowUp')) roomsSel = (roomsSel - 1 + list.length) % list.length;
+  if (pressed('ArrowDown')) roomsSel = (roomsSel + 1) % list.length;
+  if (mouse.clicked) {
+    for (let i = 0; i < list.length; i++) {
+      const y = 110 + i * 34;
+      if (mouse.y > y - 17 && mouse.y < y + 17 && mouse.x > 20 && mouse.x < 700) {
+        if (roomsSel === i) { openEditor(pickRoom(i)); mouse.clicked = false; return; }
+        roomsSel = i;
+      }
+    }
+    mouse.clicked = false;
+  }
+  if (pressed('Enter') || pressed('Space')) { openEditor(pickRoom(roomsSel)); return; }
+  if (pressed('KeyN')) {
+    const r = blankRoom(tune.default_room_w, tune.default_room_h, 'New Room');
+    openEditor(r); return;
+  }
+  if (pressed('KeyT')) { state.room = pickRoom(roomsSel); openSetupWith(state.room); return; }
+  if (pressed('KeyD') || pressed('Delete')) {
+    const e = list[roomsSel];
+    if (e.builtIn) { say('The built-in courtyard cannot be deleted.'); return; }
+    roomList = roomList.filter(r => r !== e.room); saveRooms(roomList);
+    say(`${e.name} removed.`);
+  }
+  if (pressed('KeyX')) {
+    const r = pickRoom(roomsSel);
+    downloadText(`${r.name.replace(/\W+/g, '-').toLowerCase()}.room.json`, roomToJSON(r));
+    say('Room written as a file.');
+  }
+  if (pressed('KeyL') || pressed('KeyO')) {
+    openTextFile(txt => {
+      try {
+        const r = roomFromJSON(txt);
+        roomList.push(r); saveRooms(roomList); roomsSel = allRooms().length - 1;
+        say(`${r.name} opened and kept in Rooms.`);
+      } catch (e) { say('That file is not a room.'); }
+    });
+  }
+}
+function pickRoom(i) {
+  const e = allRooms()[i];
+  if (!e) return defaultRoom();
+  return e.builtIn ? defaultRoom() : JSON.parse(JSON.stringify(e.room));
+}
+function roomsDraw() {
+  clear(COL.bg);
+  const list = allRooms();
+  panel(0, 0, W, 44);
+  text('ROOMS', 16, 22, 20, COL.ink, 'left', 'bold');
+  text('every plate you have saved - pick one to edit, or build a new one', 120, 22, 13, COL.dim, 'left');
+  text(`${list.length} room${list.length === 1 ? '' : 's'}`, W - 16, 22, 13, COL.gold, 'right');
+  panel(14, 82, 700, Math.max(80, list.length * 34 + 24));
+  list.forEach((e, i) => {
+    const y = 110 + i * 34, sel = i === roomsSel;
+    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.12)'; ctx.fillRect(20, y - 17, 688, 32);
+               ctx.fillStyle = COL.scarlet; ctx.fillRect(20, y - 17, 3, 32); }
+    text(e.name, 36, y + 5, 15, sel ? COL.ink : COL.dim, 'left', sel ? 'bold' : '');
+    const r = e.builtIn ? null : e.room;
+    text(r ? `${r.w} x ${r.h}` : `${tune.default_room_w} x ${tune.default_room_h}`, 560, y + 5, 12, COL.faint, 'right');
+    text(e.builtIn ? 'built in' : 'saved', 700, y + 5, 11, e.builtIn ? COL.gold : COL.faint, 'right');
+  });
+  // what the chosen plate holds
+  const e = list[roomsSel];
+  if (e) {
+    const r = e.builtIn ? null : e.room;
+    panel(730, 82, W - 750, 220);
+    text('THIS ROOM', 744, 106, 12, COL.gold, 'left', 'bold');
+    text(e.name, 744, 132, 16, COL.ink, 'left', 'bold');
+    if (r) {
+      let props = 0, elev = 0;
+      for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) {
+        if (r.tiles[y][x].prop) props++;
+        if (r.tiles[y][x].e > 0) elev++;
+      }
+      text(`${r.w} x ${r.h} squares, ${tune.tile_metres}m each`, 744, 158, 13, COL.dim, 'left');
+      text(`${props} cover props, ${elev} raised squares`, 744, 180, 13, COL.dim, 'left');
+      text(`${(r.starts[0] || []).length} start squares for side A, ${(r.starts[1] || []).length} for side B`, 744, 202, 13, COL.dim, 'left');
+    } else {
+      text(`${tune.default_room_w} x ${tune.default_room_h} squares, built fresh each time`, 744, 158, 13, COL.dim, 'left');
+      text('The courtyard off Via dei Fornaci: a marble dais,', 744, 180, 12, COL.faint, 'left');
+      text('a flooded gutter with a bridge, and scattered cover.', 744, 198, 12, COL.faint, 'left');
+    }
+  }
+  keyBar([
+    'Up/Down choose    ENTER edit this room    N new empty room    T take it into Start Practice',
+    'D or DELETE remove    X write it to a file    L open a room file    ESC back to the menu',
+  ]);
+}
 
 let cr = null;  // { op, index, tab, skillScroll, isNew, slot }
 const CR_TABS = ['IDENTITY', 'STATS', 'SKILLS', 'GEAR'];
@@ -2348,6 +3274,7 @@ function creatorFields() {
     { k: 'sidearm', label: 'Sidearm', value: op.sidearm, kind: 'choice', options: Object.keys(WEAPONS) },
     { k: 'armor', label: 'Armor', value: op.armor, kind: 'choice', options: Object.keys(ARMOR) },
     { k: 'ammo', label: 'Ammunition', value: op.ammo, kind: 'choice', options: Object.keys(AMMO) },
+    { k: 'speedware', label: 'Speedware (Neuralware)', value: op.speedware || 'None', kind: 'choice', options: Object.keys(SPEEDWARE) },
   ];
 }
 function creatorUpdate(dt) {
@@ -2355,7 +3282,7 @@ function creatorUpdate(dt) {
   if (noticeT > 0) noticeT -= dt;
   const op = cr.op;
   const fields = creatorFields();
-  if (pressed('Escape')) { scene = 'title'; return; }
+  if (pressed('Escape')) { scene = 'roster'; return; }
   if (pressed('Tab')) { cr.tab = (cr.tab + (down.has('ShiftLeft') ? CR_TABS.length - 1 : 1)) % CR_TABS.length; cr.index = 0; cr.skillScroll = 0; return; }
   if (pressed('ArrowUp')) cr.index = Math.max(0, cr.index - 1);
   if (pressed('ArrowDown')) cr.index = Math.min(fields.length - 1, cr.index + 1);
@@ -2394,7 +3321,10 @@ function creatorUpdate(dt) {
     if (errs.length) { say('Cannot save: ' + errs[0]); return; }
     roster[cr.slot] = JSON.parse(JSON.stringify(op));
     saveRoster(roster);
+    rosterSel = cr.slot;
     say(`${op.name} saved to roster slot ${cr.slot + 1}.`);
+    scene = 'roster';
+    return;
   }
   if (pressed('KeyX')) { downloadText(`${op.name.replace(/\W+/g, '-').toLowerCase()}.operative.json`, JSON.stringify(op, null, 1)); say('Operative exported as a file.'); }
   if (pressed('KeyO')) {
@@ -2412,7 +3342,7 @@ function creatorDraw() {
   panel(0, 0, W, 44);
   text('OPERATIVE CREATOR', 16, 22, 20, COL.ink, 'left', 'bold');
   text('Complete Package - Cyberpunk RED section 2.2', 300, 22, 13, COL.dim, 'left');
-  text('Esc back    Tab section    S save to roster    X export file    O open file    N random name', W - 16, 22, 12, COL.faint, 'right');
+  text(`slot ${cr.slot + 1} of 12`, W - 16, 22, 12, COL.faint, 'right');
 
   CR_TABS.forEach((t, i) => {
     const x = 16 + i * 150, sel = i === cr.tab;
@@ -2479,7 +3409,10 @@ function creatorDraw() {
     if (f.k === 'slot') vs = String(cr.slot + 1);
     text(vs, W - 470, y, 14, sel ? COL.gold : COL.faint, 'right');
   }
-  text('Left / Right change the value. Up / Down move. PageUp / PageDown jump ten.', 28, H - 24, 12, COL.faint, 'left');
+  keyBar([
+    'Up/Down move    Left/Right change the value    PageUp/PageDown jump ten    TAB next section',
+    'S save to the roster    N random name    X export to a file    O open a file    1 / 2 previous / next slot    ESC back to Operatives',
+  ]);
   if (noticeT > 0) text(notice, W - 470, H - 24, 13, COL.warn, 'right');
 }
 
@@ -2599,15 +3532,12 @@ function editorDraw() {
     text(`height ${(t.e * tune.elev_step_height).toFixed(2)} units; a unit may step ${tune.climb_steps}`, x + 12, 474, 11, COL.faint, 'left');
   }
 
-  panel(x, 514, W - 20, H - 524);
-  const keys = [
-    '1-6 terrain brush    Enter / click paint    [ ] raise and lower elevation',
-    'O cycle prop    P place or clear it    Delete clear    A / B set a start square for that side',
-    'S save as a .room.json file (and keep it in Rooms)    L open a room file    N new empty room',
-    'T take this room into Start Practice    Q / E rotate    R tilt    Esc back to the menu',
-  ];
-  keys.forEach((k, i) => text(k, x + 14, 536 + i * 20, 13, COL.dim, 'left'));
-  if (noticeT > 0) text(notice, W - 24, H - 18, 13, COL.warn, 'right');
+  keyBar([
+    'Arrows/click move the cursor    1-6 terrain brush    ENTER or click paint    [ ] raise / lower elevation',
+    'O cycle the prop    P place or clear it    DELETE clear the square    A / B set a start square for that side',
+    'S save as a .room.json file and keep it in Rooms    L open a room file    N new empty room    T take it into Start Practice',
+    'Q / E rotate 90    R tilt    + / - zoom    ESC back to Rooms',
+  ]);
 }
 
 // ============================================================================================
@@ -2779,14 +3709,12 @@ function setupDraw() {
     text(`Item on the brush: ${ip}   (O cycles, P adds or removes it)`, x + 12, 424, 12, COL.faint, 'left');
   }
 
-  panel(10, H - 100, W - 20, 90);
-  const help = su.mode === 'net'
-    ? ['Up / Down pick the netrunner    Enter jack in    1 / 2 switch room type    Esc back']
-    : ['Arrows or click move the cursor    Enter place or remove an operative    Delete remove',
-       '[ ] pick from the roster    S swap side    O / P add or remove an item    A fill from the start squares    C clear everyone',
-       'E open this room in the editor    G BEGIN THE PRACTICE    Q / E rotate    R tilt    Esc back'];
-  help.forEach((l, i) => text(l, 24, H - 76 + i * 22, 13, i === help.length - 1 ? COL.gold : COL.dim, 'left'));
-  if (noticeT > 0) text(notice, W - 24, H - 16, 13, COL.warn, 'right');
+  keyBar(su.mode === 'net'
+    ? ['Up/Down pick the netrunner    ENTER jack in    1 / 2 switch the room type    ESC back to the menu',
+       'A netrunning room is a NET Architecture, not a grid: no board, no squares.']
+    : ['Arrows/click move the cursor    ENTER place or remove an operative    DELETE remove    C clear everyone',
+       '[ ] pick from the roster    S swap the side you are placing for    O / P add or remove an item    A fill from the start squares',
+       'E open this room in the editor    G BEGIN THE PRACTICE    1 / 2 room type    Q / E rotate    R tilt    + / - zoom    ESC back']);
 }
 
 // ============================================================================================
@@ -3182,8 +4110,10 @@ function netrunDraw() {
     const col = /DEREZZED|FRIED|HIT/.test(orig) ? COL.scarlet : /JACKED|---/.test(orig) ? COL.green : COL.ink;
     text(line, mx + 14, yy, 12, col, 'left'); yy += 15;
   }
-  text('Up / Down choose    Enter take the action    Esc leave', 150, H - 80, 13, COL.dim, 'left');
-  text('Black ICE answers at the end of your actions. Moving through a cleared floor is free.', 150, H - 58, 12, COL.faint, 'left');
+  keyBar([
+    'Up/Down choose a NET Action    ENTER take it    ESC jack out and leave',
+    'Black ICE answers at the end of your actions; a Demon answers after that. Moving through a cleared floor is free.',
+  ], { w: 820 });
   if (noticeT > 0) text(notice, W - 450, H - 16, 13, COL.warn, 'right');
 }
 
@@ -3280,6 +4210,8 @@ function figuresUpdate(dt) {
 
 const scenes = {
   title:    { update: titleUpdate,   draw: titleDraw },
+  roster:   { update: rosterUpdate,  draw: rosterDraw },
+  rooms:    { update: roomsUpdate,   draw: roomsDraw },
   creator:  { update: creatorUpdate, draw: creatorDraw },
   editor:   { update: editorUpdate,  draw: editorDraw },
   setup:    { update: setupUpdate,   draw: setupDraw },
@@ -3374,8 +4306,14 @@ fit();
 loadSprites();
 scene = params.get('scene') || 'title';
 // A scene asked for by name must bring its own state with it, or it would read a null.
-if (scene === 'play' && !state.units.length) startQuickPractice();
+if (scene === 'play' && !state.units.length) {
+  startQuickPractice();
+  // asked for 'play' by name: run the two opening stages so the board is the board
+  rollInitiative(); beginCombat();
+}
 else if (scene === 'creator') openCreator(0);
+else if (scene === 'roster') openRoster();
+else if (scene === 'rooms') openRooms();
 else if (scene === 'editor') openEditor(state.room);
 else if (scene === 'setup') openSetupWith(state.room);
 else if (scene === 'netrun') startNetrun(roster[0]);

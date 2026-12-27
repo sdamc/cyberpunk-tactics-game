@@ -10,8 +10,8 @@ window.CONFIG = {
   // ---- The board -------------------------------------------------------------------
   tile_metres: { value: 2, min: 1, max: 4, step: 0.5 },          // metres across one grid square (RED: 2m x 2m)
   climb_steps: { value: 1, min: 0, max: 4, step: 1 },            // elevation steps a ground unit may step up or down
-  default_room_w: { value: 12, min: 6, max: 24, step: 1 },       // squares
-  default_room_h: { value: 12, min: 6, max: 24, step: 1 },       // squares
+  default_room_w: { value: 32, min: 6, max: 48, step: 1 },       // squares
+  default_room_h: { value: 32, min: 6, max: 48, step: 1 },       // squares
   elev_step_height: { value: 0.45, min: 0.1, max: 1.5, step: 0.05 }, // world units per elevation step
 
   // ---- Vandal Hearts layer over RED ------------------------------------------------
@@ -49,8 +49,10 @@ window.CONFIG = {
   skill_points: { value: 86, min: 40, max: 160, step: 2 },
   skill_cap_creation: { value: 6, min: 2, max: 10, step: 1 },
   basic_skill_min: { value: 2, min: 0, max: 4, step: 1 },
-  starting_eb: { value: 2550, min: 0, max: 10000, step: 50 },
+  starting_eb: { value: 2550, min: 0, max: 100000, step: 50 },  // RED's Complete Package; raise it to field chrome
   role_rank_start: { value: 4, min: 1, max: 10, step: 1 },
+  roster_max: { value: 100, min: 3, max: 200, step: 1 },         // how many operatives the roster holds
+  roster_page: { value: 12, min: 3, max: 24, step: 3 },          // cards shown at once on the Operatives screen
 
   // ---- Netrunning ------------------------------------------------------------------
   net_floor_dice: { value: 3, min: 1, max: 6, step: 1 },         // 3d6 floors
@@ -59,7 +61,9 @@ window.CONFIG = {
 
   // ---- The look --------------------------------------------------------------------
   cam_tilt_deg: { value: 42, min: 15, max: 80, step: 1 },        // Vandal Hearts angled view
-  cam_distance: { value: 17, min: 6, max: 40, step: 0.5 },
+  cam_distance: { value: 17, min: 6, max: 90, step: 0.5 },       // the floor; a big room scales it up
+  cam_fit_room: { value: 1, min: 0, max: 1, step: 1 },           // 1: pull back far enough to hold the room
+  cam_zoom_step: { value: 4, min: 1, max: 12, step: 0.5 },       // how far +/- moves the camera
   cam_rotate_time: { value: 0.28, min: 0.05, max: 1.2, step: 0.01 }, // seconds for a 90 degree turn
   fog_density: { value: 0.028, min: 0, max: 0.12, step: 0.002 }, // PS1 distance haze
   vertex_jitter: { value: 0.9, min: 0, max: 4, step: 0.1 },      // PS1 wobble, in snap units
@@ -69,5 +73,7 @@ window.CONFIG = {
   blood_time: { value: 1.3, min: 0.2, max: 4, step: 0.1 },       // seconds
   anim_fps: { value: 7, min: 1, max: 24, step: 1 },              // sprite animation rate
   walk_speed: { value: 4.2, min: 1, max: 14, step: 0.2 },        // squares per second while a move plays out
+  shot_line_time: { value: 0.9, min: 0.1, max: 4, step: 0.1 },    // how long the tracer hangs after a shot
+  forecast_on: { value: 1, min: 0, max: 1, step: 1 },           // the odds panel when an attack is picked
   hit_shake: { value: 0.22, min: 0, max: 1, step: 0.02 },        // seconds of shake on a hit
 };

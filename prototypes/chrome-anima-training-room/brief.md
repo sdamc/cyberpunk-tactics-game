@@ -18,13 +18,17 @@
 
 **Genre:** tactical RPG (sandbox training room)
 
-**Controls:** Mouse to select a unit, click a lit tile to move, click a target to attack. `Q`/`E` rotate the camera 90°. `R` tilts. `Tab` switches the acting side. `Space` ends a unit's turn and sets facing with the arrow keys. In the editor: `1`–`4` pick terrain, `[`/`]` raise and lower elevation, `O` places props.
+**Controls:** every screen prints its own keys at the foot. In combat: arrows or a click move the cursor, `Enter` moves or attacks, `F` opens the actions, `V` ends the turn and sets facing, `C` and `Tab` inspect, `L` spends LUCK, `Q`/`E` rotate the camera 90°, `R` tilts, `+`/`-` zoom, `P` pauses. In Preparation: `[`/`]` pick the operative, arrows spend Rank points, `K` switches speedware, `Enter` rolls Initiative. In the editor: `1`–`6` pick terrain, `[`/`]` raise and lower elevation, `O`/`P` place props, `S` saves to a file. In Operatives: arrows pick a card, `ENTER` opens it, `N` builds one, `R` renames it, `C` copies, `D` removes, `PAGE UP`/`PAGE DOWN` turn a page. In the creator: `TAB` walks the five sections, `ENTER` types into a text field, and on CHROME the arrows move between the twelve installation points and their catalogues, `ENTER` installs or takes a piece out, `K` sets the Skill Chip's skill, `Z` strips it all.
 
 **Question:** Does Cyberpunk RED's full math play cleanly on a Vandal Hearts grid — and is a room you built yourself enough to want to practise in it?
 
 **Hooks:** You are the GM and both players. Every roll is RED's real math, shown openly: `STAT + Skill + 1d10` against a Range DV, SP ablating a point a hit, a Critical Injury when two damage dice come up 6. Rooms and operatives are files you keep and re-open.
 
 **Intent:** *no goal to reach* (you said) · *soft or no failure* (you said)
+
+**After play:** "1 In all interfaces, the UI must show the hotkeys for all possible actions / 2 I didnt find how to create a new operative in the Operatives Menu. There showld be a easy to access, always avalieble list of operatives / 3 i know how to create a new empty room, but i should see a list of all my saved rooms so i can pick one for editting if i want to / 4 The default room has 12x12 pixels but i want 32x32 / 5 the combat is more weapon focused so its important to have a visible shooting line when i lock into an atttack. also, i need a model to show when i chose an attack, showing the relevant offensive and defensive stats and the possible outcome depending on the d10. also, the range should be available as soon as i chose a character / 6 the Figures Menu is useless, remove it / 7 this is turn based, so we should have a logical sequence: preparation (activate initiative or other temporary mods) > start (quehre you roll initiative order) > combat (based on the initiative. then it should follow a turn sequence order. / 8 it should be easier to click one all the available units and check them for intelligence and planning"
+
+**After play:** "1 add a . gitignore file so we only commit what was developed, not the .claude contents nor the Claude Game Studio Files / 2 create a branch feat/version-2 to push changes to github, then let me open the PR / 3 allowme open the text box inside operators to rename the characters / 4 we should implement the full Cyberware options with 12 slots and multipick lists on all of them, and then add out cyberware shoip with the cyberpunk red's prices and stat modifiers and effects / 5 we need to expand the operatives limit to 100 ordered aphabetically"
 
 ## Look and references
 - Look: PS1-era 2.5D — your 2D sprites billboarded upright on 3D grid terrain with discrete elevation steps. Low-res dithered ground textures, point filtering (no smoothing), heavy distance fog, slight vertex jitter on the terrain. Palette with roles: gray concrete `#4a4e56` and wet asphalt for ground; white stone and gold for Papal-tier blocks; scarlet `#ff2b4a` = side A, cobalt `#2b6bff` = side B, carried as a rim-light on the sprite and as the team colour in the HUD; sickly green `#39ff88` reserved for the netrunning room's wireframe architecture. Tile highlights: blue for movement range, red for attack range, as Vandal Hearts. Signature detail: the exaggerated stylised blood fountain on a KO, drawn in code. Every figure drawn, no emoji, no plain circles.
@@ -57,6 +61,16 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 - [x] Cyberpunk RED combat math, in full — `STAT + Skill + 1d10` vs DV, the seven difficulty tiers, criticals on natural 10 and 1, LUCK spend, the full Range DV table per weapon class, autofire `2d6 * margin`, shotgun shells, suppressive fire, explosives in a 5x5 area, melee halving SP, brawling damage by BODY, grapple/choke/throw, SP ablation (-1, -2 for AP), both Critical Injury tables, wound states, death saves, armour and cover.
 - [x] Netrunning room — a different room type: procedurally generated NET architecture (3d6 floors, branches on 7+, Lobby table, difficulty tiers), Interface actions by Rank, Black ICE, Demons, programs in cyberdeck slots, REZ and brain damage.
 - [x] PS1 presentation — your sprite sheets sliced to 80x64 cells and billboarded on 3D elevated terrain, four facings from front + back + mirror, idle/walk/fire animation, 90° camera rotation and tilt, dithering, point-filtered textures, distance fog, blue move / red attack tile highlights, blood fountain on KO.
+- [x] Three-stage turn sequence — **Preparation** (spend the Solo's Combat Awareness Rank points, switch speedware on), **Initiative** (`REF + 1d10`, ties rerolled, the order shown and held for the fight), then **Combat** running down that order one operative at a time, a new Round at the top of the list.
+- [x] The shot, before you take it — a firing line from attacker to target, green when clear and dashed scarlet with the blocking square marked when not; and a forecast panel giving both sides' numbers, the exact chance to hit by enumerating the d10, what the die needs, the damage band after SP, and the odds of a Critical Injury. Every enemy carries its distance and Range DV as soon as an operative is picked.
+- [x] Click or Tab any operative on the board to inspect them — full card, both sides, without taking their turn.
+- [x] Operatives list — all twelve roster slots on one screen, build, edit, copy, delete, import and export from there.
+- [x] Rooms list — every saved plate on one screen, pick one to edit, take one into practice, or start a new one.
+- [x] Every screen prints its own hotkeys, in full, at the foot of the screen.
+- [x] Cyberware, in full - spec 8.2's twelve installation points (Fashionware, Neuralware, each Cyberoptic, the Cyberaudio suite, Internal and External body, each Cyberarm and Cyberleg, Borgware), each a multi-pick list capped by its own option slots and gated on its foundational housing. The shop gives every piece its price, its Humanity Loss, the slots it eats and what it does, and marks whether that price and HL are the spec's words or this build's reading of the Price Category table.
+- [x] What the chrome does, wired rather than described - Kerenzikov and Sandevistan on Initiative, Grafted Muscle & Bone Lace and the Linear Frames on BODY (so on HP, Death Save and brawling damage), Skin Weave and Subdermal Armor on SP (highest layer wins), the Targeting Scope on Aimed Shots, TeleOptics past 51m, the Pain Editor cancelling the wound penalties, the Skill Chip's +3, and Big Knucks, Talon Foot, Cybersnake and Vampyres as weapons you can carry. Humanity Loss drags EMP down with it and says so.
+- [x] A text box - press ENTER on a typed field, or R on a roster card, and type. Renaming re-files the operative alphabetically.
+- [x] The roster holds 100 operatives, A to Z, a page of cards at a time, with no empty slots to step over and a card at the end that builds a new one.
 
 ## Your systems
 - customizable single room as training mode · in the slice
@@ -68,6 +82,17 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 - all of RED's math · in the slice
 - netrunning as a different room type, chosen before entering training · in the slice
 - your sprites, front and back facings · in the slice
+- hotkeys shown on every screen · in the slice
+- an always-available list of operatives · in the slice
+- a list of saved rooms to pick one for editing · in the slice
+- a 32x32 default room · in the slice
+- a visible shooting line and an attack forecast before you commit · in the slice
+- preparation, then initiative, then combat in initiative order · in the slice
+- click any unit to inspect it for planning · in the slice
+- rename an operative by typing into a text box · in the slice
+- the full cyberware list, twelve installation points, multi-pick · in the slice
+- a cyberware shop with prices, stat modifiers and effects · in the slice
+- up to 100 operatives, ordered alphabetically · in the slice
 - campaign, story, missions, the Chrome Anima plot · later
 - progression between matches · later
 
@@ -96,7 +121,7 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 1. The slice: opening menu → operative creator → room editor with save/load → practice setup with add/remove → the Meatspace turn loop with RED's core resolution, SP ablation, criticals and wound states, on the rotatable 3D grid with your sprites.
 2. RED's fuller combat math: autofire, shotgun, suppressive fire, explosives, grapple/choke/throw, both Critical Injury tables, death saves, Role abilities.
 3. The Netrunning room as the second room type.
-4. Cyberware, Humanity and the gear economy in the creator.
+4. Cyberware, Humanity and the gear economy in the creator. **Done, iteration 2.**
 
 ---
 

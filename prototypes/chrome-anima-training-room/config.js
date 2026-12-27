@@ -49,8 +49,10 @@ window.CONFIG = {
   skill_points: { value: 86, min: 40, max: 160, step: 2 },
   skill_cap_creation: { value: 6, min: 2, max: 10, step: 1 },
   basic_skill_min: { value: 2, min: 0, max: 4, step: 1 },
-  starting_eb: { value: 2550, min: 0, max: 10000, step: 50 },
+  starting_eb: { value: 2550, min: 0, max: 100000, step: 50 },  // RED's Complete Package; raise it to field chrome
   role_rank_start: { value: 4, min: 1, max: 10, step: 1 },
+  roster_max: { value: 100, min: 3, max: 200, step: 1 },         // how many operatives the roster holds
+  roster_page: { value: 12, min: 3, max: 24, step: 3 },          // cards shown at once on the Operatives screen
 
   // ---- Netrunning ------------------------------------------------------------------
   net_floor_dice: { value: 3, min: 1, max: 6, step: 1 },         // 3d6 floors

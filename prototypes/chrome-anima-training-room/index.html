@@ -181,6 +181,12 @@ const WEAPONS = {
   'Grenade Launcher':  { skill: 'Heavy Weapons', dice: 6, mag: 2, rof: 1, hands: 2, type: 'ranged', range: 'Grenade Launcher', cost: 500, blast: true },
   'Rocket Launcher':   { skill: 'Heavy Weapons', dice: 8, mag: 1, rof: 1, hands: 2, type: 'ranged', range: 'Rocket Launcher', cost: 500, blast: true },
   'Fists':             { skill: 'Brawling', dice: 0, rof: 2, hands: 0, type: 'brawl', cost: 0 },
+  // 8.2 Cyberware that is a weapon. These appear in the gear lists only once the chrome is
+  // installed, and cost nothing there: the eurodollars were spent in the shop.
+  'Big Knucks':        { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Big Knucks' },
+  'Talon Foot':        { skill: 'Melee Weapon', dice: 1, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Talon Foot' },
+  'Cybersnake':        { skill: 'Melee Weapon', dice: 4, rof: 1, hands: 0, type: 'melee', cost: 0, cyber: 'Cybersnake' },
+  'Vampyres':          { skill: 'Melee Weapon', dice: 1, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Vampyres', excellent: 1 },
 };
 
 // 8.1 Armor
@@ -369,7 +375,8 @@ function deathSave(u) {
 
 // The sum of every standing modifier on a unit's action rolls.
 function actionMods(u, kind) {
-  let m = woundPenalty(u);
+  // 8.2 Pain Editor: the Seriously and Mortally Wounded action penalties stop applying.
+  let m = (u.fx && u.fx.painEditor) ? 0 : woundPenalty(u);
   for (const inj of u.injuries) {
     if (inj.actionMod) m += inj.actionMod;
     if (kind === 'melee' && inj.meleeMod) m += inj.meleeMod;
@@ -377,6 +384,18 @@ function actionMods(u, kind) {
   }
   m += ARMOR[u.armor].penalty ? 0 : 0; // armour penalties apply to REF/DEX/MOVE, applied in effStat
   if (u.grappling) m -= 2;             // 4.3 Grapple: -2 to all Actions for both
+  return m;
+}
+// 8.2 What the chrome adds to an attack roll: the Targeting Scope on an Aimed Shot,
+// TeleOptics past 51m, and an Excellent-quality cyber weapon.
+function chromeAtkMods(u, mode, metres) {
+  if (!u.fx) return 0;
+  let m = 0;
+  const ranged = mode !== 'melee' && mode !== 'brawl';
+  if (ranged && (mode === 'aimed-head' || mode === 'aimed-leg')) m += u.fx.aimed || 0;
+  if (ranged && metres >= 51) m += u.fx.longRange || 0;
+  const w = WEAPONS[u.weapon];
+  if (w && w.excellent) m += 1;                 // 8.1 Excellent Quality: +1 to the check
   return m;
 }
 // Armour penalties hit REF, DEX and MOVE (min 0); injuries hit MOVE.
@@ -532,6 +551,8 @@ function blankOperative(name) {
     stats, skills,
     weapon: 'Medium Pistol', sidearm: 'Fists', armor: 'Light Armorjack', ammo: 'Basic',
     speedware: 'None',
+    chrome: {},          // 8.2: what is installed, by installation point. See CHROME_CATS.
+    skillChip: null,     // the skill a Skill Chip is loaded with, when one is fitted
     chassis: 'ironclad',
     spent: { stat: 0, skill: 0, eb: 0 },
   };
@@ -553,10 +574,332 @@ const SPEEDWARE = {
   'Kerenzikov':  { cost: 1000, init: 2, note: '+2 Initiative, always on once switched in' },
   'Sandevistan': { cost: 1500, init: 3, note: '+3 Initiative for 1 minute, then an hour cold' },
 };
+
+// ============================================================================================
+// 3b. CYBERWARE - 8.2's twelve installation points, the shop, and what each piece actually does
+// ============================================================================================
+//
+// WHERE THE NUMBERS COME FROM. Section 8.2 of the spec states, for every category, its option
+// slot count and its foundational piece; and it states a price and a Humanity Loss for three
+// foundations only (Neural Link 500eb/7HL, Cybereye 100eb/7HL, Cyberaudio Suite 500eb/7HL) and
+// 0 HL for all Fashionware. It states no other price and no other HL.
+//
+// So every other number here is set by this build from the spec's own Price Category table
+// (8.3: Cheap 10, Everyday 20, Costly 50, Premium 100, Expensive 500, Very Expensive 1,000,
+// Luxury 5,000, Super Luxury 10,000) and from a flat HL rule - 3 for an option, 7 for a
+// foundation, 14 for Borgware. Those entries carry `a: 1` and the shop prints "assumed" beside
+// them. A number you cannot trace to the spec is never shown as if you could.
+const CHROME_CATS = [
+  { key: 'fashion',  label: 'Fashionware',            slots: 7, base: null },
+  { key: 'neural',   label: 'Neuralware',             slots: 5, base: 'Neural Link' },
+  { key: 'eyeL',     label: 'Cyberoptic - left eye',  slots: 3, base: 'Cybereye' },
+  { key: 'eyeR',     label: 'Cyberoptic - right eye', slots: 3, base: 'Cybereye' },
+  { key: 'audio',    label: 'Cyberaudio suite',       slots: 3, base: 'Cyberaudio Suite' },
+  { key: 'internal', label: 'Internal body',          slots: 7, base: null },
+  { key: 'external', label: 'External body',          slots: 7, base: null },
+  { key: 'armL',     label: 'Cyberarm - left',        slots: 4, base: 'Cyberarm' },
+  { key: 'armR',     label: 'Cyberarm - right',       slots: 4, base: 'Cyberarm' },
+  { key: 'legL',     label: 'Cyberleg - left',        slots: 4, base: 'Cyberleg' },
+  { key: 'legR',     label: 'Cyberleg - right',       slots: 4, base: 'Cyberleg' },
+  // The spec gives Borgware no slot count. Five is this build's cap and is marked assumed.
+  { key: 'borg',     label: 'Borgware',               slots: 5, base: null, aSlots: 1 },
+];
+const CHROME_CAT = {};
+for (const c of CHROME_CATS) CHROME_CAT[c.key] = c;
+
+// n name · eb price · hl Humanity Loss · s option slots used (1) · a price and HL assumed
+// f foundation · chip needs a Chipware Socket, not a Neuralware slot · fx what it does
+const COVERINGS = [
+  { n: 'Plastic Covering',     eb: 100,  hl: 0, s: 0, a: 1, note: 'obvious chrome, cheap' },
+  { n: 'Realskinn Covering',   eb: 500,  hl: 0, s: 0, a: 1, note: 'passes for flesh at a glance' },
+  { n: 'Superchrome Covering', eb: 1000, hl: 0, s: 0, a: 1, note: 'mirror finish, meant to be seen' },
+];
+const CHROME = {
+  fashion: [
+    { n: 'Biomonitor',    eb: 100, hl: 0, a: 1, note: 'your vitals on a subdermal readout' },
+    { n: 'Chemskin',      eb: 100, hl: 0, a: 1, note: 'skin dyed any colour, permanent' },
+    { n: 'EMP Threading', eb: 10,  hl: 0, a: 1, note: 'thread that lights up in an EMP field' },
+    { n: 'Light Tattoo',  eb: 100, hl: 0, a: 1, note: 'subdermal tattoo you can switch on' },
+    { n: 'Shift Tacts',   eb: 100, hl: 0, a: 1, note: 'contacts that change eye colour' },
+    { n: 'Skinwatch',     eb: 100, hl: 0, a: 1, note: 'a watch under the skin of the wrist' },
+    { n: 'Techhair',      eb: 100, hl: 0, a: 1, note: 'hair that changes colour on command' },
+  ],
+  neural: [
+    { n: 'Neural Link', eb: 500, hl: 7, f: 1, note: 'the spine everything else here plugs into' },
+    { n: 'Braindance Recorder', eb: 500, hl: 3, a: 1, note: 'records what you see and feel' },
+    { n: 'Chipware Socket', eb: 500, hl: 3, a: 1, fx: { sockets: 1 }, note: 'holds one chip - the chips are listed below' },
+    { n: 'Interface Plugs', eb: 500, hl: 3, a: 1, fx: { plugs: 1 }, note: 'jack into a deck or a vehicle; a Smartgun Link needs these' },
+    { n: 'Kerenzikov', eb: 1000, hl: 3, a: 1, fx: { speed: 'Kerenzikov' }, note: '+2 Initiative, always on once switched in. Max one Speedware.' },
+    { n: 'Sandevistan', eb: 1000, hl: 3, a: 1, fx: { speed: 'Sandevistan' }, note: '+3 Initiative for a minute, then an hour cold. Max one Speedware.' },
+    { n: 'Chemical Analyzer', eb: 500, hl: 0, a: 1, chip: 1, note: 'chip: names what a substance is' },
+    { n: 'Memory Chip', eb: 100, hl: 0, a: 1, chip: 1, note: 'chip: storage you can read in your head' },
+    { n: 'Olfactory Boost', eb: 500, hl: 0, a: 1, chip: 1, note: 'chip: a bloodhound\u2019s nose' },
+    { n: 'Pain Editor', eb: 1000, hl: 3, a: 1, chip: 1, fx: { painEditor: 1 }, note: 'chip: the Seriously and Mortally Wounded action penalties stop applying' },
+    { n: 'Skill Chip', eb: 500, hl: 0, a: 1, chip: 1, fx: { skillChip: 3 }, note: 'chip: +3 in one skill - pick it below the slot list' },
+    { n: 'Tactile Boost', eb: 500, hl: 0, a: 1, chip: 1, note: 'chip: fingertips that read a fingerprint' },
+  ],
+  eye: [
+    { n: 'Cybereye', eb: 100, hl: 7, f: 1, note: 'the housing; three option slots in this eye' },
+    { n: 'Anti-Dazzle', eb: 100, hl: 3, a: 1, note: 'flash and glare stop blinding you (paired)' },
+    { n: 'Chyron', eb: 100, hl: 3, a: 1, note: 'a subtitle bar across your vision' },
+    { n: 'Color Shift', eb: 100, hl: 3, a: 1, note: 'changes the eye\u2019s colour' },
+    { n: 'Dartgun', eb: 500, hl: 3, s: 3, a: 1, note: 'a single dart fired from the eye' },
+    { n: 'Image Enhance', eb: 500, hl: 3, a: 1, note: 'sharper sight (paired)' },
+    { n: 'Low Light / IR / UV', eb: 500, hl: 3, s: 2, a: 1, fx: { noDark: 1 }, note: 'the -4 for darkness and smoke stops applying (paired)' },
+    { n: 'MicroOptics', eb: 100, hl: 3, a: 1, note: 'a microscope in the eye' },
+    { n: 'MicroVideo', eb: 100, hl: 3, s: 2, a: 1, note: 'records what the eye sees' },
+    { n: 'Radiation Detector', eb: 500, hl: 3, a: 1, note: 'reads the hot zones' },
+    { n: 'Targeting Scope', eb: 500, hl: 3, a: 1, fx: { aimed: 1 }, note: '+1 to an Aimed Shot' },
+    { n: 'TeleOptics', eb: 500, hl: 3, a: 1, fx: { longRange: 1 }, note: '+1 to attacks at 51m and beyond' },
+    { n: 'Virtuality', eb: 100, hl: 3, a: 1, note: 'NET overlays on the real world (paired)' },
+  ],
+  audio: [
+    { n: 'Cyberaudio Suite', eb: 500, hl: 7, f: 1, note: 'the housing; three option slots' },
+    { n: 'Amplified Hearing', eb: 100, hl: 3, a: 1, note: 'hears what a room is whispering' },
+    { n: 'Audio Recorder', eb: 100, hl: 3, a: 1, note: 'records everything you hear' },
+    { n: 'Bug Detector', eb: 500, hl: 3, a: 1, note: 'finds a listening device nearby' },
+    { n: 'Homing Tracer', eb: 500, hl: 3, a: 1, note: 'follows a tracer you have planted' },
+    { n: 'Internal Agent', eb: 1000, hl: 3, a: 1, note: 'an agent that talks only to you' },
+    { n: 'Level Damper', eb: 100, hl: 3, a: 1, note: 'a flashbang stops deafening you' },
+    { n: 'Radio Communicator', eb: 100, hl: 3, a: 1, note: 'a radio inside your skull' },
+    { n: 'Radio Scanner / Music Player', eb: 100, hl: 3, a: 1, note: 'scans the bands, plays what you own' },
+    { n: 'Radar Detector', eb: 500, hl: 3, a: 1, note: 'warns you when radar paints you' },
+    { n: 'Scrambler / Descrambler', eb: 100, hl: 3, a: 1, note: 'encrypts what you say on the radio' },
+    { n: 'Voice Stress Analyzer', eb: 500, hl: 3, a: 1, note: 'reads a lie in a voice' },
+  ],
+  internal: [
+    { n: 'AudioVox', eb: 500, hl: 3, a: 1, note: 'mimics any voice you have heard' },
+    { n: 'Contraceptive', eb: 100, hl: 0, a: 1, note: 'what it says' },
+    { n: 'Cybersnake', eb: 5000, hl: 14, a: 1, fx: { weapon: 'Cybersnake' }, note: 'a 4d6 Very Heavy Melee weapon that lives in your throat' },
+    { n: 'Enhanced Antibodies', eb: 1000, hl: 3, a: 1, fx: { antibodies: 1 }, note: 'heals BODY x2 HP a day of rest, not during a practice' },
+    { n: 'Gills', eb: 1000, hl: 3, a: 1, note: 'breathes water' },
+    { n: 'Grafted Muscle & Bone Lace', eb: 1000, hl: 7, a: 1, fx: { bodyAdd: 2, gmbl: 1 }, note: '+2 BODY, to a maximum of 10 - raises HP, Death Save and brawling damage' },
+    { n: 'Independent Air Supply', eb: 1000, hl: 3, a: 1, note: 'an hour of air in your chest' },
+    { n: 'Midnight Lady', eb: 100, hl: 0, a: 1, note: 'what it says' },
+    { n: 'Mr. Studd', eb: 100, hl: 0, a: 1, note: 'what it says' },
+    { n: 'Nasal Filters', eb: 100, hl: 3, a: 1, note: 'filters gas and smoke out of the air' },
+    { n: 'Radar / Sonar Implant', eb: 1000, hl: 3, a: 1, note: 'paints what you cannot see' },
+    { n: 'Toxin Binders', eb: 1000, hl: 3, a: 1, note: 'poison has to work much harder' },
+    { n: 'Vampyres', eb: 500, hl: 3, a: 1, fx: { weapon: 'Vampyres' }, note: 'Excellent-quality 1d6 Light Melee fangs: +1 to the attack' },
+  ],
+  external: [
+    { n: 'Hidden Holster', eb: 500, hl: 3, a: 1, note: 'a concealable weapon nobody finds' },
+    { n: 'Skin Weave', eb: 1000, hl: 7, a: 1, fx: { subSP: 7 }, note: 'SP 7 woven into the skin of the body; repairs 1 SP a day. Layers do not stack: the highest SP applies.' },
+    { n: 'Subdermal Armor', eb: 1000, hl: 7, a: 1, fx: { subSP: 11 }, note: 'SP 11 plate under the skin of the body; repairs 1 SP a day. Layers do not stack.' },
+    { n: 'Subdermal Pocket', eb: 500, hl: 3, a: 1, note: 'a sealed pocket under the skin' },
+  ],
+  arm: [
+    { n: 'Cyberarm', eb: 500, hl: 7, f: 1, a: 1, note: 'the limb itself; four option slots in it' },
+    { n: 'Standard Hand', eb: 100, hl: 0, a: 1, note: 'a hand on the end of it' },
+    { n: 'Big Knucks', eb: 500, hl: 3, a: 1, fx: { weapon: 'Big Knucks' }, note: 'a 2d6 Melee weapon in the knuckles' },
+    { n: 'Cyberdeck', eb: 1000, hl: 3, s: 3, a: 1, fx: { deckSlot: 1 }, note: 'a deck in the arm, and one more option slot on it' },
+    { n: 'Hardened Shielding', eb: 500, hl: 3, a: 1, fx: { hardened: 1 }, note: 'EMP and disabling attacks do nothing to this limb' },
+  ].concat(COVERINGS),
+  leg: [
+    { n: 'Cyberleg', eb: 500, hl: 7, f: 1, a: 1, note: 'the limb itself; four option slots. Two Cyberlegs soak 30m of a fall.' },
+    { n: 'Talon Foot', eb: 500, hl: 3, a: 1, fx: { weapon: 'Talon Foot' }, note: 'a 1d6 Melee weapon in the foot' },
+    { n: 'Web Foot', eb: 100, hl: 3, a: 1, note: 'swims far better' },
+    { n: 'Hardened Shielding', eb: 500, hl: 3, a: 1, fx: { hardened: 1 }, note: 'EMP and disabling attacks do nothing to this limb' },
+  ].concat(COVERINGS),
+  borg: [
+    // The spec writes these as extra housings. This build lays out two eyes, two arms and one
+    // audio suite, so each mount is read as the option slots its housings would have carried.
+    { n: 'Artificial Shoulder Mount', eb: 5000, hl: 14, a: 1, fx: { armSlots: 4 }, note: 'two more Cyberarms - read here as +4 option slots on each arm you have' },
+    { n: 'Implanted Linear Frame Sigma', eb: 10000, hl: 14, a: 1, fx: { bodySet: 12 }, need: 'sigma', note: 'BODY becomes 12. Needs BODY 6 or more and Grafted Muscle & Bone Lace.' },
+    { n: 'Implanted Linear Frame Beta', eb: 10000, hl: 14, a: 1, fx: { bodySet: 14 }, need: 'beta', note: 'BODY becomes 14. Needs BODY 8 or more and Grafted Muscle & Bone Lace.' },
+    { n: 'MultiOptic Mount', eb: 5000, hl: 14, a: 1, fx: { eyeSlots: 15 }, note: 'five more Cybereyes - read here as +15 optic option slots, split over the two eyes' },
+    { n: 'Sensor Array', eb: 5000, hl: 14, a: 1, fx: { audioSlots: 5 }, note: 'five more Cyberaudio options' },
+  ],
+};
+// The three paired categories share one catalogue each.
+function chromeCatalogue(key) {
+  if (key === 'eyeL' || key === 'eyeR') return CHROME.eye;
+  if (key === 'armL' || key === 'armR') return CHROME.arm;
+  if (key === 'legL' || key === 'legR') return CHROME.leg;
+  return CHROME[key] || [];
+}
+function chromeItem(key, name) { return chromeCatalogue(key).find(i => i.n === name) || null; }
+// What is installed in one category. Always an array, even on an operative saved before chrome.
+function chromeList(op, key) {
+  if (!op.chrome) op.chrome = {};
+  if (!Array.isArray(op.chrome[key])) op.chrome[key] = [];
+  return op.chrome[key];
+}
+// Every installed piece, with the category it sits in.
+function chromeAll(op) {
+  const out = [];
+  for (const cat of CHROME_CATS) for (const n of chromeList(op, cat.key)) {
+    const item = chromeItem(cat.key, n);
+    if (item) out.push({ cat, item });
+  }
+  return out;
+}
+function hasChrome(op, key, name) { return chromeList(op, key).indexOf(name) >= 0; }
+function chromeHasBase(op, key) {
+  const cat = CHROME_CAT[key];
+  return !cat.base || hasChrome(op, key, cat.base);
+}
+// Option slots used in a category. The foundation is the housing, not an option; a chip sits in
+// a Chipware Socket and takes no Neuralware slot; coverings take none either (s: 0).
+function chromeUsed(op, key) {
+  let n = 0;
+  for (const name of chromeList(op, key)) {
+    const it = chromeItem(key, name);
+    if (!it || it.f || it.chip) continue;
+    n += (it.s == null ? 1 : it.s);
+  }
+  return n;
+}
+// Slots a category has, after the Borgware mounts that add more.
+function chromeCap(op, key) {
+  const cat = CHROME_CAT[key];
+  let n = cat.slots;
+  const borg = chromeList(op, 'borg');
+  if (borg.indexOf('Artificial Shoulder Mount') >= 0 && (key === 'armL' || key === 'armR')) n += 4;
+  if (borg.indexOf('MultiOptic Mount') >= 0) {
+    if (key === 'eyeL') n += 8;            // 15 optic slots split over the two eyes
+    if (key === 'eyeR') n += 7;
+  }
+  if (borg.indexOf('Sensor Array') >= 0 && key === 'audio') n += 5;
+  return n;
+}
+function chipSockets(op) { return chromeList(op, 'neural').filter(n => n === 'Chipware Socket').length; }
+function chipsUsed(op) {
+  return chromeList(op, 'neural').filter(n => { const i = chromeItem('neural', n); return i && i.chip; }).length;
+}
+function chromeCost(op) { return chromeAll(op).reduce((n, x) => n + (x.item.eb || 0), 0); }
+
+// 2.1 / 8.2 Humanity. Max HUM starts at EMP x 10. Every piece with HL above 0 takes 2 off the
+// maximum (4 for Borgware); the HL itself comes off the current pool. Current EMP is the pool's
+// tens bracket, never above the EMP you paid STAT points for.
+function opHumanity(op) {
+  const base = op.stats.EMP * 10;
+  let loss = 0, cut = 0;
+  for (const { cat, item } of chromeAll(op)) {
+    loss += item.hl || 0;
+    if ((item.hl || 0) > 0) cut += (cat.key === 'borg' ? 4 : 2);
+  }
+  const cur = base - loss;
+  const emp = Math.max(0, Math.min(op.stats.EMP, Math.floor(Math.max(0, cur) / 10)));
+  return { base, max: Math.max(0, base - cut), cur, loss, emp, psycho: cur <= 0 };
+}
+
+// Everything the installed chrome does, gathered once. Read by makeUnit and by the creator.
+function chromeFx(op) {
+  const fx = { init: 0, speed: null, bodyAdd: 0, bodySet: 0, subSP: 0, aimed: 0, longRange: 0,
+               noDark: 0, painEditor: 0, plugs: 0, deckSlot: 0, hardened: 0, antibodies: 0,
+               gmbl: 0, skillChip: 0, weapons: [] };
+  for (const { item } of chromeAll(op)) {
+    const f = item.fx; if (!f) continue;
+    if (f.speed) { fx.speed = f.speed; fx.init = SPEEDWARE[f.speed] ? SPEEDWARE[f.speed].init : 0; }
+    if (f.bodyAdd) fx.bodyAdd += f.bodyAdd;
+    if (f.bodySet) fx.bodySet = Math.max(fx.bodySet, f.bodySet);
+    if (f.subSP) fx.subSP = Math.max(fx.subSP, f.subSP);
+    if (f.aimed) fx.aimed += f.aimed;
+    if (f.longRange) fx.longRange += f.longRange;
+    if (f.noDark) fx.noDark = 1;
+    if (f.painEditor) fx.painEditor = 1;
+    if (f.plugs) fx.plugs = 1;
+    if (f.deckSlot) fx.deckSlot += f.deckSlot;
+    if (f.hardened) fx.hardened = 1;
+    if (f.antibodies) fx.antibodies = 1;
+    if (f.gmbl) fx.gmbl += f.gmbl;
+    if (f.skillChip) fx.skillChip = f.skillChip;
+    if (f.weapon && fx.weapons.indexOf(f.weapon) < 0) fx.weapons.push(f.weapon);
+  }
+  return fx;
+}
+// The BODY an operative actually fights with, after the lace and the frames.
+function chromeBody(op) {
+  const fx = chromeFx(op);
+  if (fx.bodySet) return fx.bodySet;
+  return Math.min(10, op.stats.BODY + fx.bodyAdd);
+}
+// The STAT an operative actually rolls with: BODY after the lace and the frames, EMP after
+// the Humanity the chrome cost. The creator shows these, so planning and play agree.
+function opStat(op, name) {
+  if (name === 'BODY') return chromeBody(op);
+  if (name === 'EMP') return opHumanity(op).emp;
+  return op.stats[name];
+}
+// The skills an operative has, with the Skill Chip's +3 on the one it is loaded with.
+function chromeSkills(op) {
+  const fx = chromeFx(op);
+  if (!fx.skillChip || !op.skillChip) return op.skills;
+  const out = Object.assign({}, op.skills);
+  out[op.skillChip] = (out[op.skillChip] || 0) + fx.skillChip;
+  return out;
+}
+// Why a piece cannot go in, or '' when it can. One place, so the shop and the save agree.
+function chromeBlocked(op, key, item) {
+  const cat = CHROME_CAT[key];
+  if (hasChrome(op, key, item.n) && item.n !== 'Chipware Socket') return 'already installed';
+  if (item.f) return '';
+  if (!chromeHasBase(op, key)) return `install the ${cat.base} first`;
+  if (item.chip) {
+    if (chipSockets(op) < 1) return 'needs a Chipware Socket';
+    if (chipsUsed(op) >= chipSockets(op)) return 'every Chipware Socket is full';
+    return '';
+  }
+  if (item.fx && item.fx.speed) {
+    const other = chromeList(op, 'neural').some(n => { const i = chromeItem('neural', n); return i && i.fx && i.fx.speed; });
+    if (other) return 'only one Speedware may be fitted';
+  }
+  const need = (item.s == null ? 1 : item.s);
+  if (chromeUsed(op, key) + need > chromeCap(op, key)) return `only ${chromeCap(op, key) - chromeUsed(op, key)} slot(s) left`;
+  if (item.need === 'sigma' && (op.stats.BODY < 6 || !chromeFx(op).gmbl)) return 'needs BODY 6 and Grafted Muscle & Bone Lace';
+  if (item.need === 'beta' && (op.stats.BODY < 8 || !chromeFx(op).gmbl)) return 'needs BODY 8 and Grafted Muscle & Bone Lace';
+  return '';
+}
+function chromeInstall(op, key, item) {
+  const why = chromeBlocked(op, key, item);
+  if (why) return why;
+  chromeList(op, key).push(item.n);
+  if (item.fx && item.fx.speed) op.speedware = item.fx.speed;
+  return '';
+}
+function chromeRemove(op, key, name) {
+  const list = chromeList(op, key);
+  const i = list.lastIndexOf(name);
+  if (i < 0) return;
+  list.splice(i, 1);
+  const it = chromeItem(key, name);
+  // Pulling the housing pulls everything it was holding, and a lost socket drops its chip.
+  if (it && it.f) op.chrome[key] = [];
+  if (name === 'Chipware Socket') {
+    while (chipsUsed(op) > chipSockets(op)) {
+      const chips = chromeList(op, 'neural').filter(n => { const c = chromeItem('neural', n); return c && c.chip; });
+      chromeRemove(op, 'neural', chips[chips.length - 1]);
+    }
+  }
+  if (it && it.fx && it.fx.speed) op.speedware = chromeFx(op).speed || 'None';
+  if (it && it.fx && it.fx.weapon) {
+    const still = chromeFx(op).weapons;
+    if (still.indexOf(it.fx.weapon) < 0) {
+      if (op.weapon === it.fx.weapon) op.weapon = 'Medium Pistol';
+      if (op.sidearm === it.fx.weapon) op.sidearm = 'Fists';
+    }
+  }
+  // Borgware that was lending slots can leave a category over its cap: trim the overflow.
+  for (const cat of CHROME_CATS) {
+    while (chromeUsed(op, cat.key) > chromeCap(op, cat.key)) {
+      const l = chromeList(op, cat.key);
+      const last = l.slice().reverse().find(n => { const x = chromeItem(cat.key, n); return x && !x.f && !x.chip; });
+      if (!last) break;
+      chromeRemove(op, cat.key, last);
+    }
+  }
+}
+// The weapons an operative may carry: the ordinary ones, plus the chrome they have installed.
+function weaponChoices(op) {
+  const fx = chromeFx(op);
+  return Object.keys(WEAPONS).filter(w => !WEAPONS[w].cyber || fx.weapons.indexOf(WEAPONS[w].cyber) >= 0);
+}
+
+// Eurodollars out of the Complete Package purse: gear plus every piece of chrome.
 function ebSpent(op) {
   return (WEAPONS[op.weapon].cost || 0) + (WEAPONS[op.sidearm].cost || 0) +
-         (ARMOR[op.armor].cost || 0) + (AMMO[op.ammo].cost || 0) +
-         ((SPEEDWARE[op.speedware] || SPEEDWARE.None).cost);
+         (ARMOR[op.armor].cost || 0) + (AMMO[op.ammo].cost || 0) + chromeCost(op);
 }
 function operativeValid(op) {
   const errs = [];
@@ -570,31 +913,55 @@ function operativeValid(op) {
     if (op.stats[s] < tune.stat_min) errs.push(`${s} below ${tune.stat_min}`);
     if (op.stats[s] > tune.stat_max) errs.push(`${s} above ${tune.stat_max}`);
   }
+  // 8.2 The chrome has to be legal too: a housing before its options, slots not overdrawn,
+  // one Speedware, a chip for every socket, and a cyber weapon only if it is installed.
+  for (const cat of CHROME_CATS) {
+    if (!chromeHasBase(op, cat.key) && chromeList(op, cat.key).length)
+      errs.push(`${cat.label} has options but no ${cat.base}`);
+    if (chromeUsed(op, cat.key) > chromeCap(op, cat.key))
+      errs.push(`${cat.label} is ${chromeUsed(op, cat.key) - chromeCap(op, cat.key)} slot(s) over`);
+  }
+  if (chipsUsed(op) > chipSockets(op)) errs.push('more chipware than Chipware Sockets');
+  const speeds = chromeList(op, 'neural').filter(n => { const i = chromeItem('neural', n); return i && i.fx && i.fx.speed; });
+  if (speeds.length > 1) errs.push('only one Speedware may be fitted');
+  const canCarry = weaponChoices(op);
+  if (canCarry.indexOf(op.weapon) < 0) errs.push(`${op.weapon} needs the cyberware that carries it`);
+  if (canCarry.indexOf(op.sidearm) < 0) errs.push(`${op.sidearm} needs the cyberware that carries it`);
   return errs;
 }
 
 // Turn a saved operative into a unit standing on the board.
 function makeUnit(op, side, gx, gy, facing) {
-  const hp = maxHP(op.stats.BODY, op.stats.WILL);
+  // 8.2 The chrome is folded in here, once, so every later rule reads a chromed unit and
+  // nothing has to remember to ask. BODY moves HP, the Death Save and brawling damage with it.
+  const fx = chromeFx(op);
+  const hum = opHumanity(op);
+  const stats = Object.assign({}, op.stats);
+  stats.BODY = chromeBody(op);
+  stats.EMP = hum.emp;                       // 2.1 Humanity drags EMP down with it
+  const hp = maxHP(stats.BODY, stats.WILL);
+  // 4.4 Layers do not stack: the highest SP applies. Subdermal plate covers the body only.
   const armorSP = ARMOR[op.armor].sp;
+  const bodySP = Math.max(armorSP, fx.subSP || 0);
   const u = {
     id: 'u' + (nextUnitId++),
     op, name: op.name, side,
     gx, gy, facing: facing == null ? (side === 0 ? 1 : 3) : facing, // 0 N, 1 E, 2 S, 3 W
-    stats: op.stats, skills: op.skills, role: op.role, roleRank: op.roleRank,
-    body: op.stats.BODY,
+    stats, skills: chromeSkills(op), role: op.role, roleRank: op.roleRank,
+    fx, humanityMax: hum.max, cyberpsycho: hum.psycho,
+    body: stats.BODY,
     hp, maxHp: hp,
-    spBody: armorSP, spHead: armorSP, spBodyMax: armorSP, spHeadMax: armorSP,
+    spBody: bodySP, spHead: armorSP, spBodyMax: bodySP, spHeadMax: armorSP,
     armor: op.armor, weapon: op.weapon, sidearm: op.sidearm, ammo: op.ammo,
     mag: WEAPONS[op.weapon].mag || 0,
     luckPool: op.stats.LUCK,
-    humanity: maxHumanity(op.stats.EMP),
+    humanity: hum.cur,
     injuries: [], deathPenalty: 0, mortal: false, dead: false, down: false,
     movedSquares: 0, actedThisTurn: false, movedThisTurn: false,
     grappling: null, grappledBy: null, prone: false,
     droppedWeapon: false, loseNextAction: false,
     chassis: op.chassis,
-    speedware: op.speedware && op.speedware !== 'None' ? op.speedware : null,
+    speedware: fx.speed || null,
     speedwareOn: false,
     aware: { deflect: 0, fumble: 0, init: 0, precision: 0, spot: 0 },
     init: 0, initRoll: 0,
@@ -607,17 +974,40 @@ let nextUnitId = 1;
 
 // ---- The roster, kept between rooms in this browser --------------------------------------
 const ROSTER_KEY = 'chrome-anima-roster-v1';
+// The roster is dense and alphabetical: no empty slots to step over, and a name you are
+// looking for is where the alphabet says it is, however many operatives you have.
+function sortRoster(r) {
+  return (r || []).filter(Boolean).map(migrateOperative)
+    .sort((a, b) => String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase()));
+}
+// An operative saved by an older build has no chrome record and kept its Speedware as a field.
+function migrateOperative(op) {
+  if (!op.chrome || typeof op.chrome !== 'object' || Array.isArray(op.chrome)) op.chrome = {};
+  if (op.skillChip === undefined) op.skillChip = null;
+  if (op.speedware && op.speedware !== 'None' && !chromeList(op, 'neural').length) {
+    chromeList(op, 'neural').push('Neural Link', op.speedware);
+  }
+  return op;
+}
 function loadRoster() {
   try {
     const raw = localStorage.getItem(ROSTER_KEY);
-    if (raw) { const r = JSON.parse(raw); if (Array.isArray(r) && r.length) return r; }
+    if (raw) { const r = JSON.parse(raw); if (Array.isArray(r) && r.filter(Boolean).length) return sortRoster(r); }
   } catch (e) { /* a file:// page with storage off: the built-in roster stands in */ }
-  return defaultRoster();
+  return sortRoster(defaultRoster());
 }
 function saveRoster(r) {
   try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); return true; }
   catch (e) { return false; }
 }
+// Sort, store, and keep the cursor on the operative it was on.
+function commitRoster(keep) {
+  roster = sortRoster(roster);
+  if (keep) { const i = roster.indexOf(keep); if (i >= 0) rosterSel = i; }
+  rosterSel = Math.max(0, Math.min(roster.length, rosterSel));
+  saveRoster(roster);
+}
+function rosterFull() { return roster.length >= tune.roster_max; }
 // Three ready operatives so a practice can start without building one first.
 function defaultRoster() {
   const mk = (name, role, chassis, statList, skillList, weapon, armor) => {
@@ -928,7 +1318,7 @@ function attackProfile(g, att, def, mode, opts = {}) {
     return {
       kind: 'opposed', metres, skillName,
       stat: 'DEX', statVal: effStat(att, 'DEX'), skillVal: skillLevel(att, skillName),
-      mods: actionMods(att, 'melee') + prec + (opts.mods || 0), prec,
+      mods: actionMods(att, 'melee') + prec + chromeAtkMods(att, mode, metres) + (opts.mods || 0), prec,
       defStat: effStat(def, 'DEX'), defSkill: skillLevel(def, 'Evasion'),
       defMods: actionMods(def, 'melee'), defLabel: 'DEX + Evasion',
       dice: mode === 'brawl' ? brawlDice(effStat(att, 'BODY'), false) : w.dice,
@@ -951,7 +1341,7 @@ function attackProfile(g, att, def, mode, opts = {}) {
   }
   const dv = rangeDV(att.weapon, metres);
   if (dv == null) return null;
-  let mods = actionMods(att, 'ranged') + prec + (opts.mods || 0);
+  let mods = actionMods(att, 'ranged') + prec + chromeAtkMods(att, mode, metres) + (opts.mods || 0);
   if (mode === 'aimed-head' || mode === 'aimed-leg') mods -= 8;      // 4.1 Aimed Shot
   const canDodge = def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
   const base = { metres, skillName: w.skill, stat: 'REF', statVal: effStat(att, 'REF'),
@@ -2230,8 +2620,44 @@ function afterAction(u) {
 const down = new Set(), hit = new Set();
 const pressed = code => hit.has(code);
 let mouse = { x: 0, y: 0, clicked: false, tile: null };
+
+// ---- A text box. One box, so any screen can ask for a line of typing without its own code.
+// While it is open the scene's update does not run, so no screen has to defend itself against
+// the letter S meaning both 'save' and the letter S.
+let edit = null;        // { label, value, max, hint, onDone }
+let editBlink = 0;
+function beginEdit(label, value, max, hint, onDone) {
+  edit = { label, value: String(value == null ? '' : value), max: max || 24, hint: hint || '', onDone };
+  editBlink = 0;
+}
+function editKey(e) {
+  if (!edit) return;
+  const k = e.key;
+  if (k === 'Enter') { const v = edit.value.trim(), f = edit.onDone; edit = null; if (f) f(v); }
+  else if (k === 'Escape') { edit = null; }
+  else if (k === 'Backspace') { edit.value = edit.value.slice(0, -1); }
+  else if (k && k.length === 1 && edit.value.length < edit.max) { edit.value += k; }
+}
+function drawEditBox() {
+  if (!edit) return;
+  ctx.fillStyle = 'rgba(7,8,11,0.80)'; ctx.fillRect(0, 0, W, H);
+  const bw = 700, bh = 210, bx = Math.round(W / 2 - bw / 2), by = Math.round(H / 2 - bh / 2);
+  panel(bx, by, bw, bh, COL.gold);
+  text(edit.label, bx + 24, by + 36, 17, COL.gold, 'left', 'bold');
+  ctx.fillStyle = '#11151d'; ctx.fillRect(bx + 24, by + 60, bw - 48, 46);
+  ctx.strokeStyle = COL.cobalt; ctx.lineWidth = 2; ctx.strokeRect(bx + 25, by + 61, bw - 50, 44);
+  const caret = (Math.floor(editBlink * 2) % 2) === 0 ? '_' : ' ';
+  text(edit.value + caret, bx + 40, by + 84, 20, COL.ink, 'left', 'bold');
+  text(`${edit.value.length} / ${edit.max}`, bx + bw - 40, by + 84, 12, COL.faint, 'right');
+  if (edit.hint) text(edit.hint, bx + 24, by + 132, 13, COL.dim, 'left');
+  text('type the name    ENTER keep it    BACKSPACE rub out    ESC leave it as it was',
+    bx + 24, by + 176, 13, COL.faint, 'left');
+}
+
 addEventListener('keydown', e => {
   startAudio();
+  // The box eats every key while it is open, repeats included, so typing is typing.
+  if (edit) { editKey(e); e.preventDefault(); return; }
   if (!e.repeat) { down.add(e.code); hit.add(e.code); }
   if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
 });
@@ -2461,7 +2887,7 @@ function prepUpdate() {
     if (awareSpent(u) > pool) { u.aware[f.k] = cur; say(`${u.name} has only ${pool} Rank points.`); }
   } else if (dir && pool === 0) say(`${u.name} is a ${u.role}: Combat Awareness is the Solo's.`);
   if (pressed('KeyK')) {
-    if (!u.speedware) say(`${u.name} has no speedware fitted. Add it in the creator's GEAR tab.`);
+    if (!u.speedware) say(`${u.name} has no speedware fitted. Install Kerenzikov or a Sandevistan in the creator's CHROME tab.`);
     else { u.speedwareOn = !u.speedwareOn; say(`${u.name}: ${u.speedware} ${u.speedwareOn ? 'ON' : 'off'}.`); }
   }
   if (pressed('KeyA')) {  // fill this unit's pool into Initiative Reaction
@@ -2956,7 +3382,7 @@ function drawInspect() {
 
 const TITLE_ITEMS = [
   { id: 'quick', label: 'QUICK PRACTICE', note: 'a courtyard and six operatives, fighting now' },
-  { id: 'operatives', label: 'OPERATIVES', note: 'build one from RED point pools; the roster follows you into every room' },
+  { id: 'operatives', label: 'OPERATIVES', note: 'up to 100, A to Z: build, rename, chrome them up; the roster follows you into every room' },
   { id: 'rooms', label: 'ROOMS', note: 'paint terrain and elevation, place cover, save the room as a file' },
   { id: 'setup', label: 'START PRACTICE', note: 'pick Meatspace or Netrunning, then add and remove who is in it' },
 ];
@@ -3045,102 +3471,152 @@ function titleDraw() {
 // ============================================================================================
 
 // ---- The roster: every operative you have, always one key from the menu --------------------
-let rosterSel = 0;
-function openRoster() { rosterSel = Math.max(0, Math.min(11, rosterSel)); scene = 'roster'; }
-function firstEmptySlot() {
-  for (let i = 0; i < 12; i++) if (!roster[i]) return i;
-  return -1;
+// Up to tune.roster_max of them (100), kept in alphabetical order, a page of cards at a time.
+let rosterSel = 0, rosterScroll = 0;
+function openRoster() { rosterSel = Math.max(0, Math.min(roster.length, rosterSel)); scene = 'roster'; }
+function rosterCols() { return 3; }
+function rosterRows() { return Math.max(1, Math.round(tune.roster_page / rosterCols())); }
+function rosterPage() { return rosterCols() * rosterRows(); }
+// The list is every operative, then one card that builds a new one.
+function rosterCount() { return roster.length + (rosterFull() ? 0 : 1); }
+function rosterKeepInView() {
+  const page = rosterPage(), cols = rosterCols();
+  const row = Math.floor(rosterSel / cols), topRow = Math.floor(rosterScroll / cols);
+  const rows = rosterRows();
+  if (row < topRow) rosterScroll = row * cols;
+  if (row >= topRow + rows) rosterScroll = (row - rows + 1) * cols;
+  const maxScroll = Math.max(0, Math.ceil(rosterCount() / cols) * cols - page);
+  rosterScroll = Math.max(0, Math.min(maxScroll, rosterScroll));
+}
+function rosterRename(op) {
+  beginEdit('RENAME OPERATIVE', op.name, 24,
+    'The roster is alphabetical, so a renamed operative moves to its new place in the list.',
+    v => {
+      if (!v) { say('A name cannot be empty. Left as it was.'); return; }
+      const was = op.name; op.name = v;
+      commitRoster(op);
+      say(`${was} is now ${v}.`);
+    });
 }
 function rosterUpdate(dt) {
   state.t += dt;
   if (noticeT > 0) noticeT -= dt;
-  const cols = 3;
+  const cols = rosterCols(), count = rosterCount();
+  rosterSel = Math.max(0, Math.min(count - 1, rosterSel));
   if (pressed('Escape')) { scene = 'title'; return; }
-  if (pressed('ArrowLeft')) rosterSel = (rosterSel + 11) % 12;
-  if (pressed('ArrowRight')) rosterSel = (rosterSel + 1) % 12;
-  if (pressed('ArrowUp')) rosterSel = (rosterSel - cols + 12) % 12;
-  if (pressed('ArrowDown')) rosterSel = (rosterSel + cols) % 12;
+  if (pressed('ArrowLeft')) rosterSel = (rosterSel - 1 + count) % count;
+  if (pressed('ArrowRight')) rosterSel = (rosterSel + 1) % count;
+  if (pressed('ArrowUp')) rosterSel = Math.max(0, rosterSel - cols);
+  if (pressed('ArrowDown')) rosterSel = Math.min(count - 1, rosterSel + cols);
+  if (pressed('PageUp')) rosterSel = Math.max(0, rosterSel - rosterPage());
+  if (pressed('PageDown')) rosterSel = Math.min(count - 1, rosterSel + rosterPage());
+  if (pressed('Home')) rosterSel = 0;
+  if (pressed('End')) rosterSel = count - 1;
+  rosterKeepInView();
   if (mouse.clicked) {
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < rosterPage(); i++) {
+      const idx = rosterScroll + i;
+      if (idx >= count) break;
       const r = rosterCardRect(i);
       if (mouse.x > r.x && mouse.x < r.x + r.w && mouse.y > r.y && mouse.y < r.y + r.h) {
-        if (rosterSel === i) { openCreator(i); mouse.clicked = false; return; }
-        rosterSel = i;
+        if (rosterSel === idx) { openCreator(roster[idx] || null); mouse.clicked = false; return; }
+        rosterSel = idx;
       }
     }
     mouse.clicked = false;
   }
-  if (pressed('Enter') || pressed('Space')) { openCreator(rosterSel); return; }
+  const op = roster[rosterSel] || null;
+  if (pressed('Enter') || pressed('Space')) { openCreator(op); return; }
   if (pressed('KeyN')) {
-    const slot = roster[rosterSel] ? firstEmptySlot() : rosterSel;
-    if (slot < 0) { say('Every one of the 12 slots is taken. Delete one first.'); return; }
-    rosterSel = slot; openCreator(slot); return;
+    if (rosterFull()) { say(`The roster holds ${tune.roster_max}. Delete one first.`); return; }
+    openCreator(null); return;
+  }
+  if (pressed('KeyR')) {
+    if (!op) { say('That card builds a new operative; it has no name to change yet.'); return; }
+    rosterRename(op); return;
   }
   if (pressed('KeyD') || pressed('Delete')) {
-    if (!roster[rosterSel]) { say('That slot is already empty.'); return; }
-    const gone = roster[rosterSel].name;
-    roster[rosterSel] = null; saveRoster(roster); say(`${gone} removed from the roster.`);
+    if (!op) { say('Nothing to remove on that card.'); return; }
+    const gone = op.name;
+    roster = roster.filter(x => x !== op);
+    commitRoster(); say(`${gone} removed from the roster.`);
   }
-  if (pressed('KeyC') && roster[rosterSel]) {
-    const slot = firstEmptySlot();
-    if (slot < 0) { say('No empty slot to copy into.'); return; }
-    const copy = JSON.parse(JSON.stringify(roster[rosterSel]));
+  if (pressed('KeyC') && op) {
+    if (rosterFull()) { say(`The roster holds ${tune.roster_max}. Delete one first.`); return; }
+    const copy = JSON.parse(JSON.stringify(op));
     copy.name = copy.name + ' II';
-    roster[slot] = copy; saveRoster(roster); rosterSel = slot; say(`Copied to slot ${slot + 1}.`);
+    roster.push(copy); commitRoster(copy); say(`Copied as ${copy.name}.`);
   }
-  if (pressed('KeyX') && roster[rosterSel]) {
-    const op = roster[rosterSel];
+  if (pressed('KeyX') && op) {
     downloadText(`${op.name.replace(/\W+/g, '-').toLowerCase()}.operative.json`, JSON.stringify(op, null, 1));
     say('Operative exported as a file.');
   }
   if (pressed('KeyO')) {
+    if (rosterFull()) { say(`The roster holds ${tune.roster_max}. Delete one first.`); return; }
     openTextFile(txt => {
       try {
         const o = JSON.parse(txt); if (!o.stats) throw new Error('x');
-        const slot = firstEmptySlot() >= 0 ? firstEmptySlot() : rosterSel;
-        roster[slot] = o; saveRoster(roster); rosterSel = slot; say(`${o.name} opened into slot ${slot + 1}.`);
+        roster.push(migrateOperative(o)); commitRoster(o); say(`${o.name} opened into the roster.`);
       } catch (e) { say('That file is not an operative.'); }
     });
   }
   if (pressed('KeyG')) { openSetup(); }
 }
+// i is the card's place on the page, not its place in the roster.
 function rosterCardRect(i) {
-  const cols = 3, cw = 400, ch = 112, gx = 20, gy = 100;
-  return { x: gx + (i % cols) * (cw + 14), y: gy + Math.floor(i / cols) * (ch + 12), w: cw, h: ch };
+  const cols = rosterCols(), cw = 400, chh = 112, gx = 20, gy = 100;
+  return { x: gx + (i % cols) * (cw + 14), y: gy + Math.floor(i / cols) * (chh + 12), w: cw, h: chh };
 }
 function rosterDraw() {
   clear(COL.bg);
+  const count = rosterCount(), page = rosterPage();
   panel(0, 0, W, 44);
   text('OPERATIVES', 16, 22, 20, COL.ink, 'left', 'bold');
   text('your roster - every room and every practice reads this list', 190, 22, 13, COL.dim, 'left');
-  const filled = roster.filter(Boolean).length;
-  text(`${filled} of 12 slots`, W - 16, 22, 13, COL.gold, 'right');
-  text('Pick a slot and press ENTER. An empty slot builds a new operative.', 20, 74, 13, COL.faint, 'left');
+  text(`${roster.length} of ${tune.roster_max}`, W - 16, 22, 13, COL.gold, 'right');
+  const from = Math.min(rosterScroll + 1, roster.length), to = Math.min(rosterScroll + page, roster.length);
+  text(roster.length
+    ? `A to Z. Showing ${from} to ${to} of ${roster.length}. Pick one and press ENTER to open it; the last card builds a new one.`
+    : 'The roster is empty. Press ENTER on the card below to build your first operative.',
+    20, 74, 13, COL.faint, 'left');
+  text(rosterSel < roster.length ? `cursor on ${roster[rosterSel].name}` : 'cursor on the new card',
+    W - 20, 74, 12, COL.faint, 'right');
 
-  for (let i = 0; i < 12; i++) {
-    const r = rosterCardRect(i), op = roster[i], sel = i === rosterSel;
+  for (let i = 0; i < page; i++) {
+    const idx = rosterScroll + i;
+    if (idx >= count) break;
+    const r = rosterCardRect(i), op = roster[idx], sel = idx === rosterSel;
     panel(r.x, r.y, r.w, r.h, sel ? COL.scarlet : null);
     if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.08)'; ctx.fillRect(r.x, r.y, r.w, r.h); }
-    text(`${i + 1}`, r.x + 10, r.y + 20, 12, COL.faint, 'left');
+    text(`${idx + 1}`, r.x + 10, r.y + 20, 12, COL.faint, 'left');
     if (!op) {
-      text('EMPTY SLOT', r.x + r.w / 2, r.y + 52, 15, sel ? COL.gold : COL.faint, 'center', 'bold');
-      text(sel ? 'ENTER builds one here' : '', r.x + r.w / 2, r.y + 74, 12, COL.faint, 'center');
+      text('NEW OPERATIVE', r.x + r.w / 2, r.y + 52, 15, sel ? COL.gold : COL.faint, 'center', 'bold');
+      text(sel ? 'ENTER builds one from the RED point pools' : '', r.x + r.w / 2, r.y + 74, 12, COL.faint, 'center');
       continue;
     }
     drawSpriteCell(op.chassis, ANIM_ROW.front.idle, 0, r.x + 48, r.y + 92, 1.25, false);
     text(op.name, r.x + 94, r.y + 30, 16, COL.ink, 'left', 'bold');
     text(`${op.role} ${op.roleRank}`, r.x + r.w - 12, r.y + 30, 13, COL.gold, 'right');
-    const hp = maxHP(op.stats.BODY, op.stats.WILL), sp = ARMOR[op.armor].sp;
+    const hp = maxHP(chromeBody(op), op.stats.WILL), sp = Math.max(ARMOR[op.armor].sp, chromeFx(op).subSP || 0);
     text(`HP ${hp}   SP ${sp}   MOVE ${op.stats.MOVE}   REF ${op.stats.REF}`, r.x + 94, r.y + 52, 12, COL.dim, 'left');
     text(`${op.weapon}  -  ${op.armor}`, r.x + 94, r.y + 72, 12, COL.dim, 'left');
-    const sw = op.speedware && op.speedware !== 'None' ? op.speedware : '';
-    text(sw, r.x + 94, r.y + 92, 11, COL.good, 'left');
+    const pieces = chromeAll(op).length, hum = opHumanity(op);
+    text(pieces ? `${pieces} piece${pieces === 1 ? '' : 's'} of chrome, HUM ${hum.cur}/${hum.max}` : 'no chrome',
+      r.x + 94, r.y + 92, 11, pieces ? (hum.psycho ? COL.scarlet : COL.green) : COL.faint, 'left');
     const errs = operativeValid(op);
     text(errs.length ? errs[0] : 'legal', r.x + r.w - 12, r.y + 92, 11, errs.length ? COL.scarlet : COL.faint, 'right');
   }
+  // how far down the list this page sits
+  if (count > page) {
+    const tx = W - 26, ty = 100, th = rosterRows() * 124 - 12;
+    ctx.fillStyle = '#1a1f28'; ctx.fillRect(tx, ty, 8, th);
+    const frac = page / count, pos = rosterScroll / count;
+    ctx.fillStyle = COL.gold;
+    ctx.fillRect(tx, ty + Math.round(pos * th), 8, Math.max(16, Math.round(frac * th)));
+  }
   keyBar([
-    'Arrows choose a slot    ENTER edit or build    N new operative    D or DELETE remove    C copy',
-    'X export to a file    O open a file    G go to Start Practice    ESC back to the menu',
+    'Arrows choose    PAGE UP/DOWN a page    HOME/END ends of the list    ENTER open or build    N new    R rename',
+    'D or DELETE remove    C copy    X export to a file    O open a file    G go to Start Practice    ESC back to the menu',
   ]);
 }
 
@@ -3248,12 +3724,23 @@ function roomsDraw() {
   ]);
 }
 
-let cr = null;  // { op, index, tab, skillScroll, isNew, slot }
-const CR_TABS = ['IDENTITY', 'STATS', 'SKILLS', 'GEAR'];
-function openCreator(slot) {
-  const op = roster[slot] ? JSON.parse(JSON.stringify(roster[slot])) : blankOperative();
-  cr = { op, slot, index: 0, tab: 0, skillScroll: 0, isNew: !roster[slot] };
+let cr = null;  // { op, ref, index, tab, skillScroll, isNew, ccat, cpane, cidx, cscroll }
+const CR_TABS = ['IDENTITY', 'STATS', 'SKILLS', 'GEAR', 'CHROME'];
+// ref is the roster entry being edited, by identity - the roster is sorted, so an index would
+// move under us the moment a name changed. null builds a new one.
+function openCreator(ref) {
+  const op = ref ? migrateOperative(JSON.parse(JSON.stringify(ref))) : blankOperative();
+  cr = { op, ref: ref || null, index: 0, tab: 0, skillScroll: 0, isNew: !ref,
+         ccat: 0, cpane: 0, cidx: 0, cscroll: 0 };
   scene = 'creator';
+}
+// Step to the operative before or after this one in the alphabet.
+function creatorStep(dir) {
+  if (!roster.length) return;
+  let i = cr.ref ? roster.indexOf(cr.ref) : -1;
+  if (i < 0) i = dir > 0 ? -1 : roster.length;
+  const n = Math.max(0, Math.min(roster.length - 1, i + dir));
+  openCreator(roster[n]);
 }
 function creatorFields() {
   const op = cr.op;
@@ -3262,20 +3749,141 @@ function creatorFields() {
     { k: 'role', label: 'Role', value: op.role, kind: 'choice', options: Object.keys(ROLES) },
     { k: 'roleRank', label: 'Role Ability Rank', value: op.roleRank, kind: 'num', min: 1, max: 10 },
     { k: 'chassis', label: 'Sprite set', value: op.chassis, kind: 'choice', options: CHASSIS.map(c => c.id) },
-    { k: 'slot', label: 'Roster slot', value: String(cr.slot + 1), kind: 'num', min: 0, max: 11 },
   ];
   if (cr.tab === 1) return STATS.map(s => ({ k: s, label: `${s} - ${STAT_LONG[s]}`, value: op.stats[s], kind: 'stat' }));
   if (cr.tab === 2) {
     const names = Object.keys(SKILLS).sort();
     return names.map(n => ({ k: n, label: n + (SKILLS[n][1] === 2 ? ' (x2)' : ''), value: op.skills[n] || 0, kind: 'skill', stat: SKILLS[n][0], mult: SKILLS[n][1] }));
   }
+  const carry = weaponChoices(op);
   return [
-    { k: 'weapon', label: 'Primary weapon', value: op.weapon, kind: 'choice', options: Object.keys(WEAPONS).filter(w => w !== 'Fists') },
-    { k: 'sidearm', label: 'Sidearm', value: op.sidearm, kind: 'choice', options: Object.keys(WEAPONS) },
+    { k: 'weapon', label: 'Primary weapon', value: op.weapon, kind: 'choice', options: carry.filter(w => w !== 'Fists') },
+    { k: 'sidearm', label: 'Sidearm', value: op.sidearm, kind: 'choice', options: carry },
     { k: 'armor', label: 'Armor', value: op.armor, kind: 'choice', options: Object.keys(ARMOR) },
     { k: 'ammo', label: 'Ammunition', value: op.ammo, kind: 'choice', options: Object.keys(AMMO) },
-    { k: 'speedware', label: 'Speedware (Neuralware)', value: op.speedware || 'None', kind: 'choice', options: Object.keys(SPEEDWARE) },
   ];
+}
+
+// ---- the chrome shop: the twelve installation points of spec 8.2 --------------------------
+function chromeSkillList() { return Object.keys(SKILLS).sort(); }
+function chromeTabUpdate() {
+  const op = cr.op;
+  const cat = CHROME_CATS[cr.ccat];
+  const cata = chromeCatalogue(cat.key);
+  if (cr.cpane === 0) {
+    if (pressed('ArrowUp')) cr.ccat = (cr.ccat - 1 + CHROME_CATS.length) % CHROME_CATS.length;
+    if (pressed('ArrowDown')) cr.ccat = (cr.ccat + 1) % CHROME_CATS.length;
+    if (pressed('ArrowRight') || pressed('Enter') || pressed('Space')) { cr.cpane = 1; cr.cidx = 0; cr.cscroll = 0; }
+  } else {
+    if (pressed('ArrowUp')) cr.cidx = Math.max(0, cr.cidx - 1);
+    if (pressed('ArrowDown')) cr.cidx = Math.min(cata.length - 1, cr.cidx + 1);
+    if (pressed('PageUp')) cr.cidx = Math.max(0, cr.cidx - 8);
+    if (pressed('PageDown')) cr.cidx = Math.min(cata.length - 1, cr.cidx + 8);
+    if (pressed('ArrowLeft')) { cr.cpane = 0; }
+    const item = cata[cr.cidx];
+    if (item && (pressed('Enter') || pressed('Space'))) {
+      if (hasChrome(op, cat.key, item.n) && !(item.n === 'Chipware Socket' && !chromeBlocked(op, cat.key, item))) {
+        chromeRemove(op, cat.key, item.n);
+        say(`${item.n} out. ${item.eb}eb back.`);
+      } else {
+        const why = chromeInstall(op, cat.key, item);
+        if (why) say(`${item.n}: ${why}`);
+        else {
+          say(`${item.n} in. ${item.eb}eb, ${item.hl} HL.`);
+          if (item.fx && item.fx.weapon && op.sidearm === 'Fists') op.sidearm = item.fx.weapon;
+        }
+      }
+    }
+    if (item && (pressed('Delete') || pressed('Backspace')) && hasChrome(op, cat.key, item.n)) {
+      chromeRemove(op, cat.key, item.n); say(`${item.n} removed.`);
+    }
+  }
+  // the Skill Chip's one skill
+  if (pressed('KeyK')) {
+    if (!chromeFx(op).skillChip) { say('No Skill Chip is fitted. Install one in Neuralware first.'); }
+    else {
+      const list = chromeSkillList();
+      const i = list.indexOf(op.skillChip);
+      op.skillChip = list[(i + 1 + list.length) % list.length];
+      say(`The Skill Chip is loaded with ${op.skillChip} (+3).`);
+    }
+  }
+  if (pressed('KeyZ')) {
+    let n = 0;
+    for (const c of CHROME_CATS) { n += chromeList(op, c.key).length; op.chrome[c.key] = []; }
+    op.speedware = 'None'; op.skillChip = null;
+    op.weapon = weaponChoices(op).indexOf(op.weapon) < 0 ? 'Medium Pistol' : op.weapon;
+    op.sidearm = weaponChoices(op).indexOf(op.sidearm) < 0 ? 'Fists' : op.sidearm;
+    say(n ? `${n} piece(s) of chrome taken out.` : 'There was no chrome to take out.');
+  }
+}
+function chromeTabDraw() {
+  const op = cr.op, fx = chromeFx(op), hum = opHumanity(op);
+  const cat = CHROME_CATS[cr.ccat], cata = chromeCatalogue(cat.key);
+  const px = 10, pw = W - 460, py = 96, ph = H - 164;
+  panel(px, py, pw, ph);
+  // left column: where chrome goes
+  text('INSTALLATION POINTS', px + 16, py + 22, 12, COL.gold, 'left', 'bold');
+  CHROME_CATS.forEach((c, i) => {
+    const y = py + 48 + i * 26, sel = i === cr.ccat;
+    if (sel) { ctx.fillStyle = cr.cpane === 0 ? 'rgba(255,43,74,0.20)' : 'rgba(43,107,255,0.14)';
+               ctx.fillRect(px + 10, y - 12, 310, 24); }
+    const used = chromeUsed(op, c.key), cap = chromeCap(op, c.key);
+    const based = chromeHasBase(op, c.key);
+    text(c.label, px + 20, y, 13, sel ? COL.ink : COL.dim, 'left', sel ? 'bold' : '');
+    text(based ? `${used}/${cap}` : 'no housing', px + 314, y, 12,
+      !based ? COL.faint : used > cap ? COL.scarlet : used ? COL.green : COL.faint, 'right');
+  });
+  const chipN = chipSockets(op);
+  text(chipN ? `Chipware: ${chipsUsed(op)} of ${chipN} socket(s) filled` : 'Chipware: no socket fitted',
+    px + 20, py + 48 + CHROME_CATS.length * 26 + 10, 12, chipN ? COL.green : COL.faint, 'left');
+  text(fx.skillChip ? `Skill Chip trains ${op.skillChip || 'nothing yet'} (+3)  -  K changes it` : '',
+    px + 20, py + 48 + CHROME_CATS.length * 26 + 30, 12, op.skillChip ? COL.gold : COL.warn, 'left');
+
+  // right column: the catalogue for the chosen point
+  const cx = px + 336, cw = pw - 346;
+  ctx.strokeStyle = COL.panelEdge; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - 10, py + 10); ctx.lineTo(cx - 10, py + ph - 10); ctx.stroke();
+  text(cat.label.toUpperCase(), cx, py + 22, 12, COL.gold, 'left', 'bold');
+  // Red in the price column means exactly this: more than is left in the purse.
+  const purse = tune.starting_eb - ebSpent(op);
+  text(`${purse}eb left`, cx + 180, py + 22, 11, purse < 0 ? COL.scarlet : COL.dim, 'left');
+  text(!cat.base ? 'no housing needed' : chromeHasBase(op, cat.key) ? `${cat.base} fitted` : `needs a ${cat.base} first`,
+    cx + cw - 4, py + 22, 11, chromeHasBase(op, cat.key) ? COL.green : COL.warn, 'right');
+  const rows = Math.floor((ph - 118) / 24);
+  if (cr.cidx < cr.cscroll) cr.cscroll = cr.cidx;
+  if (cr.cidx >= cr.cscroll + rows) cr.cscroll = cr.cidx - rows + 1;
+  cr.cscroll = Math.max(0, Math.min(Math.max(0, cata.length - rows), cr.cscroll));
+  for (let i = 0; i < Math.min(rows, cata.length - cr.cscroll); i++) {
+    const item = cata[i + cr.cscroll], y = py + 50 + i * 24;
+    const sel = (i + cr.cscroll) === cr.cidx && cr.cpane === 1;
+    const inOp = hasChrome(op, cat.key, item.n);
+    const why = inOp ? '' : chromeBlocked(op, cat.key, item);
+    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.20)'; ctx.fillRect(cx - 4, y - 12, cw + 4, 23); }
+    if (inOp) { ctx.fillStyle = 'rgba(57,255,136,0.10)'; ctx.fillRect(cx - 4, y - 12, cw + 4, 23); }
+    text(item.f ? '[housing] ' + item.n : item.chip ? '[chip] ' + item.n : item.n,
+      cx + 4, y, 13, inOp ? COL.green : sel ? COL.ink : COL.dim, 'left', (sel || inOp) ? 'bold' : '');
+    const slots = item.s == null ? 1 : item.s;
+    text(`${item.eb}eb`, cx + cw - 232, y, 12, item.eb > tune.starting_eb - ebSpent(op) + (inOp ? item.eb : 0) ? COL.scarlet : COL.faint, 'right');
+    text(`${item.hl} HL`, cx + cw - 166, y, 12, COL.faint, 'right');
+    text(item.f || item.chip ? '-' : `${slots} slot${slots === 1 ? '' : 's'}`, cx + cw - 96, y, 12, COL.faint, 'right');
+    text(item.a ? 'assumed' : 'spec', cx + cw - 4, y, 11, item.a ? COL.warn : COL.green, 'right');
+  }
+  // the chosen piece, spelled out
+  const item = cata[cr.cidx];
+  if (item) {
+    const y = py + ph - 56;
+    ctx.fillStyle = 'rgba(10,12,17,0.9)'; ctx.fillRect(cx - 8, y - 20, cw + 8, 56);
+    const inOp = hasChrome(op, cat.key, item.n);
+    const why = inOp ? '' : chromeBlocked(op, cat.key, item);
+    text(item.a ? 'price and HL assumed' : 'price and HL from the spec', cx + cw - 4, y, 11,
+      item.a ? COL.warn : COL.green, 'right');
+    text(wrapText(item.note, cw - 180, 12)[0], cx + 4, y, 12, COL.ink, 'left');
+    const socket = item.n === 'Chipware Socket';
+    text(inOp ? (socket ? 'FITTED - ENTER adds another, DELETE takes one out' : 'INSTALLED - ENTER takes it out')
+              : why ? why.toUpperCase() : 'ENTER installs it',
+      cx + 4, y + 22, 12, inOp ? COL.green : why ? COL.scarlet : COL.gold, 'left', 'bold');
+  }
 }
 function creatorUpdate(dt) {
   state.t += dt;
@@ -3283,21 +3891,38 @@ function creatorUpdate(dt) {
   const op = cr.op;
   const fields = creatorFields();
   if (pressed('Escape')) { scene = 'roster'; return; }
-  if (pressed('Tab')) { cr.tab = (cr.tab + (down.has('ShiftLeft') ? CR_TABS.length - 1 : 1)) % CR_TABS.length; cr.index = 0; cr.skillScroll = 0; return; }
+  if (pressed('Tab')) { cr.tab = (cr.tab + (down.has('ShiftLeft') ? CR_TABS.length - 1 : 1)) % CR_TABS.length; cr.index = 0; cr.skillScroll = 0; cr.cpane = 0; return; }
+  if (pressed('KeyS')) { creatorSave(); return; }
+  if (pressed('KeyX')) { downloadText(`${op.name.replace(/\W+/g, '-').toLowerCase()}.operative.json`, JSON.stringify(op, null, 1)); say('Operative exported as a file.'); return; }
+  if (pressed('KeyO')) {
+    openTextFile(txt => {
+      try { const o = JSON.parse(txt); if (!o.stats) throw new Error('x'); cr.op = migrateOperative(o); say('Operative file opened.'); }
+      catch (e) { say('That file is not an operative.'); }
+    });
+    return;
+  }
+  if (pressed('Digit1')) { creatorStep(-1); return; }
+  if (pressed('Digit2')) { creatorStep(1); return; }
+  if (cr.tab === 4) { chromeTabUpdate(); return; }
   if (pressed('ArrowUp')) cr.index = Math.max(0, cr.index - 1);
   if (pressed('ArrowDown')) cr.index = Math.min(fields.length - 1, cr.index + 1);
   if (pressed('PageUp')) cr.index = Math.max(0, cr.index - 10);
   if (pressed('PageDown')) cr.index = Math.min(fields.length - 1, cr.index + 10);
   const f = fields[cr.index];
+  // A typed field opens the text box: the roster is alphabetical, so a rename re-files them.
+  if (f && f.kind === 'text' && (pressed('Enter') || pressed('Space'))) {
+    beginEdit(`${f.label.toUpperCase()}`, f.value, 24,
+      'The roster is alphabetical, so this decides where the operative sits in the list.',
+      v => { if (!v) { say('A name cannot be empty. Left as it was.'); return; } op[f.k] = v; say(`Named ${v}.`); });
+    return;
+  }
   const dir = pressed('ArrowRight') ? 1 : pressed('ArrowLeft') ? -1 : 0;
   if (dir && f) {
     if (f.kind === 'choice') {
       const i = f.options.indexOf(f.value);
-      const n = f.options[(i + dir + f.options.length) % f.options.length];
-      if (f.k === 'slot') cr.slot = Math.max(0, Math.min(11, cr.slot + dir)); else op[f.k] = n;
+      op[f.k] = f.options[(i + dir + f.options.length) % f.options.length];
     } else if (f.kind === 'num') {
-      if (f.k === 'slot') cr.slot = Math.max(0, Math.min(11, cr.slot + dir));
-      else op[f.k] = Math.max(f.min, Math.min(f.max, op[f.k] + dir));
+      op[f.k] = Math.max(f.min, Math.min(f.max, op[f.k] + dir));
     } else if (f.kind === 'stat') {
       const v = op.stats[f.k] + dir;
       if (v >= tune.stat_min && v <= tune.stat_max) {
@@ -3312,41 +3937,46 @@ function creatorUpdate(dt) {
       if (skillPointsSpent(op) > tune.skill_points) { op.skills[f.k] = cur; say('No Skill points left.'); }
     }
   }
+  if (pressed('KeyR') && cr.tab === 0) {
+    beginEdit('RENAME OPERATIVE', op.name, 24,
+      'The roster is alphabetical, so this decides where the operative sits in the list.',
+      v => { if (!v) { say('A name cannot be empty. Left as it was.'); return; } op.name = v; say(`Named ${v}.`); });
+    return;
+  }
   if (pressed('KeyN') && cr.tab === 0) {
     const names = ['Vespa', 'Kerenzik', 'Tiber', 'Nocca', 'Grana', 'Sette', 'Aurelio', 'Mezzanine', 'Fornaci', 'Chrome'];
     op.name = names[Math.floor(rng() * names.length)] + ' ' + (1 + Math.floor(rng() * 99));
   }
-  if (pressed('KeyS')) {
-    const errs = operativeValid(op);
-    if (errs.length) { say('Cannot save: ' + errs[0]); return; }
-    roster[cr.slot] = JSON.parse(JSON.stringify(op));
-    saveRoster(roster);
-    rosterSel = cr.slot;
-    say(`${op.name} saved to roster slot ${cr.slot + 1}.`);
-    scene = 'roster';
-    return;
+}
+// Put the edited operative back where it belongs, then re-file the roster alphabetically.
+function creatorSave() {
+  const op = cr.op;
+  const errs = operativeValid(op);
+  if (errs.length) { say('Cannot save: ' + errs[0]); return; }
+  const saved = JSON.parse(JSON.stringify(op));
+  const i = cr.ref ? roster.indexOf(cr.ref) : -1;
+  if (i >= 0) roster[i] = saved;
+  else {
+    if (rosterFull()) { say(`The roster holds ${tune.roster_max}. Delete one first.`); return; }
+    roster.push(saved);
   }
-  if (pressed('KeyX')) { downloadText(`${op.name.replace(/\W+/g, '-').toLowerCase()}.operative.json`, JSON.stringify(op, null, 1)); say('Operative exported as a file.'); }
-  if (pressed('KeyO')) {
-    openTextFile(txt => {
-      try { const o = JSON.parse(txt); if (!o.stats) throw new Error('x'); cr.op = o; say('Operative file opened.'); }
-      catch (e) { say('That file is not an operative.'); }
-    });
-  }
-  if (pressed('Digit1')) { cr.slot = Math.max(0, cr.slot - 1); cr.op = roster[cr.slot] ? JSON.parse(JSON.stringify(roster[cr.slot])) : blankOperative(); }
-  if (pressed('Digit2')) { cr.slot = Math.min(11, cr.slot + 1); cr.op = roster[cr.slot] ? JSON.parse(JSON.stringify(roster[cr.slot])) : blankOperative(); }
+  commitRoster(saved);
+  say(`${op.name} saved. ${roster.indexOf(saved) + 1} of ${roster.length} in the roster.`);
+  scene = 'roster';
 }
 function creatorDraw() {
   clear(COL.bg);
   const op = cr.op;
   panel(0, 0, W, 44);
   text('OPERATIVE CREATOR', 16, 22, 20, COL.ink, 'left', 'bold');
-  text('Complete Package - Cyberpunk RED section 2.2', 300, 22, 13, COL.dim, 'left');
-  text(`slot ${cr.slot + 1} of 12`, W - 16, 22, 12, COL.faint, 'right');
+  text('Complete Package - Cyberpunk RED sections 2.2 and 8.2', 300, 22, 13, COL.dim, 'left');
+  const at = cr.ref ? roster.indexOf(cr.ref) : -1;
+  text(at >= 0 ? `${at + 1} of ${roster.length} in the roster` : `new - ${roster.length} of ${tune.roster_max} used`,
+    W - 16, 22, 12, COL.faint, 'right');
 
   CR_TABS.forEach((t, i) => {
-    const x = 16 + i * 150, sel = i === cr.tab;
-    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.16)'; ctx.fillRect(x - 8, 54, 142, 30); }
+    const x = 16 + i * 140, sel = i === cr.tab;
+    if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.16)'; ctx.fillRect(x - 8, 54, 132, 30); }
     text(t, x, 70, 15, sel ? COL.ink : COL.faint, 'left', 'bold');
   });
 
@@ -3354,6 +3984,7 @@ function creatorDraw() {
   const sp = statPointsSpent(op), sk = skillPointsSpent(op), eb = ebSpent(op);
   panel(W - 420, 96, 410, 160, COL.gold);
   text('BUDGETS', W - 408, 114, 13, COL.gold, 'left', 'bold');
+  text(`chrome ${chromeCost(op)}eb of it`, W - 20, 114, 11, COL.faint, 'right');
   const budget = (label, used, total, y) => {
     text(label, W - 408, y, 13, COL.ink, 'left');
     text(`${used} / ${total}`, W - 20, y, 13, used > total ? COL.scarlet : COL.ink, 'right');
@@ -3362,9 +3993,14 @@ function creatorDraw() {
   budget('STAT points', sp, tune.stat_points, 136);
   budget('Skill points', sk, tune.skill_points, 170);
   budget('Eurodollars', eb, tune.starting_eb, 204);
-  const hp = maxHP(op.stats.BODY, op.stats.WILL);
-  text(`HP ${hp}   Seriously Wounded at ${seriouslyWoundedAt(hp)}   Death Save ${op.stats.BODY}   Humanity ${maxHumanity(op.stats.EMP)}`,
-    W - 408, 240, 12, COL.gold, 'left');
+  // 8.2 Chrome moves BODY, so it moves HP, the Death Save and brawling damage with it.
+  const cbody = chromeBody(op), hum = opHumanity(op);
+  const hp = maxHP(cbody, op.stats.WILL);
+  text(`HP ${hp}   SW at ${seriouslyWoundedAt(hp)}   Death Save ${cbody}${cbody !== op.stats.BODY ? ` (BODY ${op.stats.BODY} chromed to ${cbody})` : ''}`,
+    W - 408, 232, 12, COL.gold, 'left');
+  text(hum.psycho ? `HUMANITY ${hum.cur} of ${hum.max} - CYBERPSYCHOSIS`
+                  : `Humanity ${hum.cur} of ${hum.max}   EMP ${hum.emp}${hum.emp !== op.stats.EMP ? ` (was ${op.stats.EMP})` : ''}`,
+    W - 408, 250, 12, hum.psycho ? COL.scarlet : hum.emp < op.stats.EMP ? COL.warn : COL.dim, 'left', hum.psycho ? 'bold' : '');
 
   // the live portrait from your sheet
   panel(W - 420, 270, 410, 180, COL.panelEdge);
@@ -3383,9 +4019,17 @@ function creatorDraw() {
   if (!errs.length) text(`${op.name}, ${op.role} ${op.roleRank}: ${ROLES[op.role].ability}`, W - 408, 502, 12, COL.gold, 'left');
   if (!errs.length) wrapText(ROLES[op.role].blurb, 388, 11).slice(0, 3).forEach((l, i) => text(l, W - 408, 520 + i * 14, 11, COL.faint, 'left'));
 
-  // the field list
+  if (cr.tab === 4) {
+    chromeTabDraw();
+    keyBar([
+      'Up/Down move    RIGHT into the catalogue    LEFT back to the points    ENTER install or take out',
+      'K the Skill Chip skill    Z strip it all    TAB next section    S save    1 / 2 previous / next operative    ESC back',
+    ]);
+    return;
+  }
+  // the field list. H - 180 keeps the last row clear of the key strip, which starts at H - 60.
   const fields = creatorFields();
-  const listH = H - 120;
+  const listH = H - 180;
   const rows = Math.floor(listH / 24);
   if (cr.index < cr.skillScroll) cr.skillScroll = cr.index;
   if (cr.index >= cr.skillScroll + rows) cr.skillScroll = cr.index - rows + 1;
@@ -3396,24 +4040,24 @@ function creatorDraw() {
     if (sel) { ctx.fillStyle = 'rgba(43,107,255,0.18)'; ctx.fillRect(16, y - 12, W - 462, 23); }
     text(f.label, 28, y, 14, sel ? COL.ink : COL.dim, 'left');
     let vs = String(f.value);
+    if (f.kind === 'text') vs = `${f.value}   ${sel ? '[ENTER to type]' : ''}`;
     if (f.kind === 'stat') vs = `${f.value}`;
     if (f.kind === 'skill') {
-      const base = op.stats[f.stat] + f.value;
-      vs = `${f.value}   (${f.stat} ${op.stats[f.stat]} + ${f.value} = ${base})`;
+      const sv = opStat(op, f.stat), chip = (op.skillChip === f.k && chromeFx(op).skillChip) ? chromeFx(op).skillChip : 0;
+      const base = sv + f.value + chip;
+      vs = `${f.value}${chip ? ' +' + chip + ' chip' : ''}   (${f.stat} ${sv} + ${f.value + chip} = ${base})`;
     }
     if (f.kind === 'choice' && WEAPONS[f.value]) {
       const w = WEAPONS[f.value];
       vs = `${f.value}   ${w.dice ? w.dice + 'd6' : 'by BODY'}${w.mag ? ' mag ' + w.mag : ''} ROF ${w.rof}  ${w.cost}eb`;
     }
     if (f.kind === 'choice' && ARMOR[f.value] && f.k === 'armor') vs = `${f.value}   SP ${ARMOR[f.value].sp}  penalty ${ARMOR[f.value].penalty}  ${ARMOR[f.value].cost}eb`;
-    if (f.k === 'slot') vs = String(cr.slot + 1);
     text(vs, W - 470, y, 14, sel ? COL.gold : COL.faint, 'right');
   }
   keyBar([
-    'Up/Down move    Left/Right change the value    PageUp/PageDown jump ten    TAB next section',
-    'S save to the roster    N random name    X export to a file    O open a file    1 / 2 previous / next slot    ESC back to Operatives',
-  ]);
-  if (noticeT > 0) text(notice, W - 470, H - 24, 13, COL.warn, 'right');
+    'Up/Down move    Left/Right change the value    ENTER type into a text field    PageUp/PageDown jump ten    TAB next section',
+    'S save to the roster    R rename    N random name    X export to a file    O open a file    1 / 2 previous / next operative    ESC back',
+  ]);   // keyBar prints the notice itself, at its right
 }
 
 // ============================================================================================
@@ -3549,7 +4193,7 @@ function openSetup() { openSetupWith(state.room); }
 function openSetupWith(room) {
   su = {
     room: JSON.parse(JSON.stringify(room)),
-    mode: 'meat', side: 0, rosterIndex: 0, pane: 0, propIndex: 0,
+    mode: 'meat', side: 0, rosterIndex: 0, rosterScroll: 0, pane: 0, propIndex: 0,
   };
   state.room = su.room;
   state.units = [];
@@ -3664,15 +4308,22 @@ function setupDraw() {
   text('ROSTER', x + 12, y + 18, 13, COL.gold, 'left', 'bold');
   text(su.mode === 'net' ? 'pick the netrunner' : `placing for SIDE ${su.side === 0 ? 'A' : 'B'}  (S swaps)`,
     x + w - 12, y + 18, 11, su.side === 0 ? COL.scarlet : COL.cobalt, 'right');
-  roster.forEach((op, i) => {
-    const yy = y + 42 + i * 48, sel = i === su.rosterIndex;
-    if (yy > y + 280) return;
+  // The roster can hold 100: show a window of it and keep the chosen one inside the window.
+  const shown = 5;
+  su.rosterScroll = Math.max(0, Math.min(Math.max(0, roster.length - shown), su.rosterScroll));
+  if (su.rosterIndex < su.rosterScroll) su.rosterScroll = su.rosterIndex;
+  if (su.rosterIndex >= su.rosterScroll + shown) su.rosterScroll = su.rosterIndex - shown + 1;
+  for (let k = 0; k < Math.min(shown, roster.length - su.rosterScroll); k++) {
+    const i = su.rosterScroll + k, op = roster[i];
+    const yy = y + 42 + k * 48, sel = i === su.rosterIndex;
     if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.16)'; ctx.fillRect(x + 6, yy - 18, w - 12, 44); }
     drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 3) % SHEET.cols, x + 32, yy + 18, 0.85, false);
     text(op.name, x + 62, yy - 2, 14, sel ? COL.ink : COL.dim, 'left', 'bold');
-    const hp = maxHP(op.stats.BODY, op.stats.WILL);
-    text(`${op.role} ${op.roleRank}   HP ${hp}   SP ${ARMOR[op.armor].sp}   ${op.weapon}`, x + 62, yy + 16, 11, COL.faint, 'left');
-  });
+    const hp = maxHP(chromeBody(op), op.stats.WILL), sp = Math.max(ARMOR[op.armor].sp, chromeFx(op).subSP || 0);
+    text(`${op.role} ${op.roleRank}   HP ${hp}   SP ${sp}   ${op.weapon}`, x + 62, yy + 16, 11, COL.faint, 'left');
+  }
+  text(`${su.rosterIndex + 1} of ${roster.length}   ( [ and ] step, A to Z )`,
+    x + 12, y + 286, 12, COL.faint, 'left');
 
   if (su.mode === 'net') {
     panel(x + 320, y, W - x - 330, 300, COL.green);
@@ -4238,6 +4889,8 @@ const scenes = {
 };
 
 function step() {
+  editBlink += STEP;
+  if (edit) { hit.clear(); mouse.clicked = false; return; }   // the text box is modal
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); say(muted ? 'Muted.' : 'Sound on.'); }
   scenes[scene].update(STEP);
   hit.clear();
@@ -4251,7 +4904,7 @@ function tick() {
   ALPHA = acc / STEP;
   drawFrame();
 }
-function drawFrame() { scenes[scene].draw(); }
+function drawFrame() { scenes[scene].draw(); drawEditBox(); }
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
 
@@ -4288,7 +4941,13 @@ window.game = {
     };
     return s;
   },
-  press(code) { hit.add(code); },
+  press(code) {
+    // With the text box open, these three codes are the box's, not the scene's.
+    if (edit && (code === 'Enter' || code === 'Escape' || code === 'Backspace')) { editKey({ key: code }); return; }
+    hit.add(code);
+  },
+  type(str) { if (edit) for (const ch of String(str)) editKey({ key: ch }); },
+  get editing() { return edit ? edit.value : null; },
   hold(code, on) { on ? down.add(code) : down.delete(code); },
   get events() { return events; },
   step(n = 1, draw = true, alpha = 1) {
@@ -4311,7 +4970,7 @@ if (scene === 'play' && !state.units.length) {
   // asked for 'play' by name: run the two opening stages so the board is the board
   rollInitiative(); beginCombat();
 }
-else if (scene === 'creator') openCreator(0);
+else if (scene === 'creator') openCreator(roster[0] || null);
 else if (scene === 'roster') openRoster();
 else if (scene === 'rooms') openRooms();
 else if (scene === 'editor') openEditor(state.room);

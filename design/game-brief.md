@@ -121,7 +121,11 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 1. The slice: opening menu → operative creator → room editor with save/load → practice setup with add/remove → the Meatspace turn loop with RED's core resolution, SP ablation, criticals and wound states, on the rotatable 3D grid with your sprites.
 2. RED's fuller combat math: autofire, shotgun, suppressive fire, explosives, grapple/choke/throw, both Critical Injury tables, death saves, Role abilities.
 3. The Netrunning room as the second room type.
-4. Cyberware, Humanity and the gear economy in the creator. **Done, iteration 2.**
+4. Cyberware, Humanity and the gear economy in the creator. **Done, iteration 2; corrected against the complete implant spec in iteration 3.**
+5. The full equipment catalogue - weapon quality, attachments, the clip chart, every ammunition type, the exotics, head armour and shields. **Done, iteration 3.**
+6. A line of fire cast as a real ray in metres, that props, terrain and other operatives stop. **Done, iteration 3.**
+
+**After play:** "1 - create branch feat/hardware-v2 / 2 - improve the cyberware sockets to 3 for each type / 3- read the cyberpunk-red-implants to correct your assumptions since it is supposed to be the complete RED's list. Implement the encessary rules in the code so all implants have their desired effect / 4- implement the cyberpunk-red-equipment.md in the weapon shop. / 5- implement a cover system where phisical objects (the ones we place in the room and also characters can stay inh te shooting line and hence make a shot impossible. Make sure that, for that purpuso, vertical and horizontal distances and trajectories are considered"
 
 ---
 

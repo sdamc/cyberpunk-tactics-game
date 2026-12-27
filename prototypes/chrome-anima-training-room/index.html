@@ -182,34 +182,241 @@ const WEAPONS = {
   'Rocket Launcher':   { skill: 'Heavy Weapons', dice: 8, mag: 1, rof: 1, hands: 2, type: 'ranged', range: 'Rocket Launcher', cost: 500, blast: true },
   'Fists':             { skill: 'Brawling', dice: 0, rof: 2, hands: 0, type: 'brawl', cost: 0 },
   // 8.2 Cyberware that is a weapon. These appear in the gear lists only once the chrome is
-  // installed, and cost nothing there: the eurodollars were spent in the shop.
-  'Big Knucks':        { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Big Knucks' },
+  // installed, and cost nothing there: the eurodollars were spent in the chrome shop.
+  'Scratchers':        { skill: 'Melee Weapon', dice: 1, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Scratchers' },
   'Talon Foot':        { skill: 'Melee Weapon', dice: 1, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Talon Foot' },
-  'Cybersnake':        { skill: 'Melee Weapon', dice: 4, rof: 1, hands: 0, type: 'melee', cost: 0, cyber: 'Cybersnake' },
   'Vampyres':          { skill: 'Melee Weapon', dice: 1, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Vampyres', excellent: 1 },
+  'Big Knucks':        { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Big Knucks' },
+  'Rippers':           { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Rippers' },
+  "Slice 'N Dice":     { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: "Slice 'N Dice" },
+  'Wolvers':           { skill: 'Melee Weapon', dice: 3, rof: 2, hands: 0, type: 'melee', cost: 0, cyber: 'Wolvers' },
+  'Cybersnake':        { skill: 'Melee Weapon', dice: 4, rof: 1, hands: 0, type: 'melee', cost: 0, cyber: 'Cybersnake' },
+
+  // ---- 4. Exotic Weapons -------------------------------------------------------------
+  // Every exotic is Average (Standard) Quality unless its own entry says otherwise, and none
+  // of them take Weapon Attachments or non-Basic Ammunition.
+  'Air Pistol':        { skill: 'Handgun', dice: 0, mag: 12, rof: 2, hands: 1, type: 'ranged', range: 'Pistol', cost: 100, conceal: true, exotic: true, noCrit: true, acid: 1,
+                         note: 'paintballs for 0 damage. Acid paint takes 1 SP off the place it hits, per hit. No Critical Injuries.' },
+  'Hurricane':         { skill: 'Shoulder Arms', dice: 5, mag: 16, rof: 2, hands: 2, type: 'ranged', range: 'Shotgun', cost: 5000, exotic: true, shells: true, noAimed: true, needBody: 11, reloadActions: 2,
+                         note: 'Constitution Arms Hurricane: a ROF 2 shotgun on a 16-shot drum. No Aimed Shots, two Actions to reload, BODY 11 to fire unmounted.' },
+  'Dartgun':           { skill: 'Handgun', dice: 0, mag: 8, rof: 1, hands: 1, type: 'ranged', range: 'Pistol', cost: 100, exotic: true, arrowOnly: true, noCrit: true,
+                         note: 'takes non-Basic arrow ammunition only, eight to a clip. The dart does nothing; what is in it does.' },
+  'Flamethrower':      { skill: 'Heavy Weapons', dice: 5, mag: 4, rof: 1, hands: 2, type: 'ranged', range: 'Shotgun', cost: 500, exotic: true, shells: true, fire: 4, noCrit: true, noAimed: true,
+                         note: 'sets the target burning for 4 HP at the end of each of their Turns until they spend an Action on it. No Critical Injuries, no Aimed Shots.' },
+  'Kendachi Mono-Three': { skill: 'Melee Weapon', dice: 4, rof: 1, hands: 2, type: 'melee', cost: 5000, exotic: true, excellent: 1, apSP: 11,
+                         note: 'Excellent Quality, +1 to the attack. With the biometric key the blade ignores armour under SP 11 outright; SP 11 and over behaves normally.' },
+  'Malorian Arms 3516': { skill: 'Handgun', dice: 5, mag: 8, rof: 1, hands: 1, type: 'ranged', range: 'Pistol', cost: 10000, exotic: true, excellent: 1, smartBuiltIn: true,
+                         note: 'Excellent Quality, 5d6 a shot, and a Smartgun Link welded in: it will not fire without Interface Plugs or a Subdermal Grip.' },
+  'Microwaver':        { skill: 'Handgun', dice: 0, mag: 8, rof: 1, hands: 1, type: 'ranged', range: 'Pistol', cost: 500, exotic: true, noCrit: true, emp: 1,
+                         note: 'no damage. On a hit, DV15 Cybertech or two pieces of their chrome stop working for a minute. Hardened Shielding shrugs it off.' },
+  'Cowboy U-56':       { skill: 'Heavy Weapons', dice: 6, mag: 4, rof: 2, hands: 2, type: 'ranged', range: 'Grenade Launcher', cost: 5000, exotic: true, blast: true, needBody: 11, reloadActions: 2,
+                         note: 'Militech "Cowboy" U-56: a ROF 2 grenade launcher holding four. Two Actions to reload, BODY 11 to fire unmounted.' },
+  'Railgun':           { skill: 'Heavy Weapons', dice: 5, mag: 4, rof: 1, hands: 2, type: 'ranged', range: 'Assault Rifle', cost: 5000, exotic: true, apSP: 11, noAimed: true, needBody: 11, reloadActions: 2,
+                         note: 'Rhinemetall EMG-86: four shots that ignore armour under SP 11. No autofire, no Aimed Shots, two Actions to reload, BODY 11 to fire unmounted.' },
+  'Shrieker':          { skill: 'Handgun', dice: 0, mag: 8, rof: 1, hands: 1, type: 'ranged', range: 'Pistol', cost: 500, exotic: true, noCrit: true, deafen: 1,
+                         note: 'no damage. On a hit, DV15 Resist Torture/Drugs or a Damaged Ear. Fire it without ear protection and you take the Damaged Ear yourself.' },
+  'Stun Baton':        { skill: 'Melee Weapon', dice: 2, rof: 2, hands: 1, type: 'melee', cost: 100, exotic: true, stun: true, noCrit: true, noAblate: true,
+                         note: 'damage that would drop them below 1 HP leaves them Unconscious at 1 HP instead. No Critical Injuries, and it never ablates armour.' },
+  'Stun Gun':          { skill: 'Handgun', dice: 3, mag: 8, rof: 2, hands: 1, type: 'ranged', range: 'Pistol', cost: 100, conceal: true, exotic: true, stun: true, noCrit: true, noAblate: true,
+                         note: 'damage that would drop them below 1 HP leaves them Unconscious at 1 HP instead. No Critical Injuries, and it never ablates armour.' },
+  'Tsunami Arms Helix': { skill: 'Autofire', dice: 2, mag: 40, rof: 1, af: 5, afCost: 20, hands: 2, type: 'ranged', range: 'Assault Rifle', cost: 5000, exotic: true, afOnly: true, noAimed: true, needBody: 11, reloadActions: 2,
+                         note: 'autofire and nothing else: 20 bullets an attack, 2d6 times the margin up to five. Two Actions to reload, BODY 11 to fire unmounted.' },
 };
 
-// 8.1 Armor
+// ============================================================================================
+// 8.1 / EQUIPMENT - weapon quality, clips, attachments, ammunition, armour and shields
+// ============================================================================================
+// Source: .claude/docs/cyberpunk-red-equipment.md, the complete equipment specification.
+
+// 1.1 The Night Market price ladder. Poor quality drops one category, Excellent raises one.
+const PRICE_LADDER = [10, 20, 50, 100, 500, 1000, 5000, 10000];
+function priceShift(eb, steps) {
+  let i = PRICE_LADDER.indexOf(eb);
+  if (i < 0) { let best = 0; for (let k = 0; k < PRICE_LADDER.length; k++) if (PRICE_LADDER[k] <= eb) best = k; i = best; }
+  return PRICE_LADDER[Math.max(0, Math.min(PRICE_LADDER.length - 1, i + steps))];
+}
+const WEAPON_QUALITY = {
+  Poor:      { atk: 0, jam: true,  shift: -1, note: 'one category cheaper. Jams on a natural 1, and clearing it costs an Action.' },
+  Standard:  { atk: 0, jam: false, shift: 0,  note: 'no modifier either way, and it never jams.' },
+  Excellent: { atk: 1, jam: false, shift: 1,  note: 'one category dearer. +1 to every Attack Check made with it.' },
+};
+const QUALITIES = Object.keys(WEAPON_QUALITY);
+
+// 2.3 Magazine and clip capacity. [standard, extended, drum]
+const CLIP_CHART = {
+  'Medium Pistol': [12, 18, 36], 'Heavy Pistol': [8, 14, 28], 'Very Heavy Pistol': [8, 14, 28],
+  'SMG': [30, 40, 50], 'Heavy SMG': [40, 50, 60], 'Shotgun': [4, 8, 16],
+  'Assault Rifle': [25, 35, 45], 'Sniper Rifle': [4, 8, 12],
+  'Grenade Launcher': [2, 4, 6], 'Rocket Launcher': [1, 2, 3],
+};
+
+// 2.2 Weapon attachments. Every non-exotic ranged weapon has exactly 3 Attachment Slots.
+// fit: which weapons may take it. clip: only one magazine attachment at a time.
+const ATTACHMENTS = {
+  'Bayonet':                      { slots: 1, cost: 100, fit: 'shoulder', noConceal: true, fx: { bayonet: 1 },
+    note: 'the weapon also works as a 1d6 Light Melee Weapon, ROF 2. Cannot be concealed while it is on.' },
+  'Drum Magazine':                { slots: 1, cost: 500, fit: 'mag', clip: 2, noConceal: true,
+    note: 'the magazine becomes the Drum column of the clip chart. One magazine attachment at a time.' },
+  'Extended Magazine':            { slots: 1, cost: 100, fit: 'mag', clip: 1, noConceal: true,
+    note: 'the magazine becomes the Extended column of the clip chart. One magazine attachment at a time.' },
+  'Grenade Launcher Underbarrel': { slots: 2, cost: 500, fit: 'shoulder', noConceal: true, fx: { ubGL: 1 },
+    note: 'held in two hands, it also fires as a Grenade Launcher with one grenade loaded.' },
+  'Infrared Nightvision Scope':   { slots: 1, cost: 500, fit: 'ranged', fx: { noDark: 1 },
+    note: 'darkness, smoke and fog stop costing you anything on a shot with this weapon.' },
+  'Shotgun Underbarrel':          { slots: 2, cost: 500, fit: 'shoulder', noConceal: true, fx: { ubShot: 1 },
+    note: 'held in two hands, it also fires as a Shotgun with two shells loaded.' },
+  'Smartgun Link':                { slots: 2, cost: 500, fit: 'ranged', fx: { smart: 1 },
+    note: '+1 to Ranged Attack Checks, but only with Interface Plugs or a Subdermal Grip to run it.' },
+  'Sniping Scope':                { slots: 1, cost: 100, fit: 'ranged', fx: { longRange: 1 },
+    note: '+1 at 51m and beyond on a single shot or an Aimed Shot. Does not stack with TeleOptics.' },
+};
+const ATTACHMENT_KEYS = Object.keys(ATTACHMENTS);
+
+// 5.2 Armor. Head and body are bought separately; a Bodyweight Suit is one item covering both.
 const ARMOR = {
-  'None':             { sp: 0, penalty: 0, cost: 0 },
-  'Leathers':         { sp: 4, penalty: 0, cost: 20 },
-  'Kevlar':           { sp: 7, penalty: 0, cost: 50 },
-  'Light Armorjack':  { sp: 11, penalty: 0, cost: 100 },
-  'Bodyweight Suit':  { sp: 11, penalty: 0, cost: 1000 },
-  'Medium Armorjack': { sp: 12, penalty: -2, cost: 100 },
-  'Heavy Armorjack':  { sp: 13, penalty: -2, cost: 500 },
-  'Flak':             { sp: 15, penalty: -4, cost: 500 },
-  'Metalgear':        { sp: 18, penalty: -4, cost: 5000 },
+  'None':             { sp: 0,  penalty: 0,  cost: 0,    where: 'both', note: 'nothing at all' },
+  'Leathers':         { sp: 4,  penalty: 0,  cost: 20,   where: 'both', note: 'thin leather with pads at the shoulders, hips and gut' },
+  'Kevlar':           { sp: 7,  penalty: 0,  cost: 50,   where: 'both', note: 'light synthetic fibre, tailored into whatever you like' },
+  'Light Armorjack':  { sp: 11, penalty: 0,  cost: 100,  where: 'both', note: 'kevlar and plastic mesh woven into the fabric' },
+  'Bodyweight Suit':  { sp: 11, penalty: 0,  cost: 1000, where: 'suit', deckSlot: 1, note: 'one item, SP 11 on body AND head, and one hardware-only slot on a connected deck' },
+  'Medium Armorjack': { sp: 12, penalty: -2, cost: 100,  where: 'both', note: 'solid plastic plating over thicker kevlar mesh' },
+  'Heavy Armorjack':  { sp: 13, penalty: -2, cost: 500,  where: 'both', note: 'the densest armorjack: layered plate and mesh' },
+  'Flak':             { sp: 15, penalty: -4, cost: 500,  where: 'both', note: 'metal-plated vest and pants, built against explosives and rifle fire' },
+  'Metalgear':        { sp: 18, penalty: -4, cost: 5000, where: 'both', note: 'solid metal and plastic plate over a mesh body cover' },
 };
 
-// 8.1 Ammunition
-const AMMO = {
-  Basic:            { cost: 10, note: 'no modifier' },
-  Rubber:           { cost: 10, nonlethal: true, noCrit: true, noAblate: true, note: 'non-lethal, no crit, no ablation' },
-  'Armor-Piercing': { cost: 100, ap: true, note: 'ablates 2 SP, damage halved after SP' },
-  Expansive:        { cost: 100, expansive: true, note: 'a Foreign Object crit triggers a second crit' },
-  Incendiary:       { cost: 100, fire: 2, note: 'ignites the target for 2 HP a turn' },
+// 4. / 6.1 Worn kit that carries cyberware option slots without being cyberware: no Humanity
+// Loss, an Action to put on or take off, and the slots belong to the kit, not the body.
+const WORN_KIT = {
+  'None':          { cost: 0, note: 'nothing worn' },
+  'Battleglove':   { cost: 1000, armSlots: 3, note: 'a heavy gauntlet over hand and forearm carrying 3 Cyberarm option slots. RED seals the limb underneath while it is worn; here the slots land on the left arm. Cannot be concealed.' },
+  'Smart Glasses': { cost: 500, eyeSlots: 2, pairFree: true, note: 'glasses carrying 2 Cybereye option slots, and whatever goes in them counts as paired at single-eye prices. One pair at a time; the slots land on the left eye.' },
 };
+
+// 5.3 Shields. Mobile cover with HP of its own, not SP.
+const SHIELDS = {
+  'None':               { hp: 0,  cost: 0,   note: 'no shield' },
+  'Bulletproof Shield': { hp: 10, cost: 100, note: 'clear polycarbonate, 10 HP. An Action to equip or drop, and it fills one hand. Interposing it forgoes the dodge and sends the whole attack into the shield.' },
+};
+
+// 3. Ammunition. for: which ammo families may load it. Bullets, slugs, shells, arrows,
+// grenades and rockets. Grenades and rockets are bought one at a time; the rest by the ten.
+const AMMO = {
+  'Basic':           { cost: 10,  for: ['mpistol', 'hpistol', 'vhpistol', 'rifle', 'slug', 'shell', 'arrow'], note: 'ordinary ammunition, no modifier' },
+  'Armor-Piercing':  { cost: 100, for: ['mpistol', 'hpistol', 'vhpistol', 'rifle', 'slug', 'arrow', 'grenade', 'rocket'], ap: true, note: 'takes 2 SP off the armour instead of 1 whenever armour ablates' },
+  'Biotoxin':        { cost: 500, for: ['arrow', 'grenade'], noDamage: true, noAblate: true, save: { dv: 15, skill: 'Resist Torture/Drugs', dice: 3 }, note: 'no damage at all. DV15 Resist Torture/Drugs or 3d6 straight to HP. Never ablates armour.' },
+  'EMP':             { cost: 500, for: ['grenade'], noDamage: true, noAblate: true, emp: 1, note: 'no damage. DV15 Cybertech or two pieces of chrome stop working for a minute.' },
+  'Expansive':       { cost: 100, for: ['mpistol', 'hpistol', 'vhpistol', 'rifle', 'slug', 'arrow'], expansive: true, note: 'a Foreign Object Critical Injury rolls again for a second, different injury, without its bonus damage' },
+  'Flashbang':       { cost: 100, for: ['grenade'], noDamage: true, noAblate: true, save: { dv: 15, skill: 'Resist Torture/Drugs', crits: ['Damaged Eye', 'Damaged Ear'] }, note: 'no damage. DV15 Resist Torture/Drugs or Damaged Eye AND Damaged Ear for a minute.' },
+  'Incendiary':      { cost: 100, for: ['mpistol', 'hpistol', 'vhpistol', 'rifle', 'slug', 'shell', 'arrow', 'grenade'], fire: 2, note: 'armour penetrated and the target burns for 2 HP at the end of each of their Turns. Does not stack with itself.' },
+  'Poison':          { cost: 100, for: ['arrow', 'grenade'], noDamage: true, noAblate: true, save: { dv: 13, skill: 'Resist Torture/Drugs', dice: 2 }, note: 'no damage. DV13 Resist Torture/Drugs or 2d6 straight to HP. Never ablates armour.' },
+  'Rubber':          { cost: 10,  for: ['mpistol', 'hpistol', 'vhpistol', 'rifle', 'slug', 'arrow'], noCrit: true, noAblate: true, stun: true, note: 'no Critical Injuries, no ablation, and it leaves anyone above 1 HP at 1 HP rather than below 0' },
+  'Sleep':           { cost: 500, for: ['arrow', 'grenade'], noDamage: true, noAblate: true, save: { dv: 13, skill: 'Resist Torture/Drugs', sleep: 1 }, note: 'no damage. DV13 Resist Torture/Drugs or Prone and Unconscious for a minute.' },
+  'Smart':           { cost: 500, for: ['mpistol', 'hpistol', 'vhpistol', 'rifle', 'slug', 'arrow', 'rocket'], smart: true, needScope: true, note: 'needs a Targeting Scope to fire at all. A single shot that misses by 4 or less rerolls as 10 + 1d10 + LUCK.' },
+  'Smoke':           { cost: 50,  for: ['grenade'], noDamage: true, noAblate: true, smoke: 1, note: 'no damage. Fills 10m x 10m with smoke for a minute: -4 to anything done through it.' },
+  'Teargas':         { cost: 50,  for: ['grenade'], noDamage: true, noAblate: true, save: { dv: 13, skill: 'Resist Torture/Drugs', crits: ['Damaged Eye'] }, note: 'no damage. Meat eyes take a DV13 Resist Torture/Drugs or a Damaged Eye for a minute.' },
+};
+
+// Which ammunition family a weapon eats, so the shop only offers what will chamber.
+function ammoFamily(wname) {
+  const w = WEAPONS[wname]; if (!w || w.type !== 'ranged') return null;
+  if (w.arrowOnly) return 'arrow';
+  if (w.blast) return w.range === 'Rocket Launcher' ? 'rocket' : 'grenade';
+  if (w.range === 'Bow') return 'arrow';
+  if (w.shells) return 'shell';
+  if (w.range === 'Sniper Rifle' || w.range === 'Assault Rifle') return 'rifle';
+  if (wname === 'Very Heavy Pistol' || wname === 'Malorian Arms 3516') return 'vhpistol';
+  if (wname === 'Heavy Pistol' || wname === 'Heavy SMG' || wname === 'Stun Gun') return 'hpistol';
+  return 'mpistol';
+}
+function ammoChoices(wname) {
+  const fam = ammoFamily(wname);
+  const w = WEAPONS[wname];
+  if (!fam) return ['Basic'];
+  // 4. An exotic takes no non-Basic ammunition - except the Dartgun, which takes ONLY non-Basic.
+  if (w.arrowOnly) return Object.keys(AMMO).filter(a => a !== 'Basic' && AMMO[a].for.indexOf('arrow') >= 0);
+  if (w.exotic) return ['Basic'];
+  return Object.keys(AMMO).filter(a => AMMO[a].for.indexOf(fam) >= 0);
+}
+
+// ---- 2.2 Fitting out the primary weapon ---------------------------------------------------
+// Attachments go on the primary weapon only in this build; the sidearm is carried bare.
+function attachFits(wname, aname) {
+  const w = WEAPONS[wname], a = ATTACHMENTS[aname];
+  if (!w || !a) return 'no such attachment';
+  if (w.type !== 'ranged') return 'ranged weapons only';
+  if (w.cyber) return 'cyberware takes no attachments';
+  if (w.exotic) return 'an exotic weapon takes no attachments';
+  if (a.fit === 'shoulder' && w.skill !== 'Shoulder Arms') return 'shoulder arms only';
+  if (a.fit === 'mag' && !CLIP_CHART[wname]) return 'nothing here to swap a magazine for';
+  return '';
+}
+function attachOn(op) {
+  if (!Array.isArray(op.attach)) op.attach = [];
+  const out = [];
+  for (const n of op.attach) if (n && ATTACHMENTS[n] && !attachFits(op.weapon, n) && out.indexOf(n) < 0) out.push(n);
+  return out;
+}
+// Fit or clear the attachment in one of the three slots. Returns '' or why it cannot go on.
+function attachSet(op, slot, name) {
+  if (!Array.isArray(op.attach)) op.attach = [];
+  while (op.attach.length < tune.attachment_slots) op.attach.push(null);
+  if (!name || name === 'None') { op.attach[slot] = null; return ''; }
+  const was = op.attach[slot];
+  op.attach[slot] = null;                       // free this slot before the fit is weighed
+  const why = attachBlocked(op, name);
+  if (why) { op.attach[slot] = was; return why; }
+  op.attach[slot] = name;
+  return '';
+}
+function attachSlotsUsed(op) { return attachOn(op).reduce((n, x) => n + ATTACHMENTS[x].slots, 0); }
+function attachBlocked(op, aname) {
+  const a = ATTACHMENTS[aname];
+  const why = attachFits(op.weapon, aname); if (why) return why;
+  const list = attachOn(op);
+  if (list.indexOf(aname) >= 0) return 'already fitted';
+  if (a.clip && list.some(n => ATTACHMENTS[n].clip)) return 'only one magazine attachment at a time';
+  const left = tune.attachment_slots - attachSlotsUsed(op);
+  if (a.slots > left) return left > 0 ? `only ${left} attachment slot left` : 'no attachment slots left';
+  return '';
+}
+// What the fitted attachments do, gathered the same way chromeFx gathers the chrome.
+function attachFx(op) {
+  const fx = { smart: 0, longRange: 0, noDark: 0, bayonet: 0, ubGL: 0, ubShot: 0, clip: 0, noConceal: 0 };
+  for (const n of attachOn(op)) {
+    const a = ATTACHMENTS[n];
+    if (a.clip) fx.clip = Math.max(fx.clip, a.clip);
+    if (a.noConceal) fx.noConceal = 1;
+    if (a.fx) for (const k in a.fx) fx[k] = Math.max(fx[k] || 0, a.fx[k]);
+  }
+  return fx;
+}
+// 2.3 The clip chart, with whichever magazine attachment is on overriding the standard column.
+function weaponMag(op, wname) {
+  wname = wname || op.weapon;
+  const w = WEAPONS[wname]; if (!w) return 0;
+  const chart = CLIP_CHART[wname];
+  if (!chart) return w.mag || 0;
+  const col = (wname === op.weapon) ? attachFx(op).clip : 0;
+  return chart[col] || chart[0];
+}
+// 1.1 Quality shifts the price one category each way. Exotics and cyberware have one price.
+function weaponQualityOf(op, wname) {
+  const w = WEAPONS[wname];
+  if (!w || w.exotic || w.cyber || w.cost === 0) return 'Standard';
+  return (wname === op.weapon && op.weaponQuality) ? op.weaponQuality : 'Standard';
+}
+function weaponPrice(op, wname) {
+  const w = WEAPONS[wname]; if (!w) return 0;
+  if (!w.cost) return 0;
+  if (w.exotic || w.cyber) return w.cost;
+  return priceShift(w.cost, WEAPON_QUALITY[weaponQualityOf(op, wname)].shift);
+}
+// Is this weapon concealable as it stands? 2.2: several attachments forbid it outright.
+function weaponConcealable(op, wname) {
+  const w = WEAPONS[wname]; if (!w || !w.conceal) return false;
+  return !(wname === op.weapon && attachFx(op).noConceal);
+}
 
 // 5.2 Critical Injuries to the Body, 2d6
 const CRIT_BODY = {
@@ -375,8 +582,10 @@ function deathSave(u) {
 
 // The sum of every standing modifier on a unit's action rolls.
 function actionMods(u, kind) {
-  // 8.2 Pain Editor: the Seriously and Mortally Wounded action penalties stop applying.
-  let m = (u.fx && u.fx.painEditor) ? 0 : woundPenalty(u);
+  // 4.2 Pain Editor: "ignore all penalties from the Seriously Wounded Wound State". It says
+  // nothing about Mortally Wounded, so that -4 still lands.
+  let m = woundPenalty(u);
+  if (u.fx && u.fx.painEditor && woundState(u) === 'serious') m = 0;
   for (const inj of u.injuries) {
     if (inj.actionMod) m += inj.actionMod;
     if (kind === 'melee' && inj.meleeMod) m += inj.meleeMod;
@@ -389,21 +598,35 @@ function actionMods(u, kind) {
 // 8.2 What the chrome adds to an attack roll: the Targeting Scope on an Aimed Shot,
 // TeleOptics past 51m, and an Excellent-quality cyber weapon.
 function chromeAtkMods(u, mode, metres) {
-  if (!u.fx) return 0;
   let m = 0;
-  const ranged = mode !== 'melee' && mode !== 'brawl';
-  if (ranged && (mode === 'aimed-head' || mode === 'aimed-leg')) m += u.fx.aimed || 0;
-  if (ranged && metres >= 51) m += u.fx.longRange || 0;
   const w = WEAPONS[u.weapon];
-  if (w && w.excellent) m += 1;                 // 8.1 Excellent Quality: +1 to the check
+  const at = u.atFx || {};
+  const fx = u.fx || {};
+  // 1.1 Weapon quality: Excellent is +1. An exotic that says Excellent carries it in the table.
+  if (w && w.excellent) m += 1;
+  else if (u.quality && WEAPON_QUALITY[u.quality]) m += WEAPON_QUALITY[u.quality].atk;
+  const aimed = mode === 'aimed-head' || mode === 'aimed-leg';
+  const single = mode === 'single' || mode === 'blast';
+  const ranged = w && w.type === 'ranged';
+  if (aimed) m += fx.aimed || 0;                // 5. Targeting Scope
+  // 2.2 A Smartgun Link is +1 to Ranged Attack Checks, but only with Interface Plugs or a
+  // Subdermal Grip behind it. The Malorian has the link welded in and needs the same.
+  if (ranged && (at.smart || (w && w.smartBuiltIn)) && (fx.plugs || fx.grip)) m += 1;
+  // 2.2 / 5. A Sniping Scope and TeleOptics are both +1 at 51m+ on a single shot or an Aimed
+  // Shot, and the spec says they do NOT stack: the better of the two, once.
+  if ((aimed || single) && metres >= 51) m += Math.max(fx.longRange || 0, at.longRange || 0);
   return m;
 }
 // Armour penalties hit REF, DEX and MOVE (min 0); injuries hit MOVE.
 function effStat(u, name) {
   let v = u.stats[name];
-  const pen = ARMOR[u.armor].penalty;
+  // 5.1 The highest Armor Penalty among every piece worn, applied once.
+  const pen = u.armorPenalty != null ? u.armorPenalty : (ARMOR[u.armor] || ARMOR.None).penalty;
   if (name === 'REF' || name === 'DEX' || name === 'MOVE') v = Math.max(0, v + pen);
   if (name === 'MOVE') {
+    // 9.2 Skate Foot is "+6m when using the Run Action". This build has no separate Run
+    // Action, so the metres land on the move allowance, turned into squares.
+    if (u.fx && u.fx.runBonus) v += Math.round(u.fx.runBonus / tune.tile_metres);
     for (const inj of u.injuries) if (inj.move) v += inj.move;
     if (woundState(u) === 'mortal') v += tune.mortally_wounded_move;
     v = Math.max(1, v);
@@ -467,6 +690,9 @@ function applyDamage(u, dice, opts = {}) {
   let dmg = out.rolled;
   const loc = out.location;
   let sp = opts.ignoreArmor ? 0 : (loc === 'head' ? u.spHead : u.spBody);
+  // 4. The Kendachi Mono-Three and the Railgun ignore armour BELOW SP 11 outright; SP 11 and
+  // over behaves normally. It is a threshold, not a reduction.
+  if (opts.apSP && sp > 0 && sp < opts.apSP) { out.spIgnored = sp; sp = 0; }
   if (opts.halfSP) sp = Math.floor(sp / 2);      // 4.3 melee and martial arts ignore half SP
   out.sp = sp;
 
@@ -516,6 +742,17 @@ function applyDamage(u, dice, opts = {}) {
   out.toHP = through;
   const before = u.hp;
   u.hp -= through;
+  // 4. / 3. A stun weapon or Rubber ammunition leaves anyone who was above 1 HP at 1 HP,
+  // Unconscious, rather than dropping them past 0.
+  if (opts.stun && before > 1 && u.hp < 1) {
+    u.hp = 1; out.stunned = true; u.down = true;
+    out.toHP = through = before - 1;
+  }
+  // 3. Incendiary ammunition and the Flamethrower: armour penetrated and the target burns.
+  if (opts.fire && out.through > 0) {
+    u.onFire = Math.max(u.onFire || 0, opts.fire);
+    out.onFire = opts.fire;
+  }
   out.hpBefore = before; out.hpAfter = u.hp;
   out.state = woundState(u);
   if (u.hp < 1 && !u.mortal) { u.mortal = true; out.becameMortal = true; }
@@ -550,6 +787,7 @@ function blankOperative(name) {
     role: 'Solo', roleRank: tune.role_rank_start,
     stats, skills,
     weapon: 'Medium Pistol', sidearm: 'Fists', armor: 'Light Armorjack', ammo: 'Basic',
+    weaponQuality: 'Standard', attach: [], armorHead: 'Light Armorjack', shield: 'None', kit: 'None',
     speedware: 'None',
     chrome: {},          // 8.2: what is installed, by installation point. See CHROME_CATS.
     skillChip: null,     // the skill a Skill Chip is loaded with, when one is fitted
@@ -569,163 +807,188 @@ function skillPointsSpent(op) {
   return n;
 }
 // 8.2 Neuralware. Max 1 Speedware; the Neural Link it needs is priced in.
+// 4.2 Speedware, one per character. Prices and HL live in the CHROME catalogue; this table is
+// only the Initiative each one is worth.
 const SPEEDWARE = {
-  'None':        { cost: 0,    init: 0, note: 'no speedware' },
-  'Kerenzikov':  { cost: 1000, init: 2, note: '+2 Initiative, always on once switched in' },
-  'Sandevistan': { cost: 1500, init: 3, note: '+3 Initiative for 1 minute, then an hour cold' },
+  'None':        { cost: 0,   init: 0, note: 'no speedware' },
+  'Kerenzikov':  { cost: 500, init: 2, note: '+2 Initiative, always on' },
+  'Sandevistan': { cost: 500, init: 3, note: '+3 Initiative for 1 minute, then an hour cold' },
 };
 
 // ============================================================================================
-// 3b. CYBERWARE - 8.2's twelve installation points, the shop, and what each piece actually does
+// 3b. CYBERWARE - the complete RED implant list, its slots, its Humanity Loss, and its effects
 // ============================================================================================
 //
-// WHERE THE NUMBERS COME FROM. Section 8.2 of the spec states, for every category, its option
-// slot count and its foundational piece; and it states a price and a Humanity Loss for three
-// foundations only (Neural Link 500eb/7HL, Cybereye 100eb/7HL, Cyberaudio Suite 500eb/7HL) and
-// 0 HL for all Fashionware. It states no other price and no other HL.
+// Source: .claude/docs/cyberpunk-red-implants.md, the complete cyberware specification. Every
+// price, every Humanity Loss preset and every slot count below is quoted from it. Nothing here
+// is guessed - the iteration-2 build's assumed numbers were wrong in about forty places and
+// have all been replaced.
 //
-// So every other number here is set by this build from the spec's own Price Category table
-// (8.3: Cheap 10, Everyday 20, Costly 50, Premium 100, Expensive 500, Very Expensive 1,000,
-// Luxury 5,000, Super Luxury 10,000) and from a flat HL rule - 3 for an option, 7 for a
-// foundation, 14 for Borgware. Those entries carry `a: 1` and the shop prints "assumed" beside
-// them. A number you cannot trace to the spec is never shown as if you could.
+// Two rules shape the whole catalogue:
+//   - Foundational categories (Neuralware, Cyberoptics, Cyberaudio, Cyberlimbs) need their
+//     housing installed before any option goes in. Non-foundational ones (Fashionware,
+//     Internal and External body) have a flat 7 slots and no housing.
+//   - Paired options must be bought and installed TWICE, in two separate eyes or legs, with
+//     their Humanity Loss paid each time. Until the second one is in, the effect is not live.
+//
+// This build lays out THREE of each limb and organ rather than RED's two, because that is what
+// was asked for. RED reaches three through the MultiOptic Mount and the Artificial Shoulder
+// Mount; here the third column is simply open, and the points list says so.
+
 const CHROME_CATS = [
-  { key: 'fashion',  label: 'Fashionware',            slots: 7, base: null },
-  { key: 'neural',   label: 'Neuralware',             slots: 5, base: 'Neural Link' },
-  { key: 'eyeL',     label: 'Cyberoptic - left eye',  slots: 3, base: 'Cybereye' },
-  { key: 'eyeR',     label: 'Cyberoptic - right eye', slots: 3, base: 'Cybereye' },
-  { key: 'audio',    label: 'Cyberaudio suite',       slots: 3, base: 'Cyberaudio Suite' },
-  { key: 'internal', label: 'Internal body',          slots: 7, base: null },
-  { key: 'external', label: 'External body',          slots: 7, base: null },
-  { key: 'armL',     label: 'Cyberarm - left',        slots: 4, base: 'Cyberarm' },
-  { key: 'armR',     label: 'Cyberarm - right',       slots: 4, base: 'Cyberarm' },
-  { key: 'legL',     label: 'Cyberleg - left',        slots: 4, base: 'Cyberleg' },
-  { key: 'legR',     label: 'Cyberleg - right',       slots: 4, base: 'Cyberleg' },
-  // The spec gives Borgware no slot count. Five is this build's cap and is marked assumed.
-  { key: 'borg',     label: 'Borgware',               slots: 5, base: null, aSlots: 1 },
+  { key: 'fashion',  label: 'Fashionware',        slots: 7, base: null, cat: 'fashion' },
+  { key: 'neural',   label: 'Neuralware',         slots: 5, base: 'Neural Link', cat: 'neural' },
+  { key: 'eye1',     label: 'Cybereye - left',    slots: 3, base: 'Cybereye', cat: 'eye', pair: 'eye' },
+  { key: 'eye2',     label: 'Cybereye - right',   slots: 3, base: 'Cybereye', cat: 'eye', pair: 'eye' },
+  { key: 'eye3',     label: 'Cybereye - third',   slots: 3, base: 'Cybereye', cat: 'eye', pair: 'eye', extra: 'MultiOptic Mount' },
+  { key: 'audio',    label: 'Cyberaudio suite',   slots: 3, base: 'Cyberaudio Suite', cat: 'audio' },
+  { key: 'internal', label: 'Internal body',      slots: 7, base: null, cat: 'internal' },
+  { key: 'external', label: 'External body',      slots: 7, base: null, cat: 'external' },
+  { key: 'arm1',     label: 'Cyberarm - left',    slots: 4, base: 'Cyberarm', cat: 'arm', pair: 'arm' },
+  { key: 'arm2',     label: 'Cyberarm - right',   slots: 4, base: 'Cyberarm', cat: 'arm', pair: 'arm' },
+  { key: 'arm3',     label: 'Cyberarm - third',   slots: 4, base: 'Cyberarm', cat: 'arm', pair: 'arm', extra: 'Artificial Shoulder Mount' },
+  { key: 'leg1',     label: 'Cyberleg - left',    slots: 3, base: 'Cyberleg', cat: 'leg', pair: 'leg' },
+  { key: 'leg2',     label: 'Cyberleg - right',   slots: 3, base: 'Cyberleg', cat: 'leg', pair: 'leg' },
+  { key: 'leg3',     label: 'Cyberleg - third',   slots: 3, base: 'Cyberleg', cat: 'leg', pair: 'leg', extra: 'a third leg is this build\u2019s, not RED\u2019s' },
+  // Borgware has no slot count in the spec; it is a list of structural pieces with their own
+  // prerequisites. Five is this build's cap on how many a character may carry.
+  { key: 'borg',     label: 'Borgware',           slots: 5, base: null, cat: 'borg', capAssumed: true },
 ];
 const CHROME_CAT = {};
 for (const c of CHROME_CATS) CHROME_CAT[c.key] = c;
 
-// n name · eb price · hl Humanity Loss · s option slots used (1) · a price and HL assumed
-// f foundation · chip needs a Chipware Socket, not a Neuralware slot · fx what it does
-const COVERINGS = [
-  { n: 'Plastic Covering',     eb: 100,  hl: 0, s: 0, a: 1, note: 'obvious chrome, cheap' },
-  { n: 'Realskinn Covering',   eb: 500,  hl: 0, s: 0, a: 1, note: 'passes for flesh at a glance' },
-  { n: 'Superchrome Covering', eb: 1000, hl: 0, s: 0, a: 1, note: 'mirror finish, meant to be seen' },
+// n name - eb price - hl Humanity Loss preset - s option slots (1 unless given) - f foundation
+// chip sits in a Chipware Socket, not a Neuralware slot - pair must be installed twice
+// meat may be the sole implant in a biological limb - fx what it does - note the spec's words
+const CYBER_COVERINGS = [
+  { n: 'Plastic Covering',     eb: 100,  hl: 0, s: 0, note: 'plastic coating in any colour or pattern' },
+  { n: 'Realskinn Covering',   eb: 500,  hl: 0, s: 0, note: 'artificial skin over the limb' },
+  { n: 'Superchrome Covering', eb: 1000, hl: 0, s: 0, fx: { skill: { 'Wardrobe & Style': 2 } }, note: 'mirror finish. +2 Wardrobe & Style, once.' },
 ];
+const CYBER_SHIELDING = { n: 'Hardened Shielding', eb: 1000, hl: 3, fx: { hardened: 1 },
+  note: 'the limb and everything in it shrug off EMP and non-Black-ICE program effects' };
+
 const CHROME = {
   fashion: [
-    { n: 'Biomonitor',    eb: 100, hl: 0, a: 1, note: 'your vitals on a subdermal readout' },
-    { n: 'Chemskin',      eb: 100, hl: 0, a: 1, note: 'skin dyed any colour, permanent' },
-    { n: 'EMP Threading', eb: 10,  hl: 0, a: 1, note: 'thread that lights up in an EMP field' },
-    { n: 'Light Tattoo',  eb: 100, hl: 0, a: 1, note: 'subdermal tattoo you can switch on' },
-    { n: 'Shift Tacts',   eb: 100, hl: 0, a: 1, note: 'contacts that change eye colour' },
-    { n: 'Skinwatch',     eb: 100, hl: 0, a: 1, note: 'a watch under the skin of the wrist' },
-    { n: 'Techhair',      eb: 100, hl: 0, a: 1, note: 'hair that changes colour on command' },
+    { n: 'Biomonitor',    eb: 100, hl: 0, note: 'a constant LED readout of pulse, temperature and blood sugar' },
+    { n: 'Chemskin',      eb: 100, hl: 0, fx: { grooming: 1 }, note: 'skin permanently dyed. +2 Personal Grooming with Techhair.' },
+    { n: 'EMP Threading', eb: 10,  hl: 0, note: 'silver circuit lines across the body. No protection at all, whatever the street says.' },
+    { n: 'Light Tattoo',  eb: 100, hl: 0, fx: { tattoo: 1 }, note: 'subdermal light patches. Three or more: +2 Wardrobe & Style, once.' },
+    { n: 'Shift Tacts',   eb: 100, hl: 0, note: 'colour-changing lenses, switched without an Action' },
+    { n: 'Skinwatch',     eb: 100, hl: 0, note: 'the time and date readable through the skin of the wrist' },
+    { n: 'Techhair',      eb: 100, hl: 0, fx: { grooming: 1 }, note: 'light-emitting hair. +2 Personal Grooming with Chemskin.' },
   ],
   neural: [
-    { n: 'Neural Link', eb: 500, hl: 7, f: 1, note: 'the spine everything else here plugs into' },
-    { n: 'Braindance Recorder', eb: 500, hl: 3, a: 1, note: 'records what you see and feel' },
-    { n: 'Chipware Socket', eb: 500, hl: 3, a: 1, fx: { sockets: 1 }, note: 'holds one chip - the chips are listed below' },
-    { n: 'Interface Plugs', eb: 500, hl: 3, a: 1, fx: { plugs: 1 }, note: 'jack into a deck or a vehicle; a Smartgun Link needs these' },
-    { n: 'Kerenzikov', eb: 1000, hl: 3, a: 1, fx: { speed: 'Kerenzikov' }, note: '+2 Initiative, always on once switched in. Max one Speedware.' },
-    { n: 'Sandevistan', eb: 1000, hl: 3, a: 1, fx: { speed: 'Sandevistan' }, note: '+3 Initiative for a minute, then an hour cold. Max one Speedware.' },
-    { n: 'Chemical Analyzer', eb: 500, hl: 0, a: 1, chip: 1, note: 'chip: names what a substance is' },
-    { n: 'Memory Chip', eb: 100, hl: 0, a: 1, chip: 1, note: 'chip: storage you can read in your head' },
-    { n: 'Olfactory Boost', eb: 500, hl: 0, a: 1, chip: 1, note: 'chip: a bloodhound\u2019s nose' },
-    { n: 'Pain Editor', eb: 1000, hl: 3, a: 1, chip: 1, fx: { painEditor: 1 }, note: 'chip: the Seriously and Mortally Wounded action penalties stop applying' },
-    { n: 'Skill Chip', eb: 500, hl: 0, a: 1, chip: 1, fx: { skillChip: 3 }, note: 'chip: +3 in one skill - pick it below the slot list' },
-    { n: 'Tactile Boost', eb: 500, hl: 0, a: 1, chip: 1, note: 'chip: fingertips that read a fingerprint' },
+    { n: 'Neural Link', eb: 500, hl: 7, f: 1, note: 'a wired nervous system. Every Neuralware option and the Subdermal Grip need it. Five slots.' },
+    { n: 'Braindance Recorder', eb: 500, hl: 7, note: 'records what you see and feel onto a Memory Chip' },
+    { n: 'Chipware Socket', eb: 500, hl: 7, fx: { sockets: 1 }, note: 'one socket in the neck, holding one chip. Install as many as you can afford slots for.' },
+    { n: 'Interface Plugs', eb: 500, hl: 7, fx: { plugs: 1 }, note: 'jack into a Smartgun, a deck or a vehicle. A Smartgun Link needs these or a Subdermal Grip.' },
+    { n: 'Kerenzikov', eb: 500, hl: 14, fx: { speed: 'Kerenzikov' }, note: 'Speedware, always on: +2 to every Initiative roll. One Speedware per character.' },
+    { n: 'Sandevistan', eb: 500, hl: 7, fx: { speed: 'Sandevistan' }, note: 'Speedware, switched on as an Action: +3 Initiative for a minute, then an hour cold. One Speedware per character.' },
+    { n: 'Chemical Analyzer', eb: 500, hl: 3, chip: 1, note: 'chip: name a substance as an Action' },
+    { n: 'Memory Chip', eb: 10, hl: 0, chip: 1, note: 'chip: plain storage your cyberware can read' },
+    { n: 'Olfactory Boost', eb: 100, hl: 7, chip: 1, note: 'chip: Tracking works on scent as well as sight' },
+    { n: 'Pain Editor', eb: 1000, hl: 14, chip: 1, fx: { painEditor: 1 }, note: 'chip: the Seriously Wounded penalty stops applying. Mortally Wounded still bites.' },
+    { n: 'Skill Chip', eb: 500, hl: 7, chip: 1, fx: { skillChip: 3 }, note: 'chip: sets one skill to Level 3 while slotted. 1,000eb for an (x2) skill. Pick the skill with K.' },
+    { n: 'Tactile Boost', eb: 100, hl: 7, chip: 1, note: 'chip: a hand on a surface feels movement within 20m' },
   ],
   eye: [
-    { n: 'Cybereye', eb: 100, hl: 7, f: 1, note: 'the housing; three option slots in this eye' },
-    { n: 'Anti-Dazzle', eb: 100, hl: 3, a: 1, note: 'flash and glare stop blinding you (paired)' },
-    { n: 'Chyron', eb: 100, hl: 3, a: 1, note: 'a subtitle bar across your vision' },
-    { n: 'Color Shift', eb: 100, hl: 3, a: 1, note: 'changes the eye\u2019s colour' },
-    { n: 'Dartgun', eb: 500, hl: 3, s: 3, a: 1, note: 'a single dart fired from the eye' },
-    { n: 'Image Enhance', eb: 500, hl: 3, a: 1, note: 'sharper sight (paired)' },
-    { n: 'Low Light / IR / UV', eb: 500, hl: 3, s: 2, a: 1, fx: { noDark: 1 }, note: 'the -4 for darkness and smoke stops applying (paired)' },
-    { n: 'MicroOptics', eb: 100, hl: 3, a: 1, note: 'a microscope in the eye' },
-    { n: 'MicroVideo', eb: 100, hl: 3, s: 2, a: 1, note: 'records what the eye sees' },
-    { n: 'Radiation Detector', eb: 500, hl: 3, a: 1, note: 'reads the hot zones' },
-    { n: 'Targeting Scope', eb: 500, hl: 3, a: 1, fx: { aimed: 1 }, note: '+1 to an Aimed Shot' },
-    { n: 'TeleOptics', eb: 500, hl: 3, a: 1, fx: { longRange: 1 }, note: '+1 to attacks at 51m and beyond' },
-    { n: 'Virtuality', eb: 100, hl: 3, a: 1, note: 'NET overlays on the real world (paired)' },
+    { n: 'Cybereye', eb: 100, hl: 7, f: 1, note: 'an artificial eye. Three option slots in it.' },
+    { n: 'Anti-Dazzle', eb: 100, hl: 2, pair: 1, fx: { antiDazzle: 1 }, note: 'paired: a flashbang cannot blind you' },
+    { n: 'Chyron', eb: 100, hl: 2, note: 'a picture-in-picture screen in your vision' },
+    { n: 'Color Shift', eb: 100, hl: 2, note: 'change the eye colour as an Action' },
+    { n: 'Dartgun', eb: 500, hl: 2, s: 3, note: 'a one-shot Dartgun hidden in the eye. Takes all three slots.' },
+    { n: 'Image Enhance', eb: 500, hl: 3, pair: 1, fx: { skill: { 'Perception': 2, 'Lip Reading': 2, 'Conceal/Reveal Object': 2 } }, note: 'paired: +2 Perception, Lip Reading and Conceal/Reveal Object on anything you look at' },
+    { n: 'Low Light / Infrared / UV', eb: 500, hl: 3, s: 2, pair: 1, fx: { noDark: 1 }, note: 'paired, 2 slots an eye: darkness, smoke and fog stop costing you anything' },
+    { n: 'MicroOptics', eb: 100, hl: 2, note: 'a 400x microscope in the eye' },
+    { n: 'MicroVideo', eb: 500, hl: 2, s: 2, note: 'records what the eye sees' },
+    { n: 'Radiation Detector', eb: 1000, hl: 3, note: 'hot sources glow blue out to 100m' },
+    { n: 'Targeting Scope', eb: 500, hl: 3, fx: { aimed: 1 }, note: '+1 to an Aimed Shot. Also what Smart ammunition needs to fire.' },
+    { n: 'TeleOptics', eb: 500, hl: 3, fx: { longRange: 1 }, note: '+1 at 51m and beyond, single shot or Aimed Shot. Does not stack with a Sniping Scope.' },
+    { n: 'Virtuality', eb: 100, hl: 2, pair: 1, note: 'paired: cyberspace drawn over the real world' },
   ],
   audio: [
-    { n: 'Cyberaudio Suite', eb: 500, hl: 7, f: 1, note: 'the housing; three option slots' },
-    { n: 'Amplified Hearing', eb: 100, hl: 3, a: 1, note: 'hears what a room is whispering' },
-    { n: 'Audio Recorder', eb: 100, hl: 3, a: 1, note: 'records everything you hear' },
-    { n: 'Bug Detector', eb: 500, hl: 3, a: 1, note: 'finds a listening device nearby' },
-    { n: 'Homing Tracer', eb: 500, hl: 3, a: 1, note: 'follows a tracer you have planted' },
-    { n: 'Internal Agent', eb: 1000, hl: 3, a: 1, note: 'an agent that talks only to you' },
-    { n: 'Level Damper', eb: 100, hl: 3, a: 1, note: 'a flashbang stops deafening you' },
-    { n: 'Radio Communicator', eb: 100, hl: 3, a: 1, note: 'a radio inside your skull' },
-    { n: 'Radio Scanner / Music Player', eb: 100, hl: 3, a: 1, note: 'scans the bands, plays what you own' },
-    { n: 'Radar Detector', eb: 500, hl: 3, a: 1, note: 'warns you when radar paints you' },
-    { n: 'Scrambler / Descrambler', eb: 100, hl: 3, a: 1, note: 'encrypts what you say on the radio' },
-    { n: 'Voice Stress Analyzer', eb: 500, hl: 3, a: 1, note: 'reads a lie in a voice' },
+    { n: 'Cyberaudio Suite', eb: 500, hl: 7, f: 1, note: 'an audio processor in the skull. One per character. Three option slots.' },
+    { n: 'Amplified Hearing', eb: 100, hl: 3, fx: { skill: { 'Perception': 2 } }, note: '+2 Perception on anything you can hear' },
+    { n: 'Audio Recorder', eb: 100, hl: 2, note: 'records what you hear' },
+    { n: 'Bug Detector', eb: 100, hl: 2, note: 'beeps within 2m of a tap or a bug' },
+    { n: 'Homing Tracer', eb: 100, hl: 2, note: 'follows a tracer up to a mile off. One tracer included.' },
+    { n: 'Internal Agent', eb: 100, hl: 3, note: 'a voice-controlled Agent that talks only to you' },
+    { n: 'Level Damper', eb: 100, hl: 2, fx: { levelDamper: 1 }, note: 'a flashbang cannot deafen you' },
+    { n: 'Radio Communicator', eb: 100, hl: 2, note: 'two-way radio, a mile of range' },
+    { n: 'Radio Scanner / Music Player', eb: 50, hl: 2, note: 'scan the bands within a mile, or play what you own' },
+    { n: 'Radar Detector', eb: 500, hl: 2, note: 'beeps when radar paints you within 100m' },
+    { n: 'Scrambler / Descrambler', eb: 100, hl: 2, note: 'nobody listens in without the key' },
+    { n: 'Voice Stress Analyzer', eb: 100, hl: 3, fx: { skill: { 'Human Perception': 2, 'Interrogation': 2 } }, note: '+2 Human Perception and Interrogation, and a lie detector for a minute on an Action' },
   ],
   internal: [
-    { n: 'AudioVox', eb: 500, hl: 3, a: 1, note: 'mimics any voice you have heard' },
-    { n: 'Contraceptive', eb: 100, hl: 0, a: 1, note: 'what it says' },
-    { n: 'Cybersnake', eb: 5000, hl: 14, a: 1, fx: { weapon: 'Cybersnake' }, note: 'a 4d6 Very Heavy Melee weapon that lives in your throat' },
-    { n: 'Enhanced Antibodies', eb: 1000, hl: 3, a: 1, fx: { antibodies: 1 }, note: 'heals BODY x2 HP a day of rest, not during a practice' },
-    { n: 'Gills', eb: 1000, hl: 3, a: 1, note: 'breathes water' },
-    { n: 'Grafted Muscle & Bone Lace', eb: 1000, hl: 7, a: 1, fx: { bodyAdd: 2, gmbl: 1 }, note: '+2 BODY, to a maximum of 10 - raises HP, Death Save and brawling damage' },
-    { n: 'Independent Air Supply', eb: 1000, hl: 3, a: 1, note: 'an hour of air in your chest' },
-    { n: 'Midnight Lady', eb: 100, hl: 0, a: 1, note: 'what it says' },
-    { n: 'Mr. Studd', eb: 100, hl: 0, a: 1, note: 'what it says' },
-    { n: 'Nasal Filters', eb: 100, hl: 3, a: 1, note: 'filters gas and smoke out of the air' },
-    { n: 'Radar / Sonar Implant', eb: 1000, hl: 3, a: 1, note: 'paints what you cannot see' },
-    { n: 'Toxin Binders', eb: 1000, hl: 3, a: 1, note: 'poison has to work much harder' },
-    { n: 'Vampyres', eb: 500, hl: 3, a: 1, fx: { weapon: 'Vampyres' }, note: 'Excellent-quality 1d6 Light Melee fangs: +1 to the attack' },
+    { n: 'AudioVox', eb: 500, hl: 3, fx: { skill: { 'Acting': 2, 'Play Instrument': 2 } }, note: 'a vocal synthesiser. +2 Acting, +2 Play Instrument while singing.' },
+    { n: 'Contraceptive Implant', eb: 10, hl: 0, note: 'what it says' },
+    { n: 'Cybersnake', eb: 1000, hl: 14, fx: { weapon: 'Cybersnake' }, note: 'a 4d6 Very Heavy Melee weapon in the throat, concealed without a check' },
+    { n: 'Enhanced Antibodies', eb: 500, hl: 2, fx: { antibodies: 1 }, note: 'heals BODY x2 HP a day of rest instead of BODY' },
+    { n: 'Gills', eb: 1000, hl: 7, note: 'breathes water indefinitely' },
+    { n: 'Grafted Muscle and Bone Lace', eb: 1000, hl: 14, fx: { bodyAdd: 2, gmbl: 1 }, note: '+2 BODY, never above 10. Recalculates HP, the Seriously Wounded line and the Death Save. The Linear Frames need it.' },
+    { n: 'Independent Air Supply', eb: 1000, hl: 2, note: 'thirty minutes of air in your chest' },
+    { n: 'Midnight Lady', eb: 100, hl: 7, note: 'be a Venus, be the fire, be desire' },
+    { n: 'Mr. Studd', eb: 100, hl: 7, note: 'all night, every night, and they will never know' },
+    { n: 'Nasal Filters', eb: 100, hl: 2, fx: { gasImmune: 1 }, note: 'immune to toxic gas, fumes and teargas' },
+    { n: 'Radar / Sonar Implant', eb: 1000, hl: 7, note: 'scans the ground within 50m, but not through cover' },
+    { n: 'Toxin Binders', eb: 100, hl: 2, fx: { skill: { 'Resist Torture/Drugs': 2 } }, note: '+2 Resist Torture/Drugs' },
+    { n: 'Vampyres', eb: 500, hl: 14, fx: { weapon: 'Vampyres' }, note: 'Excellent-quality 1d6 Light Melee fangs, +1 to the attack. Poison or Biotoxin can be loaded into them.' },
   ],
   external: [
-    { n: 'Hidden Holster', eb: 500, hl: 3, a: 1, note: 'a concealable weapon nobody finds' },
-    { n: 'Skin Weave', eb: 1000, hl: 7, a: 1, fx: { subSP: 7 }, note: 'SP 7 woven into the skin of the body; repairs 1 SP a day. Layers do not stack: the highest SP applies.' },
-    { n: 'Subdermal Armor', eb: 1000, hl: 7, a: 1, fx: { subSP: 11 }, note: 'SP 11 plate under the skin of the body; repairs 1 SP a day. Layers do not stack.' },
-    { n: 'Subdermal Pocket', eb: 500, hl: 3, a: 1, note: 'a sealed pocket under the skin' },
+    { n: 'Hidden Holster', eb: 500, hl: 7, note: 'a concealable weapon hidden without a check and drawn without an Action' },
+    { n: 'Skin Weave', eb: 500, hl: 7, fx: { subSP: 7 }, note: 'SP 7 on BOTH body and head. Does not stack with worn armour - the highest SP applies - and ablates with it. Repairs 1 SP a day.' },
+    { n: 'Subdermal Armor', eb: 1000, hl: 14, fx: { subSP: 11 }, note: 'SP 11 on BOTH body and head. Does not stack with worn armour; ablates with it. Repairs 1 SP a day.' },
+    { n: 'Subdermal Pocket', eb: 100, hl: 3, note: 'a sealed pocket under the skin, concealed without a check' },
   ],
   arm: [
-    { n: 'Cyberarm', eb: 500, hl: 7, f: 1, a: 1, note: 'the limb itself; four option slots in it' },
-    { n: 'Standard Hand', eb: 100, hl: 0, a: 1, note: 'a hand on the end of it' },
-    { n: 'Big Knucks', eb: 500, hl: 3, a: 1, fx: { weapon: 'Big Knucks' }, note: 'a 2d6 Melee weapon in the knuckles' },
-    { n: 'Cyberdeck', eb: 1000, hl: 3, s: 3, a: 1, fx: { deckSlot: 1 }, note: 'a deck in the arm, and one more option slot on it' },
-    { n: 'Hardened Shielding', eb: 500, hl: 3, a: 1, fx: { hardened: 1 }, note: 'EMP and disabling attacks do nothing to this limb' },
-  ].concat(COVERINGS),
+    { n: 'Cyberarm', eb: 500, hl: 7, f: 1, note: 'a replacement arm. Four option slots, and a Standard Hand thrown in free.' },
+    { n: 'Standard Hand', eb: 100, hl: 2, s: 0, meat: 1, note: 'a hand that looks like a hand. No slot, and it never counts against a meat arm\u2019s one implant.' },
+    { n: 'Big Knucks', eb: 100, hl: 3, meat: 1, fx: { weapon: 'Big Knucks' }, note: 'armoured knuckles: a 2d6 Medium Melee weapon. The hand holds nothing while they are out.' },
+    { n: 'Cyberdeck', eb: 500, hl: 3, s: 3, fx: { deckSlot: 1 }, note: 'your deck built into the arm, and one more slot on it. Still needs a Neural Link and Interface Plugs.' },
+    { n: 'Grapple Hand', eb: 100, hl: 3, note: 'fires a grapple to thick cover 30m off as an Action. No climbing penalty. Cannot hold, fight or Grab while out.' },
+    { n: 'Medscanner', eb: 500, hl: 7, s: 2, fx: { skill: { 'First Aid': 2, 'Paramedic': 2 } }, note: '+2 First Aid and Paramedic, surgery aside' },
+    { n: 'Popup Grenade Launcher', eb: 500, hl: 7, s: 2, note: 'a one-handed 6d6 Grenade Launcher, one grenade, drawn without an Action' },
+    { n: 'Popup Melee Weapon', eb: 500, hl: 7, s: 2, note: 'any one-handed Light, Medium or Heavy melee weapon, hidden in the arm' },
+    { n: 'Popup Ranged Weapon', eb: 500, hl: 7, s: 2, note: 'any one-handed ranged weapon and its attachments, drawn without an Action' },
+    { n: 'Popup Shield', eb: 500, hl: 7, s: 3, note: 'a 10 HP Bulletproof Shield folded in the arm. While it is out the arm is a shield and nothing else.' },
+    { n: 'Quick Change Mount', eb: 100, hl: 7, note: 'swap a Cyberarm in or out as an Action. A arm you have worn before costs no Humanity the second time.' },
+    { n: 'Rippers', eb: 500, hl: 3, meat: 1, fx: { weapon: 'Rippers' }, note: 'carbo-glass fingernails: a 2d6 Medium Melee weapon' },
+    { n: 'Scratchers', eb: 100, hl: 2, meat: 1, fx: { weapon: 'Scratchers' }, note: 'carbo-glass nails: a 1d6 Light Melee weapon' },
+    { n: 'Shoulder Cam', eb: 500, hl: 7, s: 2, note: 'a popup camera that tracks on its own' },
+    { n: "Slice 'N Dice", eb: 500, hl: 3, meat: 1, fx: { weapon: "Slice 'N Dice" }, note: 'a monofilament whip in the thumb: a 2d6 Medium Melee weapon' },
+    { n: 'Subdermal Grip', eb: 100, hl: 3, meat: 1, fx: { grip: 1 }, note: 'a palm plate that runs a Smartgun with no Interface Plugs. Needs a Neural Link and eats one Neuralware slot as well.' },
+    { n: 'Techscanner', eb: 500, hl: 7, s: 2, fx: { skill: { 'Basic Tech': 2, 'Cybertech': 2, 'Land Vehicle Tech': 2, 'Sea Vehicle Tech': 2, 'Air Vehicle Tech': 2, 'Electronics/Security Tech': 2, 'Weaponstech': 2 } }, note: '+2 to every tech skill on the list' },
+    { n: 'Tool Hand', eb: 100, hl: 3, meat: 1, note: 'a screwdriver, a wrench, a drill and a multitool in the fingers' },
+    { n: 'Wolvers', eb: 500, hl: 7, meat: 1, fx: { weapon: 'Wolvers' }, note: 'knuckle claws: a 3d6 Heavy Melee weapon' },
+    CYBER_SHIELDING,
+  ].concat(CYBER_COVERINGS),
   leg: [
-    { n: 'Cyberleg', eb: 500, hl: 7, f: 1, a: 1, note: 'the limb itself; four option slots. Two Cyberlegs soak 30m of a fall.' },
-    { n: 'Talon Foot', eb: 500, hl: 3, a: 1, fx: { weapon: 'Talon Foot' }, note: 'a 1d6 Melee weapon in the foot' },
-    { n: 'Web Foot', eb: 100, hl: 3, a: 1, note: 'swims far better' },
-    { n: 'Hardened Shielding', eb: 500, hl: 3, a: 1, fx: { hardened: 1 }, note: 'EMP and disabling attacks do nothing to this limb' },
-  ].concat(COVERINGS),
+    { n: 'Cyberleg', eb: 100, hl: 3, f: 1, note: 'a replacement leg. Three option slots, and a Standard Foot thrown in free.' },
+    { n: 'Standard Foot', eb: 100, hl: 2, s: 0, meat: 1, note: 'a foot that looks like a foot. No slot, and it never counts against a meat leg\u2019s one implant.' },
+    { n: 'Grip Foot', eb: 500, hl: 3, pair: 1, note: 'paired: climbing costs no extra movement' },
+    { n: 'Jump Booster', eb: 500, hl: 3, s: 2, pair: 1, note: 'paired, 2 slots a leg: jumping costs no extra movement' },
+    { n: 'Skate Foot', eb: 500, hl: 3, pair: 1, fx: { runBonus: 6 }, note: 'paired: +6m when you take the Run Action' },
+    { n: 'Talon Foot', eb: 500, hl: 3, meat: 1, fx: { weapon: 'Talon Foot' }, note: 'a blade in the foot: a 1d6 Light Melee weapon, concealed without a check' },
+    { n: 'Web Foot', eb: 500, hl: 3, pair: 1, note: 'paired: swimming costs no extra movement' },
+    CYBER_SHIELDING,
+  ].concat(CYBER_COVERINGS),
   borg: [
-    // The spec writes these as extra housings. This build lays out two eyes, two arms and one
-    // audio suite, so each mount is read as the option slots its housings would have carried.
-    { n: 'Artificial Shoulder Mount', eb: 5000, hl: 14, a: 1, fx: { armSlots: 4 }, note: 'two more Cyberarms - read here as +4 option slots on each arm you have' },
-    { n: 'Implanted Linear Frame Sigma', eb: 10000, hl: 14, a: 1, fx: { bodySet: 12 }, need: 'sigma', note: 'BODY becomes 12. Needs BODY 6 or more and Grafted Muscle & Bone Lace.' },
-    { n: 'Implanted Linear Frame Beta', eb: 10000, hl: 14, a: 1, fx: { bodySet: 14 }, need: 'beta', note: 'BODY becomes 14. Needs BODY 8 or more and Grafted Muscle & Bone Lace.' },
-    { n: 'MultiOptic Mount', eb: 5000, hl: 14, a: 1, fx: { eyeSlots: 15 }, note: 'five more Cybereyes - read here as +15 optic option slots, split over the two eyes' },
-    { n: 'Sensor Array', eb: 5000, hl: 14, a: 1, fx: { audioSlots: 5 }, note: 'five more Cyberaudio options' },
+    { n: 'Artificial Shoulder Mount', eb: 1000, hl: 14, fx: { armSlots: 3 }, note: 'two more Cyberarms under the first pair. This build already gives you a third arm column, so the mount lands as +3 option slots on each arm.' },
+    { n: 'Implanted Linear Frame Sigma', eb: 1000, hl: 14, need: 'sigma', fx: { bodySet: 12 }, note: 'BODY becomes 12, and HP and the Death Save follow. Needs BODY 6 and one Grafted Muscle and Bone Lace.' },
+    { n: 'Implanted Linear Frame Beta', eb: 5000, hl: 14, need: 'beta', fx: { bodySet: 14 }, note: 'BODY becomes 14, and HP and the Death Save follow. Needs BODY 8 and two Grafted Muscle and Bone Lace.' },
+    { n: 'MultiOptic Mount', eb: 1000, hl: 14, fx: { eyeSlots: 5 }, note: 'five more Cybereyes. This build already gives you a third eye column, so the mount lands as +5 option slots on each eye.' },
+    { n: 'Sensor Array', eb: 1000, hl: 14, need: 'audio', fx: { audioSlots: 5 }, note: 'rabbit-ear antennae: five more Cyberaudio options, to eight in all. Needs a Cyberaudio Suite, and costs no audio slot.' },
   ],
 };
-// The three paired categories share one catalogue each.
-function chromeCatalogue(key) {
-  if (key === 'eyeL' || key === 'eyeR') return CHROME.eye;
-  if (key === 'armL' || key === 'armR') return CHROME.arm;
-  if (key === 'legL' || key === 'legR') return CHROME.leg;
-  return CHROME[key] || [];
-}
+function chromeCatalogue(key) { return CHROME[CHROME_CAT[key].cat] || []; }
 function chromeItem(key, name) { return chromeCatalogue(key).find(i => i.n === name) || null; }
-// What is installed in one category. Always an array, even on an operative saved before chrome.
 function chromeList(op, key) {
   if (!op.chrome) op.chrome = {};
   if (!Array.isArray(op.chrome[key])) op.chrome[key] = [];
   return op.chrome[key];
 }
-// Every installed piece, with the category it sits in.
 function chromeAll(op) {
   const out = [];
   for (const cat of CHROME_CATS) for (const n of chromeList(op, cat.key)) {
@@ -739,8 +1002,22 @@ function chromeHasBase(op, key) {
   const cat = CHROME_CAT[key];
   return !cat.base || hasChrome(op, key, cat.base);
 }
-// Option slots used in a category. The foundation is the housing, not an option; a chip sits in
-// a Chipware Socket and takes no Neuralware slot; coverings take none either (s: 0).
+// How many columns of this pair group carry this item: what a Paired option is counted against.
+function pairCount(op, cat, name) {
+  let n = 0;
+  for (const c of CHROME_CATS) if (c.pair === cat.pair && hasChrome(op, c.key, name)) n++;
+  return n;
+}
+// A Paired option does nothing until the second one is in. 8.2, Cyberoptics and Cyberlegs.
+function pairedLive(op, cat, item) {
+  if (!item.pair) return true;
+  // 6.1 Smart Glasses: "installed options automatically count as paired".
+  const kit = WORN_KIT[op.kit] || WORN_KIT.None;
+  if (kit.pairFree && cat.key === 'eye1' && hasChrome(op, 'eye1', item.n)) return true;
+  return pairCount(op, cat, item.n) >= 2;
+}
+// Option slots used. A housing is the housing, not an option; a chip sits in a socket; a
+// covering and a Standard Hand or Foot cost nothing.
 function chromeUsed(op, key) {
   let n = 0;
   for (const name of chromeList(op, key)) {
@@ -750,112 +1027,154 @@ function chromeUsed(op, key) {
   }
   return n;
 }
-// Slots a category has, after the Borgware mounts that add more.
 function chromeCap(op, key) {
   const cat = CHROME_CAT[key];
   let n = cat.slots;
   const borg = chromeList(op, 'borg');
-  if (borg.indexOf('Artificial Shoulder Mount') >= 0 && (key === 'armL' || key === 'armR')) n += 4;
-  if (borg.indexOf('MultiOptic Mount') >= 0) {
-    if (key === 'eyeL') n += 8;            // 15 optic slots split over the two eyes
-    if (key === 'eyeR') n += 7;
-  }
-  if (borg.indexOf('Sensor Array') >= 0 && key === 'audio') n += 5;
+  if (borg.indexOf('Artificial Shoulder Mount') >= 0 && cat.cat === 'arm') n += 3;
+  if (borg.indexOf('MultiOptic Mount') >= 0 && cat.cat === 'eye') n += 5;
+  if (borg.indexOf('Sensor Array') >= 0 && cat.cat === 'audio') n += 5;
+  // 4. / 6.1 Worn kit lends its own option slots to one column.
+  const kit = WORN_KIT[op.kit] || WORN_KIT.None;
+  if (kit.armSlots && key === 'arm1') n += kit.armSlots;
+  if (kit.eyeSlots && key === 'eye1') n += kit.eyeSlots;
   return n;
 }
 function chipSockets(op) { return chromeList(op, 'neural').filter(n => n === 'Chipware Socket').length; }
 function chipsUsed(op) {
   return chromeList(op, 'neural').filter(n => { const i = chromeItem('neural', n); return i && i.chip; }).length;
 }
-function chromeCost(op) { return chromeAll(op).reduce((n, x) => n + (x.item.eb || 0), 0); }
+// 4.2 A Skill Chip for an (x2)-cost skill is 1,000eb; every other chip is 500eb.
+function chromePieceCost(op, item) {
+  if (item.n === 'Skill Chip' && op.skillChip && SKILLS[op.skillChip] && SKILLS[op.skillChip][1] === 2) return 1000;
+  return item.eb || 0;
+}
+function chromeCost(op) { return chromeAll(op).reduce((n, x) => n + chromePieceCost(op, x.item), 0); }
 
-// 2.1 / 8.2 Humanity. Max HUM starts at EMP x 10. Every piece with HL above 0 takes 2 off the
-// maximum (4 for Borgware); the HL itself comes off the current pool. Current EMP is the pool's
-// tens bracket, never above the EMP you paid STAT points for.
+// 2. Humanity. Max HUM starts at EMP x 10. Every piece with HL above 0 takes 2 off the
+// maximum, 4 for Borgware; the HL itself comes off the current pool. Current EMP is the pool's
+// tens bracket, never above the EMP that STAT points paid for.
 function opHumanity(op) {
   const base = op.stats.EMP * 10;
   let loss = 0, cut = 0;
   for (const { cat, item } of chromeAll(op)) {
     loss += item.hl || 0;
-    if ((item.hl || 0) > 0) cut += (cat.key === 'borg' ? 4 : 2);
+    if ((item.hl || 0) > 0) cut += (cat.cat === 'borg' ? 4 : 2);
   }
   const cur = base - loss;
   const emp = Math.max(0, Math.min(op.stats.EMP, Math.floor(Math.max(0, cur) / 10)));
   return { base, max: Math.max(0, base - cut), cur, loss, emp, psycho: cur <= 0 };
 }
 
-// Everything the installed chrome does, gathered once. Read by makeUnit and by the creator.
+// Everything the installed chrome does, gathered once. Paired options that are not yet paired
+// contribute nothing, which is the whole point of the pairing rule.
 function chromeFx(op) {
   const fx = { init: 0, speed: null, bodyAdd: 0, bodySet: 0, subSP: 0, aimed: 0, longRange: 0,
-               noDark: 0, painEditor: 0, plugs: 0, deckSlot: 0, hardened: 0, antibodies: 0,
-               gmbl: 0, skillChip: 0, weapons: [] };
-  for (const { item } of chromeAll(op)) {
+               noDark: 0, painEditor: 0, plugs: 0, grip: 0, deckSlot: 0, hardened: 0,
+               antibodies: 0, gasImmune: 0, antiDazzle: 0, levelDamper: 0, runBonus: 0,
+               gmbl: 0, skillChip: 0, sockets: 0, weapons: [], skill: {}, tattoo: 0, grooming: 0 };
+  for (const { cat, item } of chromeAll(op)) {
     const f = item.fx; if (!f) continue;
+    if (item.pair && !pairedLive(op, cat, item)) continue;   // bought once: not working yet
     if (f.speed) { fx.speed = f.speed; fx.init = SPEEDWARE[f.speed] ? SPEEDWARE[f.speed].init : 0; }
     if (f.bodyAdd) fx.bodyAdd += f.bodyAdd;
     if (f.bodySet) fx.bodySet = Math.max(fx.bodySet, f.bodySet);
     if (f.subSP) fx.subSP = Math.max(fx.subSP, f.subSP);
-    if (f.aimed) fx.aimed += f.aimed;
-    if (f.longRange) fx.longRange += f.longRange;
-    if (f.noDark) fx.noDark = 1;
-    if (f.painEditor) fx.painEditor = 1;
-    if (f.plugs) fx.plugs = 1;
+    if (f.aimed) fx.aimed = Math.max(fx.aimed, f.aimed);        // "multiple give no extra benefit"
+    if (f.longRange) fx.longRange = Math.max(fx.longRange, f.longRange);
+    if (f.runBonus) fx.runBonus = Math.max(fx.runBonus, f.runBonus);
+    for (const k of ['noDark', 'painEditor', 'plugs', 'grip', 'hardened', 'antibodies',
+                     'gasImmune', 'antiDazzle', 'levelDamper']) if (f[k]) fx[k] = 1;
     if (f.deckSlot) fx.deckSlot += f.deckSlot;
-    if (f.hardened) fx.hardened = 1;
-    if (f.antibodies) fx.antibodies = 1;
+    if (f.sockets) fx.sockets += f.sockets;
     if (f.gmbl) fx.gmbl += f.gmbl;
+    if (f.tattoo) fx.tattoo += f.tattoo;
+    if (f.grooming) fx.grooming += f.grooming;
     if (f.skillChip) fx.skillChip = f.skillChip;
     if (f.weapon && fx.weapons.indexOf(f.weapon) < 0) fx.weapons.push(f.weapon);
+    // A skill bonus never stacks with itself: the best source wins.
+    if (f.skill) for (const k in f.skill) fx.skill[k] = Math.max(fx.skill[k] || 0, f.skill[k]);
   }
+  // 3. Chemskin with Techhair, and three or more Light Tattoos: each worth +2, once.
+  if (fx.grooming >= 2) fx.skill['Personal Grooming'] = Math.max(fx.skill['Personal Grooming'] || 0, 2);
+  if (fx.tattoo >= 3) fx.skill['Wardrobe & Style'] = Math.max(fx.skill['Wardrobe & Style'] || 0, 2);
   return fx;
 }
-// The BODY an operative actually fights with, after the lace and the frames.
 function chromeBody(op) {
   const fx = chromeFx(op);
   if (fx.bodySet) return fx.bodySet;
-  return Math.min(10, op.stats.BODY + fx.bodyAdd);
+  return Math.min(10, op.stats.BODY + fx.bodyAdd);     // 7. the lace never passes 10
 }
-// The STAT an operative actually rolls with: BODY after the lace and the frames, EMP after
-// the Humanity the chrome cost. The creator shows these, so planning and play agree.
+// The STAT an operative actually rolls with.
 function opStat(op, name) {
   if (name === 'BODY') return chromeBody(op);
   if (name === 'EMP') return opHumanity(op).emp;
   return op.stats[name];
 }
-// The skills an operative has, with the Skill Chip's +3 on the one it is loaded with.
+// Skills after the chrome: the flat bonuses, then the Skill Chip, which SETS its skill to 3.
 function chromeSkills(op) {
   const fx = chromeFx(op);
-  if (!fx.skillChip || !op.skillChip) return op.skills;
-  const out = Object.assign({}, op.skills);
-  out[op.skillChip] = (out[op.skillChip] || 0) + fx.skillChip;
+  let out = op.skills;
+  const touch = () => { if (out === op.skills) out = Object.assign({}, op.skills); return out; };
+  for (const k in fx.skill) touch()[k] = (op.skills[k] || 0) + fx.skill[k];
+  if (fx.skillChip && op.skillChip) {
+    const cur = (out[op.skillChip] || 0);
+    if (cur < fx.skillChip) touch()[op.skillChip] = fx.skillChip;   // "does nothing if already 3+"
+  }
   return out;
 }
-// Why a piece cannot go in, or '' when it can. One place, so the shop and the save agree.
+// Why a piece cannot go in, or '' when it can. The shop and the save read the same answer.
 function chromeBlocked(op, key, item) {
   const cat = CHROME_CAT[key];
-  if (hasChrome(op, key, item.n) && item.n !== 'Chipware Socket') return 'already installed';
-  if (item.f) return '';
-  if (!chromeHasBase(op, key)) return `install the ${cat.base} first`;
+  if (hasChrome(op, key, item.n) && item.n !== 'Chipware Socket') return 'already in this one';
+  if (item.f) {
+    if (cat.cat === 'audio' && chromeHasBase(op, 'audio')) return 'only one Cyberaudio Suite per character';
+    return '';
+  }
   if (item.chip) {
     if (chipSockets(op) < 1) return 'needs a Chipware Socket';
     if (chipsUsed(op) >= chipSockets(op)) return 'every Chipware Socket is full';
     return '';
   }
+  // 9. A meat limb may carry ONE implant, if that implant is one that fits a meat limb.
+  if (!chromeHasBase(op, key)) {
+    const kit = WORN_KIT[op.kit] || WORN_KIT.None;
+    const lent = (kit.armSlots && key === 'arm1') || (kit.eyeSlots && key === 'eye1');
+    if (!item.meat && !lent) return `install the ${cat.base} first`;
+    if (lent) return '';          // the slot belongs to the kit, not to the limb
+    const others = chromeList(op, key).filter(n => { const i = chromeItem(key, n); return i && (i.s == null ? 1 : i.s) > 0; });
+    if (others.length) return 'a meat limb carries one implant only';
+  }
   if (item.fx && item.fx.speed) {
-    const other = chromeList(op, 'neural').some(n => { const i = chromeItem('neural', n); return i && i.fx && i.fx.speed; });
-    if (other) return 'only one Speedware may be fitted';
+    for (const c of CHROME_CATS) for (const n of chromeList(op, c.key)) {
+      const i = chromeItem(c.key, n);
+      if (i && i.fx && i.fx.speed) return 'only one Speedware per character';
+    }
+  }
+  if (item.n === 'Subdermal Grip') {
+    if (!chromeHasBase(op, 'neural')) return 'needs a Neural Link as well';
+    if (chromeUsed(op, 'neural') + 1 > chromeCap(op, 'neural')) return 'no Neuralware slot left for it';
   }
   const need = (item.s == null ? 1 : item.s);
-  if (chromeUsed(op, key) + need > chromeCap(op, key)) return `only ${chromeCap(op, key) - chromeUsed(op, key)} slot(s) left`;
-  if (item.need === 'sigma' && (op.stats.BODY < 6 || !chromeFx(op).gmbl)) return 'needs BODY 6 and Grafted Muscle & Bone Lace';
-  if (item.need === 'beta' && (op.stats.BODY < 8 || !chromeFx(op).gmbl)) return 'needs BODY 8 and Grafted Muscle & Bone Lace';
+  if (need > 0 && chromeHasBase(op, key) && chromeUsed(op, key) + need > chromeCap(op, key))
+    return `only ${chromeCap(op, key) - chromeUsed(op, key)} slot(s) left here`;
+  const fx = chromeFx(op);
+  if (item.need === 'sigma' && (op.stats.BODY < 6 || fx.gmbl < 1)) return 'needs BODY 6 and Grafted Muscle and Bone Lace';
+  if (item.need === 'beta' && (op.stats.BODY < 8 || fx.gmbl < 2)) return 'needs BODY 8 and two Grafted Muscle and Bone Lace';
+  if (item.need === 'audio' && !chromeHasBase(op, 'audio')) return 'needs a Cyberaudio Suite';
+  if (cat.cat === 'borg' && chromeList(op, 'borg').length >= chromeCap(op, 'borg')) return 'no Borgware room left';
   return '';
 }
 function chromeInstall(op, key, item) {
   const why = chromeBlocked(op, key, item);
   if (why) return why;
   chromeList(op, key).push(item.n);
+  // A Cyberarm comes with a Standard Hand, a Cyberleg with a Standard Foot, both free.
+  if (item.n === 'Cyberarm') chromeList(op, key).push('Standard Hand');
+  if (item.n === 'Cyberleg') chromeList(op, key).push('Standard Foot');
+  if (item.n === 'Subdermal Grip' && !hasChrome(op, 'neural', 'Subdermal Grip')) { /* the slot is counted, not stored */ }
   if (item.fx && item.fx.speed) op.speedware = item.fx.speed;
+  if (item.n === 'Skill Chip' && !op.skillChip) op.skillChip = 'Handgun';
   return '';
 }
 function chromeRemove(op, key, name) {
@@ -864,15 +1183,16 @@ function chromeRemove(op, key, name) {
   if (i < 0) return;
   list.splice(i, 1);
   const it = chromeItem(key, name);
-  // Pulling the housing pulls everything it was holding, and a lost socket drops its chip.
-  if (it && it.f) op.chrome[key] = [];
+  if (it && it.f) op.chrome[key] = [];          // pulling the housing pulls what it held
   if (name === 'Chipware Socket') {
     while (chipsUsed(op) > chipSockets(op)) {
       const chips = chromeList(op, 'neural').filter(n => { const c = chromeItem('neural', n); return c && c.chip; });
+      if (!chips.length) break;
       chromeRemove(op, 'neural', chips[chips.length - 1]);
     }
   }
   if (it && it.fx && it.fx.speed) op.speedware = chromeFx(op).speed || 'None';
+  if (it && it.n === 'Skill Chip' && !chromeFx(op).skillChip) op.skillChip = null;
   if (it && it.fx && it.fx.weapon) {
     const still = chromeFx(op).weapons;
     if (still.indexOf(it.fx.weapon) < 0) {
@@ -882,9 +1202,10 @@ function chromeRemove(op, key, name) {
   }
   // Borgware that was lending slots can leave a category over its cap: trim the overflow.
   for (const cat of CHROME_CATS) {
-    while (chromeUsed(op, cat.key) > chromeCap(op, cat.key)) {
+    let guard = 40;
+    while (chromeUsed(op, cat.key) > chromeCap(op, cat.key) && guard-- > 0) {
       const l = chromeList(op, cat.key);
-      const last = l.slice().reverse().find(n => { const x = chromeItem(cat.key, n); return x && !x.f && !x.chip; });
+      const last = l.slice().reverse().find(n => { const x = chromeItem(cat.key, n); return x && !x.f && !x.chip && (x.s == null ? 1 : x.s) > 0; });
       if (!last) break;
       chromeRemove(op, cat.key, last);
     }
@@ -897,9 +1218,21 @@ function weaponChoices(op) {
 }
 
 // Eurodollars out of the Complete Package purse: gear plus every piece of chrome.
+// 5.1 Head and body armour are bought separately. A Bodyweight Suit is one item for both.
+function armorHeadOf(op) {
+  if (ARMOR[op.armor] && ARMOR[op.armor].where === 'suit') return op.armor;
+  return op.armorHead && ARMOR[op.armorHead] ? op.armorHead : 'None';
+}
 function ebSpent(op) {
-  return (WEAPONS[op.weapon].cost || 0) + (WEAPONS[op.sidearm].cost || 0) +
-         (ARMOR[op.armor].cost || 0) + (AMMO[op.ammo].cost || 0) + chromeCost(op);
+  let eb = weaponPrice(op, op.weapon) + weaponPrice(op, op.sidearm);
+  for (const a of attachOn(op)) eb += ATTACHMENTS[a].cost || 0;
+  eb += (ARMOR[op.armor] || ARMOR.None).cost || 0;
+  const head = armorHeadOf(op);
+  if (head !== op.armor) eb += (ARMOR[head] || ARMOR.None).cost || 0;
+  eb += (SHIELDS[op.shield] || SHIELDS.None).cost || 0;
+  eb += (WORN_KIT[op.kit] || WORN_KIT.None).cost || 0;
+  eb += (AMMO[op.ammo] || AMMO.Basic).cost || 0;
+  return eb + chromeCost(op);
 }
 function operativeValid(op) {
   const errs = [];
@@ -940,9 +1273,17 @@ function makeUnit(op, side, gx, gy, facing) {
   stats.BODY = chromeBody(op);
   stats.EMP = hum.emp;                       // 2.1 Humanity drags EMP down with it
   const hp = maxHP(stats.BODY, stats.WILL);
-  // 4.4 Layers do not stack: the highest SP applies. Subdermal plate covers the body only.
-  const armorSP = ARMOR[op.armor].sp;
-  const bodySP = Math.max(armorSP, fx.subSP || 0);
+  // 8. Skin Weave and Subdermal Armor cover BOTH body and head. Layers never stack: the
+  // highest single source of SP in a location is the one that counts, and all of them ablate.
+  const bodyArmor = ARMOR[op.armor] || ARMOR.None;
+  const headArmor = ARMOR[armorHeadOf(op)] || ARMOR.None;
+  const bodySP = Math.max(bodyArmor.sp, fx.subSP || 0);
+  const headSP = Math.max(headArmor.sp, fx.subSP || 0);
+  // 5.1 The Armor Penalty is the HIGHEST among every piece worn, and it applies ONCE, not
+  // once per piece - so a Flak vest with a Kevlar hood is -4, not -6.
+  const armorPenalty = Math.min(bodyArmor.penalty || 0, headArmor.penalty || 0);
+  const atFx = attachFx(op);
+  const shield = SHIELDS[op.shield] || SHIELDS.None;
   const u = {
     id: 'u' + (nextUnitId++),
     op, name: op.name, side,
@@ -951,9 +1292,13 @@ function makeUnit(op, side, gx, gy, facing) {
     fx, humanityMax: hum.max, cyberpsycho: hum.psycho,
     body: stats.BODY,
     hp, maxHp: hp,
-    spBody: bodySP, spHead: armorSP, spBodyMax: bodySP, spHeadMax: armorSP,
-    armor: op.armor, weapon: op.weapon, sidearm: op.sidearm, ammo: op.ammo,
-    mag: WEAPONS[op.weapon].mag || 0,
+    spBody: bodySP, spHead: headSP, spBodyMax: bodySP, spHeadMax: headSP,
+    armor: op.armor, armorHead: armorHeadOf(op), armorPenalty,
+    weapon: op.weapon, sidearm: op.sidearm, ammo: op.ammo,
+    atFx, attach: attachOn(op).slice(), quality: weaponQualityOf(op, op.weapon),
+    shieldName: op.shield || 'None', shieldHp: shield.hp, shieldHpMax: shield.hp,
+    jammed: false, reloadLeft: 0,
+    mag: weaponMag(op),
     luckPool: op.stats.LUCK,
     humanity: hum.cur,
     injuries: [], deathPenalty: 0, mortal: false, dead: false, down: false,
@@ -981,9 +1326,37 @@ function sortRoster(r) {
     .sort((a, b) => String(a.name).toLowerCase().localeCompare(String(b.name).toLowerCase()));
 }
 // An operative saved by an older build has no chrome record and kept its Speedware as a field.
+// Operatives saved by an earlier build are brought forward here, not thrown away.
+const CHROME_KEY_MOVED = { eyeL: 'eye1', eyeR: 'eye2', armL: 'arm1', armR: 'arm2', legL: 'leg1', legR: 'leg2' };
 function migrateOperative(op) {
   if (!op.chrome || typeof op.chrome !== 'object' || Array.isArray(op.chrome)) op.chrome = {};
+  // The left/right pairs became numbered columns when the third of each was added.
+  for (const oldKey in CHROME_KEY_MOVED) {
+    if (Array.isArray(op.chrome[oldKey])) {
+      const to = CHROME_KEY_MOVED[oldKey];
+      op.chrome[to] = (op.chrome[to] || []).concat(op.chrome[oldKey]);
+      delete op.chrome[oldKey];
+    }
+  }
+  // Anything no longer in the catalogue - a name the corrected implant list dropped - goes.
+  for (const cat of CHROME_CATS) {
+    if (!Array.isArray(op.chrome[cat.key])) continue;
+    op.chrome[cat.key] = op.chrome[cat.key].filter(n => !!chromeItem(cat.key, n));
+  }
   if (op.skillChip === undefined) op.skillChip = null;
+  if (op.weaponQuality === undefined) op.weaponQuality = 'Standard';
+  if (!Array.isArray(op.attach)) op.attach = [];
+  // 5.1 Head and body armour are separate purchases now. An operative saved before that
+  // change wore one piece over both, so the head keeps what the body already had.
+  if (op.armorHead === undefined) op.armorHead = ARMOR[op.armor] ? op.armor : 'None';
+  if (op.shield === undefined) op.shield = 'None';
+  if (op.kit === undefined) op.kit = 'None';
+  if (!ARMOR[op.armor]) op.armor = 'None';
+  if (!ARMOR[op.armorHead]) op.armorHead = 'None';
+  if (!SHIELDS[op.shield]) op.shield = 'None';
+  if (!WEAPONS[op.weapon]) op.weapon = 'Medium Pistol';
+  if (!WEAPONS[op.sidearm]) op.sidearm = 'Fists';
+  if (!AMMO[op.ammo]) op.ammo = 'Basic';
   if (op.speedware && op.speedware !== 'None' && !chromeList(op, 'neural').length) {
     chromeList(op, 'neural').push('Neural Link', op.speedware);
   }
@@ -1246,30 +1619,136 @@ function pathTo(g, u, reach, tx, ty) {
 }
 
 // 4.4 Cover is binary: a solid prop or a wall square on the line breaks line of sight.
-function lineOfSight(g, a, b) {
-  const room = g.room;
-  let x0 = a.gx, y0 = a.gy, x1 = b.gx, y1 = b.gy;
-  const dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
-  const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-  let err = dx - dy, blockers = [];
-  const hiA = tileAt(room, a.gx, a.gy).e, hiB = tileAt(room, b.gx, b.gy).e;
-  while (!(x0 === x1 && y0 === y1)) {
-    const e2 = 2 * err;
-    if (e2 > -dy) { err -= dy; x0 += sx; }
-    if (e2 < dx) { err += dx; y0 += sy; }
-    if (x0 === x1 && y0 === y1) break;
-    const t = tileAt(room, x0, y0);
-    if (!t) return { clear: false, blockers, blockedAt: { x: x0, y: y0 } };
-    // Shooting from high ground looks over low cover.
-    const eyeline = Math.max(hiA, hiB);
-    if (TERRAIN[t.t].solid && t.e >= eyeline) return { clear: false, blockers, wall: true, blockedAt: { x: x0, y: y0 } };
-    if (t.prop && !t.prop.destroyed) {
-      const p = PROPS[t.prop.kind];
-      if (p.blocksLos && t.e >= eyeline) return { clear: false, blockers, prop: t.prop, px: x0, py: y0, blockedAt: { x: x0, y: y0 } };
-      blockers.push({ prop: t.prop, x: x0, y: y0 });   // low cover the shot may still clip
+// ============================================================================================
+// LINE OF FIRE - a real ray through the room, in metres, that props, terrain and people stop
+// ============================================================================================
+//
+// 4.4 Cover in RED is binary: "if any part of the target is in line of sight, they are not in
+// cover". So the test is not one line between two squares - it is three rays from the shooter's
+// eye to the target's head, chest and legs, and ONE clear ray is enough to take the shot. That
+// is what lets an operative on a dais shoot over a barrier that would stop a level shot, and
+// what stops a shot that would have to pass through the square a teammate is standing in.
+//
+// Everything below is in metres. One square is tune.tile_metres across; one elevation step is
+// tune.elev_step_height of a square, so a step is that times tile_metres tall.
+
+function stepMetres() { return tune.elev_step_metres; }
+function groundM(room, x, y) { const t = tileAt(room, x, y); return (t ? t.e : 0) * stepMetres(); }
+function unitTopM(u) { return u.prone ? tune.prone_height_m : tune.unit_height_m; }
+function propTopM(prop) { return PROPS[prop.kind].h * tune.tile_metres; }
+
+// How high whatever stands on this square reaches, above that square's own ground, and what it
+// is. A square can hold terrain, a prop and a body at once: the tallest of them is the blocker.
+function blockerOn(g, x, y, ignoreA, ignoreB) {
+  const room = g.room, t = tileAt(room, x, y);
+  if (!t) return { h: Infinity, what: 'edge' };
+  let h = 0, what = null, prop = null, unit = null;
+  if (TERRAIN[t.t].solid) { h = tune.wall_height_m; what = 'wall'; }
+  if (t.prop && !t.prop.destroyed) {
+    const ph = propTopM(t.prop);
+    if (ph >= h) { h = ph; what = 'prop'; prop = t.prop; }
+  }
+  if (tune.los_bodies_block) {
+    const occ = unitAt(g, x, y);
+    if (occ && occ !== ignoreA && occ !== ignoreB) {
+      const uh = unitTopM(occ);
+      if (uh >= h) { h = uh; what = 'unit'; unit = occ; prop = null; }
     }
   }
-  return { clear: true, blockers };
+  return { h, what, prop, unit };
+}
+
+// One ray, from a point above the shooter's square to a point above the target's square.
+// x and y are in squares, z in metres. Returns where it was stopped and by what.
+function castRay(g, ax, ay, az, bx, by, bz, ignoreA, ignoreB) {
+  const room = g.room;
+  const dx = bx - ax, dy = by - ay;
+  const dist = Math.hypot(dx, dy);
+  if (dist < 0.001) return { clear: true };
+  // Sampled, not Bresenham: a stepped line skips the corner squares a real bullet would cross.
+  const steps = Math.max(2, Math.ceil(dist * tune.los_samples));
+  const ax0 = Math.round(ax), ay0 = Math.round(ay), bx0 = Math.round(bx), by0 = Math.round(by);
+  let lastX = ax0, lastY = ay0;
+  for (let i = 1; i < steps; i++) {
+    const s = i / steps;
+    const gx = Math.round(ax + dx * s), gy = Math.round(ay + dy * s);
+    if (gx === lastX && gy === lastY) continue;
+    lastX = gx; lastY = gy;
+    if (gx === ax0 && gy === ay0) continue;        // the shooter's own square never blocks
+    if (gx === bx0 && gy === by0) continue;        // nor the target's
+    const t = tileAt(room, gx, gy);
+    if (!t) return { clear: false, at: { x: gx, y: gy }, what: 'edge', name: 'the edge of the room' };
+    const z = az + (bz - az) * s;                  // how high the shot is as it crosses here
+    const b = blockerOn(g, gx, gy, ignoreA, ignoreB);
+    const top = groundM(room, gx, gy) + b.h;
+    if (z < top) {
+      return { clear: false, at: { x: gx, y: gy }, what: b.what || 'ground', prop: b.prop, unit: b.unit,
+               top, z, name: b.unit ? b.unit.name
+                     : b.prop ? PROPS[b.prop.kind].name
+                     : b.what === 'wall' ? TERRAIN[t.t].name
+                     : 'raised ground' };
+    }
+  }
+  return { clear: true };
+}
+
+// The three aim points, highest first: a head shot over cover is the one most often open.
+function aimPointsM(g, b) {
+  const gb = groundM(g.room, b.gx, b.gy), bh = unitTopM(b);
+  const all = [
+    { name: 'head', z: gb + bh * 0.92 },
+    { name: 'chest', z: gb + bh * 0.62 },
+    { name: 'legs', z: gb + bh * 0.25 },
+  ];
+  return all.slice(0, Math.max(1, Math.min(3, tune.los_aim_points)));
+}
+
+// The whole test. One clear ray out of three is a shot.
+function lineOfFire(g, a, b) {
+  const eye = groundM(g.room, a.gx, a.gy) + (a.prone ? tune.prone_height_m : tune.eye_height_m);
+  const aims = aimPointsM(g, b);
+  let first = null;
+  for (const aim of aims) {
+    const r = castRay(g, a.gx, a.gy, eye, b.gx, b.gy, aim.z, a, b);
+    if (r.clear) return { clear: true, aim: aim.name, eye, tried: aims.length };
+    if (!first) first = Object.assign({ aim: aim.name }, r);
+  }
+  return Object.assign({ clear: false, blockedAt: first.at, eye, tried: aims.length }, first);
+}
+
+// The old name, kept because every caller uses it. blockers stays for the shot that clips low
+// cover on its way through: a square whose blocker the ray passes over, but only just.
+function lineOfSight(g, a, b) {
+  const r = lineOfFire(g, a, b);
+  if (r.clear) return { clear: true, blockers: [], aim: r.aim };   // grazedCover() on request
+  return Object.assign({ blockers: [] }, r, {
+    wall: r.what === 'wall', prop: r.prop || null, unit: r.unit || null,
+  });
+}
+
+// Cover the clear shot passes over by less than half a metre: it is not stopping the bullet,
+// but it is what the target is hiding behind, and the log says so.
+function grazedCover(g, a, b) {
+  const out = [];
+  const eye = groundM(g.room, a.gx, a.gy) + (a.prone ? tune.prone_height_m : tune.eye_height_m);
+  const aim = aimPointsM(g, b)[0];
+  const dx = b.gx - a.gx, dy = b.gy - a.gy, dist = Math.hypot(dx, dy);
+  if (dist < 0.001) return out;
+  const steps = Math.max(2, Math.ceil(dist * tune.los_samples));
+  let lastX = Math.round(a.gx), lastY = Math.round(a.gy);
+  for (let i = 1; i < steps; i++) {
+    const s = i / steps;
+    const gx = Math.round(a.gx + dx * s), gy = Math.round(a.gy + dy * s);
+    if (gx === lastX && gy === lastY) continue;
+    lastX = gx; lastY = gy;
+    if (gx === b.gx && gy === b.gy) continue;
+    const t = tileAt(g.room, gx, gy);
+    if (!t || !t.prop || t.prop.destroyed) continue;
+    const z = eye + (aim.z - eye) * s;
+    const top = groundM(g.room, gx, gy) + propTopM(t.prop);
+    if (z - top < 0.5) out.push({ prop: t.prop, x: gx, y: gy });
+  }
+  return out;
 }
 
 // 5.1 Which face is being attacked: front, side or back.
@@ -1416,7 +1895,9 @@ function forecast(g, att, def, mode, opts) {
 // mode: 'single' | 'aimed-head' | 'aimed-leg' | 'autofire' | 'shells' | 'suppress' | 'melee' | 'brawl' | 'blast'
 function resolveAttack(g, att, def, mode, opts = {}) {
   const log = { attacker: att.name, defender: def ? def.name : null, mode, lines: [] };
-  const w = WEAPONS[att.weapon];
+  // 2.2 An underbarrel or a bayonet fires as its own weapon class off the same frame.
+  const w = WEAPONS[opts.asWeapon || att.weapon];
+  log.weaponName = opts.asWeapon || att.weapon;
   const metres = def ? metresBetween(att, def) : 0;
   log.metres = Math.round(metres * 10) / 10;
 
@@ -1477,22 +1958,86 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     `${check.mods ? ' ' + (check.mods > 0 ? '+' : '') + check.mods : ''}${check.luck ? ' +LUCK' + check.luck : ''} = ${check.total} ${log.dvLabel}`);
   if (check.crit === 'success') log.lines.push('Critical Success: the natural 10 exploded.');
   if (check.crit === 'failure') log.lines.push('Critical Failure: the natural 1 took a die away.');
+  // 1.1 Poor Quality jams on a natural 1. Clearing it costs an Action and no check.
+  // 3.1 Solo, Fumble Recovery: 4 points of Combat Awareness ignores the 1 on an attack.
+  if (check.nat === 1 && att.quality === 'Poor' && WEAPONS[att.weapon].type === 'ranged'
+      && !(att.aware && att.aware.fumble >= 4)) {
+    att.jammed = true;
+    log.lines.push('The weapon JAMS: it is Poor Quality and the die came up 1. An Action clears it.');
+    log.jammed = true;
+  }
 
+  if (!hit) {
+    // 3. Smart: a Single Shot that misses by 4 or less rerolls at once as 10 + 1d10 + LUCK.
+    const sm = AMMO[att.ammo];
+    if (sm && sm.smart && mode === 'single' && dv != null && !log.smartUsed && dv - check.total <= 4 && dv - check.total > 0) {
+      const extra = d10();
+      const total = 10 + extra + (att.luckPool || 0);
+      log.smartUsed = true;
+      log.lines.push(`Smart round: missed by ${dv - check.total}. Reroll 10 + 1d10(${extra}) + LUCK ${att.luckPool || 0} = ${total} vs DV ${dv}.`);
+      if (total > dv) { hit = true; log.hit = true; log.lines.push('  It corrects and hits.'); }
+    }
+  }
   if (!hit) {
     log.lines.push(dodged ? `${def.name} dodged.` : 'Miss.');
     logEvent('attack', { att: att.name, def: def && def.name, hit: false });
     return log;
   }
 
-  // --- ammunition and the line ----------------------------------------------------------
+  // --- ammunition, the weapon's own rules, and the line -----------------------------------
   const ammo = AMMO[att.ammo] || AMMO.Basic;
   const halfSP = (mode === 'melee');                     // 4.3 melee ignores half the SP
   const dmgOpts = {
-    ap: !!ammo.ap, noCrit: !!ammo.noCrit, noAblate: !!ammo.noAblate, halfSP,
+    ap: !!ammo.ap,
+    noCrit: !!ammo.noCrit || !!w.noCrit,                 // 4. several exotics never crit
+    noAblate: !!ammo.noAblate || !!w.noAblate,
+    stun: !!ammo.stun || !!w.stun,                       // 4. Stun Baton, Stun Gun, Rubber
+    apSP: w.apSP ? tune.exotic_ap_sp : 0,                // 4. monoblade and railgun threshold
+    fire: w.fire || ammo.fire || 0,                      // 4. / 3. Flamethrower and Incendiary
+    halfSP,
     location: mode === 'aimed-head' ? 'head' : 'body',
     aimedHead: mode === 'aimed-head',
     flatBonus: def ? elevationBonus(g, att, def) : 0,
   };
+  // 4. / 3. Weapons and ammunition that deal no damage at all and run a save instead.
+  if (w.noDamage || ammo.noDamage || w.emp || w.deafen || w.acid) {
+    const sv = ammo.save;
+    if (w.emp || ammo.emp) {
+      const chk = skillCheck(effStat(def, 'TECH'), skillLevel(def, 'Cybertech'), actionMods(def));
+      const held = beatsDV(chk, 15);
+      log.lines.push(`No damage. ${def.name}: TECH + Cybertech = ${chk.total} vs DV15 -> ` +
+        (held ? 'the chrome holds.' : (def.fx && def.fx.hardened ? 'Hardened Shielding holds it off anyway.' : 'two pieces of chrome go dead for a minute.')));
+      if (!held && !(def.fx && def.fx.hardened)) { def.empOut = 10; def.flash = 0.3; }
+    } else if (w.deafen) {
+      const chk = skillCheck(effStat(def, 'WILL'), skillLevel(def, 'Resist Torture/Drugs'), actionMods(def));
+      const held = beatsDV(chk, 15);
+      log.lines.push(`No damage. ${def.name}: Resist Torture/Drugs = ${chk.total} vs DV15 -> ${held ? 'ears hold.' : 'Damaged Ear.'}`);
+      if (!held) def.injuries.push(Object.assign({}, CRIT_HEAD[4], { name: 'Damaged Ear', effect: '-2 Ranged Attacks and hearing Perception for a minute', temporary: true }));
+    } else if (w.acid) {
+      const loc = dmgOpts.location;
+      if (loc === 'head') def.spHead = Math.max(0, def.spHead - 1); else def.spBody = Math.max(0, def.spBody - 1);
+      log.lines.push(`Acid paint: 1 SP off ${def.name}'s ${loc} armour. No damage.`);
+    } else if (sv) {
+      const chk = skillCheck(effStat(def, 'WILL'), skillLevel(def, 'Resist Torture/Drugs'), actionMods(def));
+      const held = beatsDV(chk, sv.dv);
+      log.lines.push(`No damage. ${def.name}: Resist Torture/Drugs = ${chk.total} vs DV${sv.dv} -> ${held ? 'resisted.' : 'it takes hold.'}`);
+      if (!held) {
+        if (sv.dice) { const d = roll(sv.dice, 6); def.hp -= sum(d); log.lines.push(`  ${sv.dice}d6 [${d.join(' ')}] = ${sum(d)} straight to HP.`); }
+        if (sv.sleep) { def.prone = true; def.down = true; log.lines.push('  Prone and Unconscious for a minute.'); }
+        if (sv.crits) for (const cn of sv.crits) {
+          const src = cn === 'Damaged Ear' ? CRIT_HEAD[10] : CRIT_HEAD[4];
+          def.injuries.push(Object.assign({}, src, { name: cn, effect: src.effect + ' (a minute)', temporary: true }));
+          log.lines.push(`  ${cn}.`);
+        }
+        def.flash = 0.3;
+      }
+    } else {
+      log.lines.push('No damage: this weapon does not deal any.');
+    }
+    if (woundState(def) === 'mortal' && !def.mortal) def.mortal = true;
+    logEvent('attack', { att: att.name, def: def.name, hit: true, nodamage: true });
+    return log;
+  }
   if (dmgOpts.flatBonus) log.lines.push(`High ground: +${dmgOpts.flatBonus} damage before armour.`);
   const spot = spotBonus(att);
   if (spot && !att.spotUsed) {
@@ -2417,6 +2962,17 @@ function checkOver() {
 
 function endUnitTurn(u) {
   u.actedThisTurn = true;
+  // 4.4 On Fire: straight HP damage at the end of the Turn, until an Action puts it out.
+  if (u.onFire && !u.dead) {
+    u.hp -= u.onFire;
+    u.flash = 0.3;
+    pushLog(`${u.name} is burning: ${u.onFire} straight to HP (${Math.max(0, u.hp)}/${u.maxHp}). An Action puts it out.`);
+    if (u.hp < 1 && !u.mortal) u.mortal = true;
+    checkOver();
+  }
+  // Effects that last "a minute" are gone by the next Turn in a three-second Round.
+  if (u.injuries.some(i => i.temporary)) u.injuries = u.injuries.filter(i => !i.temporary);
+  if (u.empOut) u.empOut = Math.max(0, u.empOut - 1);
   advanceInitiative();
 }
 
@@ -2478,12 +3034,30 @@ function availableActions(u) {
   const foes = state.units.filter(o => !o.dead && !o.removed && o.side !== u.side);
   const adjacent = foes.filter(o => squaresBetween(u, o) === 1);
   const visible = foes.filter(o => lineOfSight(state, u, o).clear);
-  if (w.type === 'ranged') {
+  // 1.1 A jammed Poor-quality weapon fires nothing until an Action clears it.
+  if (u.jammed) {
+    acts.push({ id: 'unjam', label: `Clear the jam on the ${u.weapon} (an Action, no check)`, targets: [] });
+    if (u.onFire) acts.push({ id: 'douse', label: `Put the fire out (an Action; it is costing ${u.onFire} HP a turn)`, targets: [] });
+    acts.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
+    return acts;
+  }
+  // 4. BODY 11 or more to fire the heavy exotics unmounted; 4. the Malorian will not fire
+  // without Interface Plugs or a Subdermal Grip behind its welded-in Smartgun Link.
+  const bodyShort = w.needBody && effStat(u, 'BODY') < w.needBody;
+  const smartShort = w.smartBuiltIn && !(u.fx && (u.fx.plugs || u.fx.grip));
+  if (w.type === 'ranged' && (bodyShort || smartShort)) {
+    acts.push({ id: 'cantfire', label: bodyShort
+      ? `${u.weapon}: needs BODY ${w.needBody} to fire unmounted (this one has ${effStat(u, 'BODY')})`
+      : `${u.weapon}: the Smartgun Link needs Interface Plugs or a Subdermal Grip`, targets: [], dead: true });
+  }
+  if (w.type === 'ranged' && !bodyShort && !smartShort) {
     const inRange = visible.filter(o => rangeDV(u.weapon, metresBetween(u, o)) != null);
-    if (inRange.length) {
+    if (inRange.length && !w.afOnly) {
       acts.push({ id: 'single', label: `Attack (${w.dice}d6, ROF ${w.rof})`, targets: inRange });
-      acts.push({ id: 'aimed-head', label: 'Aimed Shot: Head (-8, damage x2)', targets: inRange });
-      acts.push({ id: 'aimed-leg', label: 'Aimed Shot: Leg (-8, Broken Leg)', targets: inRange });
+      if (!w.noAimed) {
+        acts.push({ id: 'aimed-head', label: 'Aimed Shot: Head (-8, damage x2)', targets: inRange });
+        acts.push({ id: 'aimed-leg', label: 'Aimed Shot: Leg (-8, Broken Leg)', targets: inRange });
+      }
     }
     if (w.af) {
       const afT = visible.filter(o => autofireDV(u.weapon, metresBetween(u, o)) != null);
@@ -2491,12 +3065,17 @@ function availableActions(u) {
       acts.push({ id: 'suppress', label: 'Suppressive Fire (10 rounds, 25m)', targets: [] });
     }
     if (w.shells) acts.push({ id: 'shells', label: 'Shotgun Shells (DV13, everything in front within 6m)', targets: [] });
+    // 2.2 An underbarrel is a second weapon on the same frame, held in two hands.
+    if (u.atFx && u.atFx.ubGL) acts.push({ id: 'ub-gl', label: 'Underbarrel Grenade Launcher (6d6 over 5x5, one grenade)', targets: visible.filter(o => rangeDV('Grenade Launcher', metresBetween(u, o)) != null) });
+    if (u.atFx && u.atFx.ubShot) acts.push({ id: 'ub-shot', label: 'Underbarrel Shotgun (DV13, everything in front within 6m)', targets: [] });
     if (w.blast) {
       const bt = visible.filter(o => rangeDV(u.weapon, metresBetween(u, o)) != null);
       if (bt.length) acts.push({ id: 'blast', label: `Explosive (${w.dice}d6 over 5x5)`, targets: bt });
     }
   }
   if (w.type === 'melee' && adjacent.length) acts.push({ id: 'melee', label: `Melee (${w.dice}d6, ignores half SP)`, targets: adjacent });
+  // 2.2 A Bayonet turns a shoulder arm into a 1d6 Light Melee Weapon as well.
+  if (u.atFx && u.atFx.bayonet && adjacent.length) acts.push({ id: 'bayonet', label: 'Bayonet (1d6 Light Melee, ignores half SP)', targets: adjacent });
   if (adjacent.length) {
     acts.push({ id: 'brawl', label: `Brawl (${brawlDice(effStat(u, 'BODY'), false)}d6 by BODY)`, targets: adjacent });
     acts.push({ id: 'grab', label: 'Grab / Grapple (opposed DEX + Brawling)', targets: adjacent });
@@ -2510,9 +3089,33 @@ function availableActions(u) {
     const hurt = state.units.filter(o => !o.dead && !o.removed && o.hp < u.maxHp && squaresBetween(u, o) <= 1);
     if (hurt.length) acts.push({ id: 'stabilize', label: 'Stabilize (TECH + First Aid vs the wound DV)', targets: hurt });
   }
-  acts.push({ id: 'reload', label: `Reload (${u.mag}/${w.mag || 0})`, targets: [] });
+  // 4.4 On Fire: an Action puts it out, and nothing else will.
+  if (u.onFire) acts.push({ id: 'douse', label: `Put the fire out (an Action; it is costing ${u.onFire} HP a turn)`, targets: [] });
+  if (w.mag) {
+    const full = weaponMag(u.op || u, u.weapon);
+    acts.push({ id: 'reload', label: w.reloadActions > 1
+      ? `Reload (${u.mag}/${full}) - ${w.reloadActions} Actions, so it spans two Turns`
+      : `Reload (${u.mag}/${full})`, targets: [] });
+  }
   acts.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
   return acts;
+}
+
+// The two gear lines every panel prints: what is worn, and what is in hand.
+function armorLine(u) {
+  const head = u.armorHead && u.armorHead !== u.armor ? `, ${u.armorHead} on the head` : '';
+  const pen = u.armorPenalty ? `  penalty ${u.armorPenalty}` : '';
+  const sh = u.shieldName && u.shieldName !== 'None' ? `  ${u.shieldName} ${u.shieldHp}/${u.shieldHpMax} HP` : '';
+  return `SP ${u.spBody}/${u.spBodyMax} body  ${u.spHead}/${u.spHeadMax} head  (${u.armor}${head})${pen}${sh}`;
+}
+function weaponLine(u) {
+  const w = WEAPONS[u.weapon];
+  const q = u.quality && u.quality !== 'Standard' ? `${u.quality} ` : '';
+  const at = u.attach && u.attach.length ? `  +${u.attach.join(', ')}` : '';
+  const jam = u.jammed ? '  JAMMED - an Action clears it'
+            : u.reloadLeft ? `  reloading, ${u.reloadLeft} more Action` : '';
+  const fire = u.onFire ? `  ON FIRE ${u.onFire} HP a turn` : '';
+  return `${q}${u.weapon}  ${w.dice ? w.dice + 'd6' : 'no damage'}  ${w.mag ? u.mag + '/' + weaponMag(u.op || u, u.weapon) : '-'}  ${u.ammo}${at}${jam}${fire}`;
 }
 
 // ---- Carrying an action out -----------------------------------------------------------------
@@ -2520,7 +3123,21 @@ function doAction(u, act, target) {
   const w = WEAPONS[u.weapon];
   if (act.id === 'wait') { state.phase = 'facing'; state.menu = null; return; }
   if (act.id === 'getup') { u.prone = false; pushLog(`${u.name} gets up.`); afterAction(u); return; }
-  if (act.id === 'reload') { u.mag = w.mag || 0; pushLog(`${u.name} reloads: ${u.mag} rounds.`); afterAction(u); return; }
+  if (act.id === 'cantfire') { say(act.label); state.menu = null; return; }
+  if (act.id === 'unjam') { u.jammed = false; pushLog(`${u.name} clears the jam on the ${u.weapon}.`); afterAction(u); return; }
+  if (act.id === 'douse') { pushLog(`${u.name} puts the fire out.`); u.onFire = 0; afterAction(u); return; }
+  if (act.id === 'reload') {
+    // 4. The heavy exotics take two Actions to reload, which spans two Turns.
+    const full = weaponMag(u.op || u, u.weapon);
+    if ((w.reloadActions || 1) > 1 && !u.reloadLeft) {
+      u.reloadLeft = (w.reloadActions || 1) - 1;
+      pushLog(`${u.name} starts reloading the ${u.weapon}: ${w.reloadActions} Actions, so it finishes next Turn.`);
+    } else {
+      u.reloadLeft = 0; u.mag = full;
+      pushLog(`${u.name} reloads: ${u.mag} rounds.`);
+    }
+    afterAction(u); return;
+  }
 
   if (act.id === 'suppress') {
     // 4.2 Suppressive Fire: everyone on foot within 25m, out of cover, in line of sight
@@ -2581,8 +3198,25 @@ function doAction(u, act, target) {
   // an attack
   u.anim = 'fire'; u.animT = 0;
   tone(act.id === 'autofire' ? 160 : 230, 0.09, 'square', 0.25);
-  if (w.mag) u.mag = Math.max(0, u.mag - (act.id === 'autofire' ? tune.autofire_bullets : 1));
-  const log = resolveAttack(state, u, target, act.id, { luck: state.luckSpend });
+  // 2.2 The underbarrels and the bayonet fire as their own weapon class, off their own ammo.
+  const ALT = { 'ub-gl': 'Grenade Launcher', 'ub-shot': 'Shotgun', 'bayonet': 'Light Melee' };
+  const MODE = { 'ub-gl': 'blast', 'ub-shot': 'shells', 'bayonet': 'melee' };
+  const asWeapon = ALT[act.id] || null;
+  const mode = MODE[act.id] || act.id;
+  if (asWeapon) {
+    u.ub = u.ub || {};
+    const cap = act.id === 'ub-gl' ? 1 : act.id === 'ub-shot' ? 2 : 0;
+    if (cap) {
+      if (u.ub[act.id] == null) u.ub[act.id] = cap;
+      if (u.ub[act.id] <= 0) { say(`The underbarrel is empty. Reloading it is not in this build.`); state.menu = null; return; }
+      u.ub[act.id]--;
+    }
+  } else if (w.mag) {
+    // 4. The Tsunami Helix burns 20 bullets an attack; every other autofire weapon burns 10.
+    const burn = act.id === 'autofire' ? (w.afCost || tune.autofire_bullets) : 1;
+    u.mag = Math.max(0, u.mag - burn);
+  }
+  const log = resolveAttack(state, u, target, mode, { luck: state.luckSpend, asWeapon });
   state.luckSpend = 0;
   pushLog(`> ${u.name} ${act.label.split(' (')[0]}${target ? ' -> ' + target.name : ''}`);
   for (const l of log.lines) pushLog('  ' + l);
@@ -3053,8 +3687,8 @@ function drawHUD() {
       st === 'mortal' ? COL.scarlet : st === 'serious' ? COL.warn : COL.dim, 'left');
     bar(x + 12, y + 50, w - 24, 12, u.hp / u.maxHp, st === 'mortal' ? COL.scarlet : st === 'serious' ? COL.warn : '#4fd08a');
     text(`HP ${u.hp}/${u.maxHp}   SW at ${seriouslyWoundedAt(u.maxHp)}`, x + 12, y + 74, 13, COL.ink, 'left');
-    text(`SP ${u.spBody}/${u.spBodyMax} body  ${u.spHead}/${u.spHeadMax} head  (${u.armor})`, x + 12, y + 92, 13, COL.ink, 'left');
-    text(`${u.weapon}  ${WEAPONS[u.weapon].dice}d6  ${u.mag}/${WEAPONS[u.weapon].mag || '-'}  ${u.ammo}`, x + 12, y + 110, 13, COL.ink, 'left');
+    text(armorLine(u), x + 12, y + 92, 12, COL.ink, 'left');
+    text(weaponLine(u), x + 12, y + 110, 12, u.jammed || u.onFire ? COL.scarlet : COL.ink, 'left');
     const movedLeft = Math.max(0, effStat(u, 'MOVE') - u.movedSquares);
     text(`MOVE ${movedLeft}/${effStat(u, 'MOVE')} squares   facing ${DIR_NAME[u.facing]}`, x + 12, y + 128, 13, COL.ink, 'left');
     text(`LUCK ${u.luckPool}/${u.stats.LUCK}  (L to spend)   Death save +${u.deathPenalty}`, x + 12, y + 146, 13, COL.gold, 'left');
@@ -3090,7 +3724,7 @@ function drawHUD() {
       const los = lineOfSight(state, u, onUnit);
       const face = attackFace(onUnit, u);
       const bc = blockChance(state, onUnit, u);
-      text(`${m}m  ${dv != null ? 'Range DV ' + dv : 'out of range'}  ${los.clear ? 'line clear' : 'NO LINE'}  ${face} ${bc}% block`,
+      text(`${m}m  ${dv != null ? 'Range DV ' + dv : 'out of range'}  ${los.clear ? 'line clear' : 'NO LINE: ' + (los.name || 'blocked')}  ${face} ${bc}% block`,
         bx + 12, by + 116, 12, dv != null && los.clear ? COL.gold : COL.faint, 'left');
     }
   }
@@ -3197,7 +3831,7 @@ function drawFiringLine() {
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   ctx.strokeStyle = col; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-  // where the line is stopped, mark the blocking square
+  // where the line is stopped, mark the square and say what is standing in it
   if (!clear && los.blockedAt) {
     const p = toScreen(worldX(los.blockedAt.x, state.room), tileTop(state.room, los.blockedAt.x, los.blockedAt.y) + 0.9, worldZ(los.blockedAt.y, state.room));
     if (p) {
@@ -3205,15 +3839,36 @@ function drawFiringLine() {
       ctx.beginPath(); ctx.arc(p.x, p.y, 11, 0, Math.PI * 2); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p.x - 8, p.y - 8); ctx.lineTo(p.x + 8, p.y + 8); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(p.x + 8, p.y - 8); ctx.lineTo(p.x - 8, p.y + 8); ctx.stroke();
+      const why = los.what === 'unit' ? `${los.name} is in the way`
+                : los.what === 'ground' ? 'the ground is in the way'
+                : los.what === 'edge' ? 'the room ends here'
+                : `${los.name} blocks it`;
+      const wpx = why.length * 7 + 14;
+      ctx.fillStyle = 'rgba(8,10,14,0.92)'; ctx.fillRect(p.x - wpx / 2, p.y + 16, wpx, 19);
+      ctx.strokeStyle = 'rgba(255,43,74,0.8)'; ctx.lineWidth = 1;
+      ctx.strokeRect(p.x - wpx / 2 + 0.5, p.y + 16.5, wpx - 1, 18);
+      text(why, p.x, p.y + 26, 12, COL.scarlet);
     }
   }
   ctx.setLineDash([]);
   // the midpoint carries the distance
   const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-  const label = `${Math.round(metresBetween(u, t) * 10) / 10}m`;
-  ctx.fillStyle = 'rgba(8,10,14,0.85)'; ctx.fillRect(mx - 26, my - 11, 52, 18);
+  const label = clear && los.aim && los.aim !== 'head'
+    ? `${Math.round(metresBetween(u, t) * 10) / 10}m  ${los.aim} only`
+    : `${Math.round(metresBetween(u, t) * 10) / 10}m`;
+  const lw = label.length * 7 + 12;
+  ctx.fillStyle = 'rgba(8,10,14,0.85)'; ctx.fillRect(mx - lw / 2, my - 11, lw, 18);
   text(label, mx, my + 3, 12, clear && dv != null ? COL.good : COL.warn);
   ctx.restore();
+}
+// One word for why a shot is off: the thing in the way, short enough for a floating label.
+function losBlockWord(a, b) {
+  const los = lineOfSight(state, a, b);
+  if (los.clear) return 'clear';
+  if (los.what === 'unit') return `${los.name} in the way`;
+  if (los.what === 'ground') return 'no line (ground)';
+  if (los.what === 'edge') return 'off the board';
+  return `no line (${los.name})`;
 }
 // As soon as a unit is picked, every enemy carries its distance and its Range DV.
 function drawRangeLabels() {
@@ -3224,8 +3879,6 @@ function drawRangeLabels() {
     const p = unitScreen(o, 1.75); if (!p) continue;
     // off the board area, or sitting on a label already drawn: leave it out
     if (p.x < 320 || p.x > W - 440 || p.y < 50 || p.y > H - 90) continue;
-    if (placed.some(q => Math.abs(q.x - p.x) < 70 && Math.abs(q.y - p.y) < 20)) continue;
-    placed.push(p);
     const m = metresBetween(u, o);
     const dv = rangeDV(u.weapon, m);
     const adj = squaresBetween(u, o) === 1;
@@ -3233,9 +3886,13 @@ function drawRangeLabels() {
     const can = (dv != null && clear) || adj;
     const txt = adj && dv == null ? `${Math.round(m * 10) / 10}m  melee`
       : dv == null ? `${Math.round(m * 10) / 10}m  far`
-      : !clear ? `${Math.round(m * 10) / 10}m  blocked`
+      : !clear ? `${Math.round(m * 10) / 10}m  ${losBlockWord(u, o)}`
       : `${Math.round(m * 10) / 10}m  DV${dv}`;
     const wpx = txt.length * 7 + 12;
+    // Two labels never share a strip: a "someone is in the way" line is three times the width
+    // of a bare DV, so the guard measures the labels rather than guessing at a fixed gap.
+    if (placed.some(q => Math.abs(q.y - p.y) < 20 && Math.abs(q.x - p.x) < (q.w + wpx) / 2 + 8)) continue;
+    placed.push({ x: p.x, y: p.y, w: wpx });
     ctx.save();
     ctx.fillStyle = can ? 'rgba(8,10,14,0.85)' : 'rgba(8,10,14,0.6)';
     ctx.fillRect(p.x - wpx / 2, p.y - 10, wpx, 17);
@@ -3358,7 +4015,7 @@ function drawInspect() {
   const w = WEAPONS[u.weapon];
   const rows = [
     `HP ${u.hp}/${u.maxHp}   SW at ${Math.ceil(u.maxHp / 2)}   ${woundLabel(u)}`,
-    `SP ${u.spBody}/${u.spBodyMax} body   ${u.spHead}/${u.spHeadMax} head   (${u.armor})`,
+    armorLine(u),
     `${u.weapon}  ${w.dice}d6  ${u.mag}/${w.mag || 0}  ROF ${w.rof}`,
     `REF ${effStat(u, 'REF')}  DEX ${effStat(u, 'DEX')}  BODY ${effStat(u, 'BODY')}  MOVE ${effStat(u, 'MOVE')}`,
     `Evasion ${skillLevel(u, 'Evasion')}   ${w.skill} ${skillLevel(u, w.skill)}   LUCK ${u.luckPool}/${u.stats.LUCK}`,
@@ -3755,13 +4412,64 @@ function creatorFields() {
     const names = Object.keys(SKILLS).sort();
     return names.map(n => ({ k: n, label: n + (SKILLS[n][1] === 2 ? ' (x2)' : ''), value: op.skills[n] || 0, kind: 'skill', stat: SKILLS[n][0], mult: SKILLS[n][1] }));
   }
+  // ---- the weapon shop: 1.1 quality, 2.2 attachments, 3. ammunition, 5. armour & shields
   const carry = weaponChoices(op);
+  const w = WEAPONS[op.weapon] || WEAPONS['Medium Pistol'];
+  const fittable = ATTACHMENT_KEYS.filter(a => !attachFits(op.weapon, a));
+  const slots = [];
+  while (!Array.isArray(op.attach) || op.attach.length < tune.attachment_slots) {
+    if (!Array.isArray(op.attach)) op.attach = [];
+    op.attach.push(null);
+  }
+  for (let i = 0; i < tune.attachment_slots; i++) {
+    const here = op.attach[i] && ATTACHMENTS[op.attach[i]] ? op.attach[i] : 'None';
+    slots.push({
+      k: 'attach' + i, label: `Attachment slot ${i + 1}`, value: here, kind: 'choice',
+      options: ['None'].concat(fittable),
+      set: v => { const why = attachSet(op, i, v); if (why) say(`${v}: ${why}`); },
+      detail: here !== 'None'
+        ? `${ATTACHMENTS[here].slots} slot${ATTACHMENTS[here].slots === 1 ? '' : 's'}  ${ATTACHMENTS[here].cost}eb - ${ATTACHMENTS[here].note}`
+        : fittable.length
+          ? `${tune.attachment_slots - attachSlotsUsed(op)} of ${tune.attachment_slots} attachment slots free`
+          : (w.exotic ? 'an exotic weapon takes no attachments' : w.type !== 'ranged' ? 'ranged weapons only' : 'nothing fits this weapon'),
+    });
+  }
+  const ammoOpts = ammoChoices(op.weapon);
+  if (ammoOpts.indexOf(op.ammo) < 0) op.ammo = ammoOpts[0];
+  const headOpts = Object.keys(ARMOR).filter(a => (ARMOR[a].where || 'both') !== 'suit');
+  const suited = (ARMOR[op.armor] || ARMOR.None).where === 'suit';
   return [
-    { k: 'weapon', label: 'Primary weapon', value: op.weapon, kind: 'choice', options: carry.filter(w => w !== 'Fists') },
-    { k: 'sidearm', label: 'Sidearm', value: op.sidearm, kind: 'choice', options: carry },
-    { k: 'armor', label: 'Armor', value: op.armor, kind: 'choice', options: Object.keys(ARMOR) },
-    { k: 'ammo', label: 'Ammunition', value: op.ammo, kind: 'choice', options: Object.keys(AMMO) },
-  ];
+    { k: 'weapon', label: 'Primary weapon', value: op.weapon, kind: 'choice',
+      options: carry.filter(x => x !== 'Fists'),
+      detail: `${w.dice ? w.dice + 'd6' : 'no damage of its own'}  ROF ${w.rof}${w.mag ? '  magazine ' + weaponMag(op) : ''}  ${w.hands} hand${w.hands === 1 ? '' : 's'}  ${weaponPrice(op, op.weapon)}eb` +
+        (w.note ? ' - ' + w.note : weaponConcealable(op, op.weapon) ? ' - concealable under clothing' : '') },
+    { k: 'weaponQuality', label: 'Quality of the primary', value: weaponQualityOf(op, op.weapon), kind: 'choice',
+      options: QUALITIES,
+      set: v => {
+        if (w.exotic || w.cyber || !w.cost) { say(`${op.weapon} comes in one grade only.`); return; }
+        op.weaponQuality = v;
+      },
+      detail: (w.exotic || w.cyber || !w.cost)
+        ? 'this weapon comes in one grade only'
+        : WEAPON_QUALITY[weaponQualityOf(op, op.weapon)].note },
+  ].concat(slots).concat([
+    { k: 'ammo', label: 'Ammunition loaded', value: op.ammo, kind: 'choice', options: ammoOpts,
+      detail: `${(AMMO[op.ammo] || AMMO.Basic).cost}eb - ${(AMMO[op.ammo] || AMMO.Basic).note}` },
+    { k: 'sidearm', label: 'Sidearm', value: op.sidearm, kind: 'choice', options: carry,
+      detail: (() => { const sw = WEAPONS[op.sidearm]; return `${sw.dice ? sw.dice + 'd6' : 'by BODY'}  ROF ${sw.rof}  ${weaponPrice(op, op.sidearm)}eb - carried bare; attachments go on the primary only`; })() },
+    { k: 'armor', label: 'Body armour', value: op.armor, kind: 'choice', options: Object.keys(ARMOR),
+      detail: `SP ${ARMOR[op.armor].sp}  penalty ${ARMOR[op.armor].penalty}  ${ARMOR[op.armor].cost}eb - ${ARMOR[op.armor].note}` },
+    { k: 'armorHead', label: 'Head armour', value: armorHeadOf(op), kind: 'choice',
+      options: suited ? [op.armor] : headOpts,
+      set: v => { if (suited) { say('The Bodyweight Suit already covers the head.'); return; } op.armorHead = v; },
+      detail: suited
+        ? 'the Bodyweight Suit is one item covering body AND head at SP 11'
+        : `SP ${ARMOR[armorHeadOf(op)].sp}  penalty ${ARMOR[armorHeadOf(op)].penalty}  ${ARMOR[armorHeadOf(op)].cost}eb - the penalty is the highest piece worn, counted once` },
+    { k: 'shield', label: 'Shield', value: op.shield || 'None', kind: 'choice', options: Object.keys(SHIELDS),
+      detail: `${SHIELDS[op.shield || 'None'].cost}eb - ${SHIELDS[op.shield || 'None'].note}` },
+    { k: 'kit', label: 'Worn kit', value: op.kit || 'None', kind: 'choice', options: Object.keys(WORN_KIT),
+      detail: `${WORN_KIT[op.kit || 'None'].cost}eb, no Humanity Loss - ${WORN_KIT[op.kit || 'None'].note}` },
+  ]);
 }
 
 // ---- the chrome shop: the twelve installation points of spec 8.2 --------------------------
@@ -3784,12 +4492,12 @@ function chromeTabUpdate() {
     if (item && (pressed('Enter') || pressed('Space'))) {
       if (hasChrome(op, cat.key, item.n) && !(item.n === 'Chipware Socket' && !chromeBlocked(op, cat.key, item))) {
         chromeRemove(op, cat.key, item.n);
-        say(`${item.n} out. ${item.eb}eb back.`);
+        say(`${item.n} out. ${chromePieceCost(op, item)}eb back.`);
       } else {
         const why = chromeInstall(op, cat.key, item);
         if (why) say(`${item.n}: ${why}`);
         else {
-          say(`${item.n} in. ${item.eb}eb, ${item.hl} HL.`);
+          say(`${item.n} in. ${chromePieceCost(op, item)}eb, ${item.hl} HL.${item.pair && !pairedLive(op, cat, item) ? ' Paired: fit the second before it works.' : ''}`);
           if (item.fx && item.fx.weapon && op.sidearm === 'Fists') op.sidearm = item.fx.weapon;
         }
       }
@@ -3837,7 +4545,7 @@ function chromeTabDraw() {
   const chipN = chipSockets(op);
   text(chipN ? `Chipware: ${chipsUsed(op)} of ${chipN} socket(s) filled` : 'Chipware: no socket fitted',
     px + 20, py + 48 + CHROME_CATS.length * 26 + 10, 12, chipN ? COL.green : COL.faint, 'left');
-  text(fx.skillChip ? `Skill Chip trains ${op.skillChip || 'nothing yet'} (+3)  -  K changes it` : '',
+  text(fx.skillChip ? `Skill Chip sets ${op.skillChip || 'nothing yet'} to Level ${fx.skillChip}  -  K changes it` : '',
     px + 20, py + 48 + CHROME_CATS.length * 26 + 30, 12, op.skillChip ? COL.gold : COL.warn, 'left');
 
   // right column: the catalogue for the chosen point
@@ -3864,10 +4572,15 @@ function chromeTabDraw() {
     text(item.f ? '[housing] ' + item.n : item.chip ? '[chip] ' + item.n : item.n,
       cx + 4, y, 13, inOp ? COL.green : sel ? COL.ink : COL.dim, 'left', (sel || inOp) ? 'bold' : '');
     const slots = item.s == null ? 1 : item.s;
-    text(`${item.eb}eb`, cx + cw - 232, y, 12, item.eb > tune.starting_eb - ebSpent(op) + (inOp ? item.eb : 0) ? COL.scarlet : COL.faint, 'right');
+    const price = chromePieceCost(op, item);
+    text(`${price}eb`, cx + cw - 232, y, 12, price > tune.starting_eb - ebSpent(op) + (inOp ? price : 0) ? COL.scarlet : COL.faint, 'right');
     text(`${item.hl} HL`, cx + cw - 166, y, 12, COL.faint, 'right');
     text(item.f || item.chip ? '-' : `${slots} slot${slots === 1 ? '' : 's'}`, cx + cw - 96, y, 12, COL.faint, 'right');
-    text(item.a ? 'assumed' : 'spec', cx + cw - 4, y, 11, item.a ? COL.warn : COL.green, 'right');
+    // Paired options do nothing until the second is in: the list says which state they are in.
+    const mark = item.pair ? (inOp ? (pairedLive(op, cat, item) ? 'paired' : 'needs 2') : 'paired')
+      : item.meat ? 'meat ok' : item.f ? 'housing' : item.chip ? 'chip' : '';
+    text(mark, cx + cw - 4, y, 11,
+      item.pair && inOp && !pairedLive(op, cat, item) ? COL.warn : item.pair ? COL.cobalt : COL.faint, 'right');
   }
   // the chosen piece, spelled out
   const item = cata[cr.cidx];
@@ -3876,13 +4589,16 @@ function chromeTabDraw() {
     ctx.fillStyle = 'rgba(10,12,17,0.9)'; ctx.fillRect(cx - 8, y - 20, cw + 8, 56);
     const inOp = hasChrome(op, cat.key, item.n);
     const why = inOp ? '' : chromeBlocked(op, cat.key, item);
-    text(item.a ? 'price and HL assumed' : 'price and HL from the spec', cx + cw - 4, y, 11,
-      item.a ? COL.warn : COL.green, 'right');
-    text(wrapText(item.note, cw - 180, 12)[0], cx + 4, y, 12, COL.ink, 'left');
+    // Line 1 is the note, the full width of the box. Line 2 is the status on the left and
+    // where the numbers came from on the right, so the two never land on each other.
+    const notLive = item.pair && inOp && !pairedLive(op, cat, item);
+    text(wrapText(item.note, cw - 8, 12)[0], cx + 4, y, 12, COL.ink, 'left');
     const socket = item.n === 'Chipware Socket';
     text(inOp ? (socket ? 'FITTED - ENTER adds another, DELETE takes one out' : 'INSTALLED - ENTER takes it out')
               : why ? why.toUpperCase() : 'ENTER installs it',
       cx + 4, y + 22, 12, inOp ? COL.green : why ? COL.scarlet : COL.gold, 'left', 'bold');
+    text(notLive ? 'bought once: not working yet' : 'from the implant spec', cx + cw - 4, y + 22, 11,
+      notLive ? COL.warn : COL.green, 'right');
   }
 }
 function creatorUpdate(dt) {
@@ -3920,7 +4636,8 @@ function creatorUpdate(dt) {
   if (dir && f) {
     if (f.kind === 'choice') {
       const i = f.options.indexOf(f.value);
-      op[f.k] = f.options[(i + dir + f.options.length) % f.options.length];
+      const next = f.options[(i + dir + f.options.length) % f.options.length];
+      if (f.set) f.set(next); else op[f.k] = next;
     } else if (f.kind === 'num') {
       op[f.k] = Math.max(f.min, Math.min(f.max, op[f.k] + dir));
     } else if (f.kind === 'stat') {
@@ -4034,6 +4751,18 @@ function creatorDraw() {
   if (cr.index < cr.skillScroll) cr.skillScroll = cr.index;
   if (cr.index >= cr.skillScroll + rows) cr.skillScroll = cr.index - rows + 1;
   panel(10, 96, W - 450, H - 110);
+  // The shop rows carry their own description. It goes in a box of its own under the list,
+  // where it has the width to be read and cannot land on the row below it.
+  const shown = fields[cr.index];
+  if (shown && shown.detail) {
+    // Measured up from the key strip at H - 60, so two wrapped lines always clear it.
+    const bx = 22, bw = W - 474, by = H - 142;
+    ctx.fillStyle = 'rgba(10,12,17,0.92)'; ctx.fillRect(bx - 10, by - 22, bw + 20, 62);
+    ctx.strokeStyle = COL.panelEdge; ctx.lineWidth = 1;
+    ctx.strokeRect(bx - 9.5, by - 21.5, bw + 19, 61);
+    text(shown.label.toUpperCase(), bx, by, 11, COL.gold, 'left', 'bold');
+    wrapText(shown.detail, bw, 12).slice(0, 2).forEach((l, i) => text(l, bx, by + 17 + i * 16, 12, COL.ink, 'left'));
+  }
   for (let i = 0; i < Math.min(rows, fields.length - cr.skillScroll); i++) {
     const f = fields[i + cr.skillScroll];
     const y = 118 + i * 24, sel = (i + cr.skillScroll) === cr.index;
@@ -4047,12 +4776,13 @@ function creatorDraw() {
       const base = sv + f.value + chip;
       vs = `${f.value}${chip ? ' +' + chip + ' chip' : ''}   (${f.stat} ${sv} + ${f.value + chip} = ${base})`;
     }
-    if (f.kind === 'choice' && WEAPONS[f.value]) {
+    if (f.kind === 'choice' && !f.detail && WEAPONS[f.value]) {
       const w = WEAPONS[f.value];
       vs = `${f.value}   ${w.dice ? w.dice + 'd6' : 'by BODY'}${w.mag ? ' mag ' + w.mag : ''} ROF ${w.rof}  ${w.cost}eb`;
     }
-    if (f.kind === 'choice' && ARMOR[f.value] && f.k === 'armor') vs = `${f.value}   SP ${ARMOR[f.value].sp}  penalty ${ARMOR[f.value].penalty}  ${ARMOR[f.value].cost}eb`;
     text(vs, W - 470, y, 14, sel ? COL.gold : COL.faint, 'right');
+    // The shop rows carry their own line: what the thing does, under the row that is picked.
+
   }
   keyBar([
     'Up/Down move    Left/Right change the value    ENTER type into a text field    PageUp/PageDown jump ten    TAB next section',

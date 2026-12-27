@@ -14,6 +14,20 @@ window.CONFIG = {
   default_room_h: { value: 32, min: 6, max: 48, step: 1 },       // squares
   elev_step_height: { value: 0.45, min: 0.1, max: 1.5, step: 0.05 }, // world units per elevation step
 
+  // ---- Line of fire: a real ray, in metres -----------------------------------------
+  // elev_step_height above is how tall a step is DRAWN; this is how tall it COUNTS. They are
+  // separate on purpose: the drawn dais reads as a low platform, and at half a metre a step
+  // a two-step dais is chest-high cover you can shoot over from standing and fight from on
+  // top of. Tie them together and a two-step dais becomes a head-high wall nobody shoots past.
+  elev_step_metres: { value: 0.5, min: 0.1, max: 3, step: 0.1 },
+  unit_height_m: { value: 1.8, min: 0.5, max: 3, step: 0.1 },    // how tall a standing operative is
+  eye_height_m: { value: 1.5, min: 0.3, max: 3, step: 0.1 },     // where the shot leaves from
+  prone_height_m: { value: 0.5, min: 0.1, max: 1.5, step: 0.1 }, // and when they are Prone
+  wall_height_m: { value: 3, min: 0.5, max: 8, step: 0.5 },      // a wall square, above its own ground
+  los_samples: { value: 6, min: 2, max: 16, step: 1 },           // ray samples per square crossed
+  los_bodies_block: { value: 1, min: 0, max: 1, step: 1 },       // 1: an operative in the way stops the shot
+  los_aim_points: { value: 3, min: 1, max: 3, step: 1 },         // head, chest and legs; RED's cover is binary
+
   // ---- Vandal Hearts layer over RED ------------------------------------------------
   block_front: { value: 30, min: 0, max: 90, step: 5 },          // % block chance attacked from the front
   block_side: { value: 15, min: 0, max: 90, step: 5 },           // % attacked from the side
@@ -49,7 +63,9 @@ window.CONFIG = {
   skill_points: { value: 86, min: 40, max: 160, step: 2 },
   skill_cap_creation: { value: 6, min: 2, max: 10, step: 1 },
   basic_skill_min: { value: 2, min: 0, max: 4, step: 1 },
-  starting_eb: { value: 2550, min: 0, max: 100000, step: 50 },  // RED's Complete Package; raise it to field chrome
+  starting_eb: { value: 2550, min: 0, max: 100000, step: 50 },
+  attachment_slots: { value: 3, min: 0, max: 6, step: 1 },     // 2.2: three on every non-exotic ranged weapon
+  exotic_ap_sp: { value: 11, min: 1, max: 20, step: 1 },       // 4: monoblade and railgun ignore armour under this  // RED's Complete Package; raise it to field chrome
   role_rank_start: { value: 4, min: 1, max: 10, step: 1 },
   roster_max: { value: 100, min: 3, max: 200, step: 1 },         // how many operatives the roster holds
   roster_page: { value: 12, min: 3, max: 24, step: 3 },          // cards shown at once on the Operatives screen

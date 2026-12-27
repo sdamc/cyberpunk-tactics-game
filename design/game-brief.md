@@ -71,6 +71,9 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 - [x] What the chrome does, wired rather than described - Kerenzikov and Sandevistan on Initiative, Grafted Muscle & Bone Lace and the Linear Frames on BODY (so on HP, Death Save and brawling damage), Skin Weave and Subdermal Armor on SP (highest layer wins), the Targeting Scope on Aimed Shots, TeleOptics past 51m, the Pain Editor cancelling the wound penalties, the Skill Chip's +3, and Big Knucks, Talon Foot, Cybersnake and Vampyres as weapons you can carry. Humanity Loss drags EMP down with it and says so.
 - [x] A text box - press ENTER on a typed field, or R on a roster card, and type. Renaming re-files the operative alphabetically.
 - [x] The roster holds 100 operatives, A to Z, a page of cards at a time, with no empty slots to step over and a card at the end that builds a new one.
+- [ ] The combat cut-in — the screen splits when a shot resolves, the attacker firing on one side and the one being shot taking it on the other, from attack and hit sheets you draw. The hit sheet carries the knockout: a dropped row whose last frame is the pose that holds. Waiting on the sheets; `sprite-guide.md` is the spec they are drawn to.
+- [ ] Field sheets at twice the resolution, with the three states the board gets wrong today — a hit flinch instead of a white flash, a body on the ground for Unconscious and Dead instead of a figure standing upright tinted maroon, and a prone figure actually lying down instead of standing while the cover system treats them as half a metre tall. Waiting on the sheets; same guide.
+- [ ] Prop skins — a cyberpunk texture on every cover piece, face, side, top and a wrecked state for when its cover HP runs out. Waiting on the files; same guide.
 
 ## Your systems
 - customizable single room as training mode · in the slice
@@ -107,7 +110,6 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 - Vandal Hearts' own characters, art, names and UI, and CD Projekt / R. Talsorian branding: the rules are built from your spec, the game is yours
 
 ## Out of scope
-- Hit and death sprite frames → add them to the sheets later; flash, shake and a code-drawn blood fountain stand in
 - A campaign map of battles with a story → grow it
 - Classes and promotions (the Dojo tree) → add it as a feature
 - A base, research and gear between battles → add it as a feature
@@ -124,8 +126,13 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 4. Cyberware, Humanity and the gear economy in the creator. **Done, iteration 2; corrected against the complete implant spec in iteration 3.**
 5. The full equipment catalogue - weapon quality, attachments, the clip chart, every ammunition type, the exotics, head armour and shields. **Done, iteration 3.**
 6. A line of fire cast as a real ray in metres, that props, terrain and other operatives stop. **Done, iteration 3.**
+7. The GUI round: the combat cut-in and the prop skins. **Guide written, iteration 4; the build waits on your sheets.**
 
 **After play:** "1 - create branch feat/hardware-v2 / 2 - improve the cyberware sockets to 3 for each type / 3- read the cyberpunk-red-implants to correct your assumptions since it is supposed to be the complete RED's list. Implement the encessary rules in the code so all implants have their desired effect / 4- implement the cyberpunk-red-equipment.md in the weapon shop. / 5- implement a cover system where phisical objects (the ones we place in the room and also characters can stay inh te shooting line and hence make a shot impossible. Make sure that, for that purpuso, vertical and horizontal distances and trajectories are considered"
+
+**After play:** "now it looks like most of the mechanics are already working. ill invest more on the GUI. i want that in a combat: 1- The camera splits between the attacker and the attacked, shoing one attacking and the other being hit. Ill provide a attacking sprite grid and a defending/wonded sprite / 2- The scenery have skins for the props in a cyberpunk theme. Ill provide the sprites, but i need you to write a guide for me on how they should be in termos of configs and organization"
+
+**After play:** "your spect terribly misses the character standing and waling, wich could be a separate sprite, and also a knocked out frames in the \"hit\" sprite. improve it"
 
 ---
 

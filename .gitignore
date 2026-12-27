@@ -173,3 +173,48 @@ $RECYCLE.BIN/
 # the project root. Anchored so a reports/ folder elsewhere stays tracked.
 /reports/
 /test-results/
+
+# ============================================================================
+# === Claude Code Game Studios scaffolding ===
+# ============================================================================
+# This repository holds the game, not the studio that builds it. Everything
+# below ships with Claude Code Game Studios and is kept on disk, out of git:
+# it is upstream's code, it is large, and some of it (the rules transcription
+# under .claude/rules/) is third-party material that must not be published.
+#
+# These paths were tracked until the "chore: untrack the studio scaffolding"
+# commit. `git rm -r --cached` stopped the tracking; the files are untouched
+# on disk and still in history. To get the studio back on a fresh clone, clone
+# Donchitos/Claude-Code-Game-Studios over the top.
+.claude/
+studio-tests/
+docs/
+.github/
+production/
+src/
+design/CLAUDE.md
+design/registry/
+.worktreeinclude
+CHANGELOG.md
+CLAUDE.md
+CONTRIBUTING.md
+SECURITY.md
+UPGRADING.md
+project.yaml
+# The studio's MIT licence, (c) Donchitos. It covers the studio's code, which is
+# no longer here, so keeping it would have claimed it covers this game. Left on
+# disk, out of git. Your own LICENSE needs `git add -f LICENSE` after replacing
+# this one, or take this line out.
+/LICENSE
+
+# Reference material dropped in for the build: sprite sheets as uploaded, the
+# Cyberpunk RED transcription, the Vandal Hearts notes, the Chrome Anima
+# outline. Source material, not game code, and not ours to republish.
+references/
+
+# What IS tracked, deliberately:
+#   prototypes/        the game itself
+#   design/game-brief.md  the one-page design record
+#   .gitattributes     LF rules that the game's evidence/*.tsv relies on
+#   .gitignore         this file
+#   README.md          what the repository is

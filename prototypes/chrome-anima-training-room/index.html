@@ -25,12 +25,15 @@
 <input id="files" type="file" accept="application/json">
 <script src="vendor/three.js"></script>
 <script src="assets/sprites.js"></script>
+<script src="assets/cutins.js"></script>
+<script src="assets/skins.js"></script>
 <script src="config.js"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
      One line per file - a file:// page cannot list a folder, so this IS the index. -->
 <script src="data/library.js"></script>
 <script src="data/rooms/mercato-sotterraneo.js"></script>
+<script src="data/rooms/vicolo-abbandonato.js"></script>
 <script src="data/operatives/vespa-kerenzik.js"></script>
 <script>
 'use strict';
@@ -472,13 +475,46 @@ const TERRAIN_KEYS = Object.keys(TERRAIN);
 
 // Props: cover pieces the editor places. material maps into COVER_HP.
 const PROPS = {
-  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false },
-  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false },
-  pillar:   { name: 'Pillar',       material: 'Stone',     thick: true,  h: 1.8,  blocksLos: true },
-  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true },
-  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false },
-  barrel:   { name: 'Fuel Barrel',  material: 'Steel',     thick: false, h: 0.7,  blocksLos: false },
+  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false, shape: 'box' },
+  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false, shape: 'box' },
+  pillar:   { name: 'Pillar',       material: 'Stone',     thick: true,  h: 1.8,  blocksLos: true,  shape: 'cyl' },
+  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true,  shape: 'box' },
+  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false, shape: 'slab' },
+  barrel:   { name: 'Fuel Barrel',  material: 'Steel',     thick: false, h: 0.7,  blocksLos: false, shape: 'cyl' },
+  // --- the alley and the facility -------------------------------------------------------
+  brickwall:    { name: 'Brick Wall',      material: 'Stone',    thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3 },
+  graffitiwall: { name: 'Graffiti Wall',   material: 'Concrete', thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3 },
+  corrugated:   { name: 'Corrugated Sheet', material: 'Steel',   thick: false, h: 2.0, blocksLos: true,  shape: 'slab', variants: 3 },
+  secwall:      { name: 'Security Wall',   material: 'Steel',    thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3 },
+  bulkhead:     { name: 'Bulkhead',        material: 'Steel',    thick: true,  h: 2.0, blocksLos: true,  shape: 'slab', variants: 3 },
+  chainlink:    { name: 'Chainlink Fence', material: 'Steel',    thick: false, h: 2.0, blocksLos: false, shape: 'slab', variants: 3 },
+  securitygate: { name: 'Security Gate',   material: 'Bulletproof Glass', thick: true, h: 2.2, blocksLos: false, shape: 'slab' },
+  dumpster:     { name: 'Dumpster',        material: 'Steel',    thick: false, h: 1.2, blocksLos: false, shape: 'box' },
+  sandbag:      { name: 'Sandbags',        material: 'Concrete', thick: false, h: 0.8, blocksLos: false, shape: 'box' },
+  planter:      { name: 'Planter',         material: 'Concrete', thick: false, h: 0.8, blocksLos: false, shape: 'box' },
+  acunit:       { name: 'AC Unit',         material: 'Steel',    thick: false, h: 0.9, blocksLos: false, shape: 'box' },
+  cabletray:    { name: 'Cable Tray',      material: 'Steel',    thick: false, h: 0.5, blocksLos: false, shape: 'slab' },
+  coolant:      { name: 'Coolant Pipe',    material: 'Steel',    thick: false, h: 1.4, blocksLos: true,  shape: 'cyl' },
+  vending:      { name: 'Vending Machine', material: 'Steel',                 thick: false, h: 1.9, blocksLos: true,  shape: 'box' },
+  kiosk:        { name: 'Street Kiosk',    material: 'Plaster/Foam/Plastic', thick: true,  h: 2.0, blocksLos: true,  shape: 'box' },
+  console:      { name: 'Console',         material: 'Plaster/Foam/Plastic', thick: true,  h: 1.0, blocksLos: false, shape: 'box' },
+  mainframe:    { name: 'Mainframe',       material: 'Steel',    thick: true,  h: 1.8, blocksLos: true,  shape: 'box' },
+  ups:          { name: 'UPS Cabinet',     material: 'Steel',    thick: false, h: 1.3, blocksLos: false, shape: 'box' },
 };
+// Every skin file, variants included: what loadPropSkins fetches and what skins.js is keyed by.
+const SKIN_KEYS = (() => {
+  const out = [];
+  for (const k of Object.keys(PROPS)) {
+    out.push(k);
+    for (let v = 2; v <= (PROPS[k].variants || 1); v++) out.push(`${k}-v${v}`);
+  }
+  return out;
+})();
+// Which skin a given prop wears. v is 0 for the base file, 1 for -v2, 2 for -v3.
+function propSkinKey(prop) {
+  const v = prop && prop.v ? prop.v : 0;
+  return v > 0 ? `${prop.kind}-v${v + 1}` : (prop ? prop.kind : '');
+}
 const PROP_KEYS = Object.keys(PROPS);
 
 // 6.2 Black ICE. [PER, SPD, ATK, DEF, REZ]
@@ -781,6 +817,9 @@ const CHASSIS = [
   { id: 'ironclad', file: 'assets/field/ironclad-field.png', label: 'Ironclad chassis', note: 'full-metal tank build' },
   { id: 'maltine',  file: 'assets/field/maltine-field.png',  label: 'Maltine chassis',  note: 'bionic-armed brawler' },
   { id: 'shane',    file: 'assets/field/shane-field.png',    label: 'Shane chassis',    note: 'long-coat marksman' },
+  { id: 'drbo',     file: 'assets/field/drbo-field.png',     label: 'Drbo chassis',     note: 'glowing visor and a circuit weave' },
+  { id: 'gorov',    file: 'assets/field/gorov-field.png',    label: 'Gorov chassis',    note: 'bare-chested heavy, plated shoulder' },
+  { id: 'karla',    file: 'assets/field/karla-field.png',    label: 'Karla chassis',    note: 'silver-haired shot in sleek plate' },
 ];
 
 function blankOperative(name) {
@@ -1497,10 +1536,13 @@ function defaultRoom() {
   return r;
 }
 
-function newProp(kind) {
+function newProp(kind, variant) {
   const p = PROPS[kind];
   const hp = COVER_HP[p.material][p.thick ? 0 : 1];
-  return { kind, hp, maxHp: hp, destroyed: false };
+  const n = p.variants || 1;
+  // a run of the same wall should not tile identically, so the skin is picked here and kept
+  const v = variant != null ? Math.max(0, Math.min(n - 1, variant)) : (n > 1 ? Math.floor(rng() * n) : 0);
+  return { kind, hp, maxHp: hp, destroyed: false, v };
 }
 
 function tileAt(room, x, y) {
@@ -2330,8 +2372,60 @@ function measureSheet(img) {
 }
 function sheetFor(id) { const s = sprites[id]; return (s && s.sheet) || SHEET; }
 
+// ---- Cut-in sheets: <id>-attack.png and <id>-hit.png, 160x200 cells -------------------
+// These are the sheets the cut-in was always meant to draw from. The field sheet stays the
+// board's; this one is drawn big and slow, so it carries poses the board never shows -
+// a held aiming stance, sparks off armour that held, the drop.
+const CUT_ROW = {
+  attack: { fire: 0, melee: 1, autofire: 2, stance: 3 },
+  hit:    { brace: 0, hit: 1, armour: 2, crit: 3, dropped: 4, out: 5 },
+};
+// What to fall back to when a sheet is short a row. sprite-guide.md section 3.4 and 3.5.
+const CUT_CHAIN = {
+  attack: { melee: ['melee', 'fire'], autofire: ['autofire', 'fire'], stance: ['stance', 'fire'], fire: ['fire'] },
+  hit: { armour: ['armour', 'hit', 'brace'], crit: ['crit', 'hit', 'brace'], dropped: ['dropped', 'hit', 'brace'],
+         out: ['out', 'dropped', 'hit', 'brace'], hit: ['hit', 'brace'], brace: ['brace'] },
+};
+const cutSheets = {};
+let cutSheetsPending = 0;
+function loadCutinSheets() {
+  for (const c of CHASSIS) for (const which of ['attack', 'hit']) {
+    const key = c.id + ':' + which;
+    const img = new Image();
+    cutSheets[key] = { img, ok: false, rows: 0, cols: 0 };
+    cutSheetsPending++;
+    img.onload = () => {
+      cutSheetsPending--;
+      const cw = Math.round(tune.cutin_cell_w), ch = Math.round(tune.cutin_cell_h);
+      if (img.width % cw === 0 && img.height % ch === 0 && img.width >= cw && img.height >= ch) {
+        cutSheets[key].ok = true;
+        cutSheets[key].cols = img.width / cw;
+        cutSheets[key].rows = img.height / ch;
+      } else {
+        spriteNote(`${key}: ${img.width}x${img.height} is not a whole number of ${cw}x${ch} cells - field sheet in use`);
+      }
+    };
+    img.onerror = () => { cutSheetsPending--; };   // no cut-in sheet is fine: the field sheet stands in
+    const baked = window.CUTIN_DATA && window.CUTIN_DATA[key];
+    img.src = baked || `assets/cutin/${c.id}-${which}.png`;
+  }
+}
+// The sheet to draw one side from, and the row on it, after the fallback chain. Returns null
+// when there is no cut-in sheet at all, and the caller uses the field sheet instead.
+function cutSheetRow(chassis, which, want) {
+  if (tune.cutin_sheets <= 0) return null;
+  const sh = cutSheets[chassis + ':' + which];
+  if (!sh || !sh.ok) return null;
+  for (const name of (CUT_CHAIN[which][want] || [want])) {
+    const r = CUT_ROW[which][name];
+    if (r != null && r < sh.rows) return { sh, row: r };
+  }
+  return { sh, row: 0 };
+}
+
 function loadSprites() {
   loadPropSkins();
+  loadCutinSheets();
   for (const c of CHASSIS) {
     const img = new Image();
     sprites[c.id] = { img, ok: false, id: c.id, label: c.label, sheet: null };
@@ -2381,7 +2475,8 @@ const propSkins = {};
 let propSkinsPending = 0;
 
 function loadPropSkins() {
-  for (const kind of PROP_KEYS) {
+  loadTerrainSkins();
+  for (const kind of SKIN_KEYS) {
     const img = new Image();
     propSkins[kind] = { img, ok: false, single: false };
     propSkinsPending++;
@@ -2399,13 +2494,48 @@ function loadPropSkins() {
     img.src = baked || `assets/props/prop-${kind}.png`;
   }
 }
+// ---- Terrain textures: assets/terrain/<kind>.png, 64x64 ---------------------------------
+// The floor used to be a flat colour run through a Bayer dither. A real texture goes in its
+// place when one is there; makeTerrainTexture still draws the dithered colour for any kind
+// that has no file, so a half-filled folder is fine.
+const TERRAIN_FILE = { plain: 'plain', rubble: 'rubble', water: 'water', wall: 'wall', bridge: 'bridge', stone: 'marble' };
+const terrainSkins = {};
+let terrainSkinsPending = 0;
+function loadTerrainSkins() {
+  for (const kind of Object.keys(TERRAIN_FILE)) {
+    const name = TERRAIN_FILE[kind];
+    const img = new Image();
+    terrainSkins[kind] = { img, ok: false };
+    terrainSkinsPending++;
+    img.onload = () => {
+      terrainSkinsPending--;
+      terrainSkins[kind].ok = true;
+      if (terrainSkinsPending === 0) retextureBoard();
+    };
+    img.onerror = () => {
+      terrainSkinsPending--;
+      spriteNote(`terrain ${name}: no texture found - dithered colour in use`);
+      if (terrainSkinsPending === 0) retextureBoard();
+    };
+    const baked = window.TERRAIN_DATA && window.TERRAIN_DATA[name];
+    img.src = baked || `assets/terrain/${name}.png`;
+  }
+}
+// The board is built before the textures finish loading, so throw the cached ones away and
+// let the next frame build it again with the real art.
+function retextureBoard() {
+  for (const k of Object.keys(terrainTex)) delete terrainTex[k];
+  if (typeof terrainMatCache !== 'undefined') terrainMatCache.clear();
+  boardKey = '';
+}
+
 // One material per face of one prop kind. Cached: buildBoard can make a lot of these.
 const _propMat = {};
-function propMaterial(kind, cellName, transparent) {
-  const key = kind + ':' + cellName + (transparent ? ':t' : '');
+function propMaterial(skin, cellName, transparent) {
+  const key = skin + ':' + cellName + (transparent ? ':t' : '');
   if (_propMat[key]) return _propMat[key];
-  const sk = propSkins[kind];
-  const p = PROPS[kind];
+  const sk = propSkins[skin];
+  const p = PROPS[skin.replace(/-v\d+$/, '')];
   if (!sk || !sk.ok || tune.prop_skins <= 0) {
     const col = { Wood: 0x7a5a32, Concrete: 0x8d8d86, Stone: 0xcfc8b4, Steel: 0x6f7a86, 'Bulletproof Glass': 0x7fd4e8 }[p.material] || 0x888888;
     return (_propMat[key] = new THREE.MeshLambertMaterial({ color: col, transparent, opacity: transparent ? 0.45 : 1 }));
@@ -2424,10 +2554,11 @@ function propMaterial(kind, cellName, transparent) {
 
 // One cell of a prop skin, for the figures board. Falls back to the flat material colour so a
 // missing skin is still a block of the right colour rather than a hole.
-function drawPropCell(kind, cellName, x, y, size) {
-  const sk = propSkins[kind];
+function drawPropCell(skin, cellName, x, y, size) {
+  const sk = propSkins[skin];
+  const kind = skin.replace(/-v\d+$/, '');
   if (!sk || !sk.ok) {
-    const col = { Wood: '#7a5a32', Concrete: '#8d8d86', Stone: '#cfc8b4', Steel: '#6f7a86', 'Bulletproof Glass': '#7fd4e8' }[PROPS[kind].material] || '#888';
+    const col = { Wood: '#7a5a32', Concrete: '#8d8d86', Stone: '#cfc8b4', Steel: '#6f7a86', 'Bulletproof Glass': '#7fd4e8' }[(PROPS[kind] || {}).material] || '#888';
     ctx.fillStyle = col; ctx.fillRect(x, y, size, size);
     return;
   }
@@ -2532,8 +2663,44 @@ function initGL() {
 
 // A dithered, point-filtered ground texture per terrain kind: the PS1 look, made in code.
 const terrainTex = {};
+// The floor art is painted dark and the board is lit for flat colour, so each texture is
+// redrawn once at load through a gain. Nothing is resampled: the canvas is the file's own
+// size and the filter stays NEAREST, so the pixels are the artist's, only brighter.
+const _terrCanvas = {};
+function terrainSkinCanvas(img) {
+  const g = tune.terrain_skin_gain;
+  if (!(g > 0) || Math.abs(g - 1) < 0.01) return img;
+  const key = img.src.slice(-48) + ':' + g.toFixed(2);
+  if (_terrCanvas[key]) return _terrCanvas[key];
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) {
+    d.data[i] = Math.min(255, d.data[i] * g);
+    d.data[i + 1] = Math.min(255, d.data[i + 1] * g);
+    d.data[i + 2] = Math.min(255, d.data[i + 2] * g);
+  }
+  x.putImageData(d, 0, 0);
+  return (_terrCanvas[key] = c);
+}
 function makeTerrainTexture(kind) {
   if (terrainTex[kind]) return terrainTex[kind];
+  // a real texture from assets/terrain/ wins over the dithered flat colour below
+  const skin = terrainSkins[kind];
+  if (skin && skin.ok && tune.terrain_skins > 0) {
+    const t = new THREE.Texture(terrainSkinCanvas(skin.img));
+    t.magFilter = THREE.NearestFilter;
+    t.minFilter = THREE.NearestFilter;
+    t.generateMipmaps = false;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.needsUpdate = true;
+    terrainTex[kind] = t;
+    return t;
+  }
   const S = 32;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
@@ -2675,18 +2842,26 @@ function makePropMesh(prop, x, y, room, wrecked) {
   const top = tileTop(room, x, y);
   const h = wrecked ? p.h * tune.prop_wreck_height : p.h;
   const clear = p.material === 'Bulletproof Glass';
-  const M = c => propMaterial(prop.kind, wrecked ? 'wrecked' : c, clear);
+  const skin = propSkinKey(prop);
+  const M = c => propMaterial(skin, wrecked ? 'wrecked' : c, clear);
   // BoxGeometry groups run +X, -X, +Y, -Y, +Z, -Z: the narrow sides, the top, the unseen
   // underside, then the two wide faces. A cylinder runs wrap, top cap, bottom cap.
   const box = [M('side'), M('side'), M('top'), M('top'), M('face'), M('face')];
   const cyl = [M('face'), M('top'), M('top')];
   let mesh;
-  if (prop.kind === 'pillar') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, h, 7), cyl);
-  else if (prop.kind === 'barrel') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, h, 8), cyl);
-  else if (prop.kind === 'server') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), box);
-  else if (prop.kind === 'glass') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.14), box);
-  else if (prop.kind === 'barrier') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, h, 0.42), box);
-  else mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, h, 0.72), box);
+  if (p.shape === 'cyl') {
+    const r = prop.kind === 'pillar' ? 0.3 : prop.kind === 'coolant' ? 0.22 : 0.3;
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r * (prop.kind === 'pillar' ? 1.13 : 1), h, prop.kind === 'pillar' ? 7 : 8), cyl);
+  } else if (p.shape === 'slab') {
+    // a wall, a fence, a screen: the whole square wide, barely any depth
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.96, h, 0.16), box);
+  } else if (prop.kind === 'server' || prop.kind === 'mainframe') {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), box);
+  } else if (prop.kind === 'barrier' || prop.kind === 'sandbag' || prop.kind === 'dumpster') {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, h, 0.42), box);
+  } else {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, h, 0.72), box);
+  }
   mesh.position.set(worldX(x, room), top + h / 2, worldZ(y, room));
   return mesh;
 }
@@ -2842,6 +3017,81 @@ function updateFloaters(dt) {
     if (f.t >= f.life) floaters.splice(i, 1);
   }
 }
+// The HP bar that sits over a sprite's head, filled in that side's colour. One projection
+// per unit, the same one the floating numbers use: the square's top plus a height in metres,
+// then a second point a metre higher to learn how many pixels a metre is at that depth.
+function drawUnitBars() {
+  if (tune.hpbar_enabled <= 0 || !state.units) return;
+  for (const u of state.units) {
+    if (u.dead || u.removed) continue;
+    const h = tileTop(state.room, u.gx, u.gy) + tune.hpbar_height;
+    const sc = toScreen(worldX(u.px, state.room), h, worldZ(u.py, state.room));
+    if (!sc) continue;
+    const ref = toScreen(worldX(u.px, state.room), h + 1, worldZ(u.py, state.room));
+    const ppm = ref ? Math.abs(sc.y - ref.y) : 26;
+    const w = Math.max(tune.hpbar_min_width, Math.min(tune.hpbar_width, tune.hpbar_width * ppm / 26));
+    const th = Math.max(2, Math.round(tune.hpbar_thick * w / tune.hpbar_width));
+    const x = Math.round(sc.x - w / 2), y = Math.round(sc.y - th);
+    const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
+    const team = u.side === 0 ? '#ff2b4a' : '#2b6bff';
+    ctx.save();
+    ctx.fillStyle = 'rgba(5,6,9,0.82)';                       // a plate, so it reads on any floor
+    ctx.fillRect(x - 1, y - 1, w + 2, th + 2);
+    if (u.hp > 0) { ctx.fillStyle = team; ctx.fillRect(x, y, Math.round(w * frac), th); }
+    // the Seriously Wounded line, where RED starts taking -2 off every Action
+    const swx = x + Math.round(w * (seriouslyWoundedAt(u.maxHp) / u.maxHp));
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(swx, y, 1, th);
+    ctx.strokeStyle = u.hp < 1 ? '#ff2b4a' : 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 0.5, y - 0.5, w + 1, th + 1);
+    ctx.restore();
+    // Mortally Wounded: say so on the board, not only in the log
+    if (u.hp < 1 && w > 26) text('DOWN', sc.x, y - 4, Math.max(9, Math.round(11 * w / tune.hpbar_width)), '#ff2b4a', 'center', 'bold');
+  }
+}
+
+// ---- The Death Save, made visible ----------------------------------------------------
+// The roll already happened and was already logged; what it never had was a moment. The
+// board holds here so the 1d10 against BODY is read before the initiative moves on.
+let deathBeat = null;
+function startDeathBeat(u, ds) {
+  if (tune.deathbeat_enabled <= 0) return;
+  deathBeat = { u, ds, t: 0, life: tune.deathbeat_time, thenAdvance: false };
+}
+function updateDeathBeat(dt) {
+  const b = deathBeat;
+  b.t += dt;
+  // any key skips it, but not the one that opened it: Enter ends the turn, and that press is
+  // still down on this moment's first frame
+  if (b.t > tune.beat_grace && (hit.size > 0 || mouse.clicked)) b.t = b.life;
+  if (b.t < b.life) return;
+  deathBeat = null;
+  if (b.thenAdvance && !state.over) advanceInitiative();
+}
+function drawDeathBeat() {
+  const b = deathBeat;
+  if (!b) return;
+  const d = b.ds, u = b.u, p = Math.min(1, b.t / b.life);
+  const dead = !d.survived;
+  const colour = dead ? '#ff2b4a' : '#ffb020';
+  ctx.save();
+  ctx.fillStyle = `rgba(7,8,11,${0.5 * Math.min(1, p * 6)})`;  // dim the board, do not hide it
+  ctx.fillRect(0, 0, W, H);
+  const cx = Math.round(W * 0.42), cy = 268;   // clear of the tile panel at the top left
+  panel(cx - 290, cy - 56, 580, 150);
+  text('DEATH SAVE', cx, cy - 26, 15, COL.faint, 'center');
+  text(u.name, cx, cy + 4, 26, COL.ink, 'center', 'bold');
+  text(`1d10(${d.nat}) + ${d.penalty} penalty = ${d.total}   vs BODY ${u.body}`, cx, cy + 32, 15, COL.dim, 'center');
+  text(dead ? 'DEAD' : 'STILL BREATHING', cx, cy + 62, 24, colour, 'center', 'bold');
+  text(dead
+    ? (d.nat === 10 ? 'a natural 10 on the Death Save is death, whatever the BODY' : 'the roll reached BODY - Mortally Wounded becomes Dead')
+    : `under BODY, so they live - the next save is at +${u.deathPenalty}`,
+    cx, cy + 82, 11, COL.faint, 'center');
+  text('any key skips', W - 16, H - 16, 11, COL.faint, 'right');
+  ctx.restore();
+}
+
 function drawFloaters() {
   if (!floaters.length || !glReady) return;
   ctx.save();
@@ -3280,12 +3530,28 @@ function startUnitTurn(u) {
     pushLog(`${u.name} DEATH SAVE: 1d10(${ds.nat}) + ${ds.penalty} = ${ds.total} vs BODY ${u.body} -> ${ds.survived ? 'survives' : 'DEAD'}`);
     if (ds.survived) u.deathPenalty += 1; else killUnit(u);
     logEvent('deathsave', { unit: u.name, survived: ds.survived });
+    startDeathBeat(u, ds);
   }
   checkOver();
   if (state.over) return;
-  if (u.dead || u.removed || u.down) { advanceInitiative(); return; }
+  if (u.dead || u.removed || u.down) {
+    // with a beat running the initiative waits for it; otherwise the roll resolved and the
+    // turn moved on inside one frame, and nothing was ever drawn
+    if (deathBeat) { deathBeat.thenAdvance = true; return; }
+    advanceInitiative();
+    return;
+  }
   state.cursor = { x: u.gx, y: u.gy };
   selectUnit(u);
+}
+// Whose turn does not come round at all. A Mortally Wounded unit is NOT one of them: the
+// game tells the player "a Death Save at the start of each of its turns", and that save is
+// rolled in startUnitTurn, so skipping them here meant the save never happened once - the
+// unit simply left the fight. They reach their turn, roll, and then step aside without
+// acting. Only the dead, the removed, and the merely unconscious (down but still at 1 HP or
+// more, from a choke or Sleep ammo) owe nothing and are passed over.
+function skipsTurn(u) {
+  return !u || u.dead || u.removed || (u.down && u.hp >= 1);
 }
 // The next name down the initiative list; past the end, a new Round starts at the top.
 function advanceInitiative() {
@@ -3300,12 +3566,9 @@ function advanceInitiative() {
       pushLog(`--- ROUND ${state.turnNo} ---`);
     }
     guard++;
-  } while (guard < state.order.length * 2 + 2 && (() => {
-    const u = activeUnit();
-    return !u || u.dead || u.removed || u.down;
-  })());
+  } while (guard < state.order.length * 2 + 2 && skipsTurn(activeUnit()));
   const u = activeUnit();
-  if (!u || u.dead || u.removed || u.down) { checkOver(); return; }
+  if (!u || u.dead || u.removed) { checkOver(); return; }
   startUnitTurn(u);
 }
 function pushLog(line) {
@@ -3613,7 +3876,7 @@ function doAction(u, act, target) {
         { size: tune.float_size * 0.6, bold: false });
     }
   }
-  startCutin(u, target, log, act.label);
+  startCutin(u, target, log, act.label, act.id);
   checkOver();
   afterAction(u);
 }
@@ -3689,13 +3952,15 @@ const CUTIN_GLOSS = {
   crit: 'two or more damage dice came up 6: +5 to HP, and an injury',
   dropped: 'below 1 HP - Mortally Wounded, a Death Save at the start of each turn',
 };
-function startCutin(att, def, log, label) {
+const CUT_MODE = { autofire: 'autofire', melee: 'melee', brawl: 'melee' };
+function startCutin(att, def, log, label, actId) {
   if (tune.cutin_enabled <= 0 || !att || !def || att === def) return;
   const out = cutinOutcome(log, def);
   if (out.res && out.toHP < tune.cutin_min_damage) return;
   const res = out.res;
   cutin = {
     a: att, d: def, kind: out.kind, label: label || 'Attack',
+    mode: CUT_MODE[actId] || 'fire',
     headline: (log.lines && log.lines[0]) || '',
     detail: res ? `${res.dice.join('+')} = ${res.rolled} - SP${res.sp} -> ${res.toHP} to HP`
          : out.kind === 'jammed' ? 'the weapon jammed and no shot was fired'
@@ -3705,54 +3970,78 @@ function startCutin(att, def, log, label) {
     t: 0, phase: 0,
   };
 }
+// How long this cut-in has been on screen, across its phases.
+function cutinElapsed(c) {
+  const durs = cutinDurations();
+  let t = c.t;
+  for (let i = 0; i < c.phase && i < durs.length; i++) t += Math.max(0.01, durs[i]);
+  return t;
+}
 function updateCutin(dt) {
   const c = cutin, durs = cutinDurations();
-  if (hit.size > 0 || mouse.clicked) { cutin = null; return; }   // any key skips it
   c.t += dt;
+  // same grace as the Death Save beat: the Enter that confirmed the shot is still down here
+  if (cutinElapsed(c) > tune.beat_grace && (hit.size > 0 || mouse.clicked)) { cutin = null; return; }
   while (c.phase < durs.length && c.t >= Math.max(0.01, durs[c.phase])) { c.t -= Math.max(0.01, durs[c.phase]); c.phase++; }
   if (c.phase >= durs.length) cutin = null;
 }
 // One figure, straight from the sheet at cutin_scale screen pixels per drawn pixel. This does
 // not go through drawSpriteCell, whose scale is still measured against the old 64px cell.
-function drawCutinFigure(chassis, row, col, x, footY, px, mirror) {
-  const sp = sprites[chassis], sh = sheetFor(chassis);
-  if (!sp || !sp.ok) {
-    text('no sheet for ' + chassis, x, footY - 60, 16, COL.warn);
-    return;
+function drawCutinFigure(side, x, footY, px, mirror) {
+  let img, cw, ch, base, rows, cols, row;
+  if (side.cut) {                                  // the dedicated 160x200 sheet
+    img = side.cut.sh.img;
+    cw = Math.round(tune.cutin_cell_w); ch = Math.round(tune.cutin_cell_h);
+    base = tune.cutin_baseline;
+    rows = side.cut.sh.rows; cols = side.cut.sh.cols; row = side.cut.row;
+  } else {                                         // no cut-in sheet: the board's field sheet
+    const sp = sprites[side.chassis], sh = sheetFor(side.chassis);
+    if (!sp || !sp.ok) { text('no sheet for ' + side.chassis, x, footY - 60, 16, COL.warn); return; }
+    img = sp.img; cw = sh.cw; ch = sh.ch; base = sh.baseline; rows = sh.rows; cols = sh.cols;
+    row = Math.max(0, Math.min(side.fieldRow, sh.rows - 1));
   }
-  row = Math.max(0, Math.min(row, sh.rows - 1));
-  col = Math.max(0, Math.min(col, sh.cols - 1));
+  row = Math.max(0, Math.min(row, rows - 1));
+  const col = Math.max(0, Math.min(cols - 1, Math.floor(Math.max(0, side.p) * cols)));
   ctx.save();
   ctx.translate(x, footY);
   ctx.scale(mirror ? -px : px, px);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sp.img, col * sh.cw, row * sh.ch, sh.cw, sh.ch, -sh.cw / 2, -sh.baseline, sh.cw, sh.ch);
+  ctx.drawImage(img, col * cw, row * ch, cw, ch, -cw / 2, -base, cw, ch);
   ctx.restore();
 }
 // A row spread evenly across its phase, played once, then holding its last frame. p is how far
 // through the phase we are, 0 to 1; at p >= 1 the row sits on its final frame.
-function cutinFrame(chassis, p) {
-  const sh = sheetFor(chassis);
-  return Math.max(0, Math.min(sh.cols - 1, Math.floor(Math.max(0, p) * sh.cols)));
-}
+// Which outcome maps to which row of the hit sheet. The game already knows the difference
+// between armour holding and a Critical Injury; now there is art for both.
+const CUT_HIT_FOR = { armour: 'armour', crit: 'crit', dropped: 'dropped', hit: 'hit' };
 function cutinRows() {
   const c = cutin, ph = CUTIN_PHASE[c.phase] || 'hold';
   const firing = ph === 'fire';
   const reacting = ph === 'react' || ph === 'hold';
-  // the attacker fires, then holds the last frame of the shot
-  const aRow = ph === 'brace' ? ANIM_ROW.front.idle : ANIM_ROW.front.fire;
-  const aP = firing ? c.t / Math.max(0.01, tune.cutin_fire_s) : (reacting ? 1 : 0);
-  // the defender braces, then takes it
-  let dRow = ANIM_ROW.front.idle, dP = 0;
-  if (reacting && !CUTIN_NO_REACTION[c.kind]) {
-    dRow = c.kind === 'dropped' ? ANIM_ROW.front.down : ANIM_ROW.front.hit;
-    dP = ph === 'react' ? c.t / Math.max(0.01, tune.cutin_react_s) : 1;
-  }
-  return { aRow, aP, dRow, dP, ph };
+
+  // the attacker holds an aiming stance, then plays the shot once and sits on its last frame
+  const aWant = ph === 'brace' ? 'stance' : (c.mode || 'fire');
+  const a = {
+    chassis: c.a.chassis,
+    cut: cutSheetRow(c.a.chassis, 'attack', aWant),
+    fieldRow: ph === 'brace' ? ANIM_ROW.front.idle : ANIM_ROW.front.fire,
+    p: ph === 'brace' ? (c.t / Math.max(0.01, tune.cutin_brace_s)) % 1 : (firing ? c.t / Math.max(0.01, tune.cutin_fire_s) : 1),
+  };
+  // the defender braces, then takes whatever actually landed
+  const reacts = reacting && !CUTIN_NO_REACTION[c.kind];
+  const dWant = reacts ? (CUT_HIT_FOR[c.kind] || 'hit') : 'brace';
+  const d = {
+    chassis: c.d.chassis,
+    cut: cutSheetRow(c.d.chassis, 'hit', dWant),
+    fieldRow: !reacts ? ANIM_ROW.front.idle : (c.kind === 'dropped' ? ANIM_ROW.front.down : ANIM_ROW.front.hit),
+    p: !reacts ? (c.t / Math.max(0.01, 0.9)) % 1                       // brace loops
+      : (ph === 'react' ? c.t / Math.max(0.01, tune.cutin_react_s) : 1),
+  };
+  return { a, d, ph };
 }
 // The damage, over the one who took it, while the cut-in holds it on screen. The board throws
 // the same number once the cut-in lets go - this is the one you actually watch.
-function drawCutinDamage(x, footY, r) {
+function drawCutinDamage(x, footY, r, figTop) {
   const c = cutin;
   if (r.ph !== 'react' && r.ph !== 'hold') return;
   const durs = cutinDurations();
@@ -3760,7 +4049,7 @@ function drawCutinDamage(x, footY, r) {
   const p = Math.min(1, c.t / Math.max(0.01, durs[i]));
   // it climbs through the react phase, then hangs while you read the roll
   const climb = r.ph === 'react' ? p : 1;
-  const y = footY - 352 - tune.cutin_damage_rise * climb;
+  const y = Math.max(figTop + 86, footY - 352) - tune.cutin_damage_rise * climb;
   const big = c.toHP > 0;
   const label = big ? String(c.toHP)
     : c.kind === 'armour' ? 'SP HELD'
@@ -3793,8 +4082,13 @@ function drawCutin() {
   const c = cutin;
   if (!c) return;
   const r = cutinRows();
-  const px = Math.max(1, Math.round(tune.cutin_scale));
   const mid = Math.round(W / 2), footY = H - 130;
+  // The cut-in cell is taller than the board's, so a fixed scale ran the figure off the top.
+  // Fit it to the space between the banner and the header, and never go past cutin_scale.
+  const baseline = r.a.cut || r.d.cut ? tune.cutin_baseline : sheetFor(c.a.chassis).baseline;
+  const fit = (footY - tune.cutin_head_room) / Math.max(1, baseline);
+  const px = Math.max(1, Math.round(Math.min(tune.cutin_scale, fit) * 2) / 2);
+  const figTop = footY - baseline * px;
 
   ctx.save();
   ctx.fillStyle = '#07080b';          // opaque: the board is gone while this plays
@@ -3820,22 +4114,24 @@ function drawCutin() {
   ctx.strokeStyle = COL.panelEdge; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(mid, 0); ctx.lineTo(mid, H); ctx.stroke();
 
-  drawCutinFigure(c.a.chassis, r.aRow, cutinFrame(c.a.chassis, r.aP), mid / 2, footY, px, false);
-  drawCutinFigure(c.d.chassis, r.dRow, cutinFrame(c.d.chassis, r.dP), mid + mid / 2, footY, px, true);
-  drawCutinDamage(mid + mid / 2, footY, r);
+  drawCutinFigure(r.a, mid / 2, footY, px, false);
+  drawCutinFigure(r.d, mid + mid / 2, footY, px, true);
+  drawCutinDamage(mid + mid / 2, footY, r, figTop);
 
-  // who they are, and what is left of them
-  const head = (u, x, align) => {
-    text(u.name, x, 54, 24, COL.ink, align, 'bold');
-    text(`${WEAPONS[u.weapon] ? u.weapon : 'unarmed'}   SP ${u.spBody}/${u.spBodyMax} body   MOVE ${effStat(u, 'MOVE')}`, x, 78, 13, COL.dim, align);
-    const bw = 280, bx = align === 'left' ? x : x - bw;
-    bar(bx, 92, bw, 9, Math.max(0, u.hp) / u.maxHp, u.hp < u.maxHp / 2 ? COL.scarlet : '#4fd08a');
-    text(`${Math.max(0, u.hp)} / ${u.maxHp} HP`, align === 'left' ? bx : bx + bw, 118, 13, COL.ink, align);
+  // Who they are, and what is left of them. A plate goes behind it: the figure is drawn to
+  // fill the panel and its shoulder reaches up into this band on a tall sheet.
+  const head = (u, x, align, role) => {
+    const bw = 300, bx = align === 'left' ? x : x - bw;
+    ctx.fillStyle = 'rgba(7,8,11,0.74)';
+    ctx.fillRect(bx - 10, 22, bw + 20, 80);
+    text(u.name, x, 46, 22, COL.ink, align, 'bold');
+    text(`${WEAPONS[u.weapon] ? u.weapon : 'unarmed'}   SP ${u.spBody}/${u.spBodyMax}   MOVE ${effStat(u, 'MOVE')}`, x, 66, 12, COL.dim, align);
+    bar(bx, 74, bw, 8, Math.max(0, u.hp) / u.maxHp, u.hp < u.maxHp / 2 ? COL.scarlet : '#4fd08a');
+    text(`${Math.max(0, u.hp)} / ${u.maxHp} HP`, align === 'left' ? bx : bx + bw, 97, 12, COL.ink, align);
+    text(role, align === 'left' ? bx + bw : bx, 97, 10, COL.faint, align === 'left' ? 'right' : 'left');
   };
-  head(c.a, 36, 'left');
-  head(c.d, W - 36, 'right');
-  text('ATTACKER', 36, 136, 11, COL.faint, 'left');
-  text('UNDER FIRE', W - 36, 136, 11, COL.faint, 'right');
+  head(c.a, 36, 'left', 'ATTACKER');
+  head(c.d, W - 36, 'right', 'UNDER FIRE');
 
   // the roll, written out, because the whole point of this game is that nothing is hidden
   const show = c.phase >= 2;
@@ -3975,7 +4271,7 @@ function startAudio() {
   if (audio.ac.state === 'suspended') audio.ac.resume();
 }
 function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
-addEventListener('tune', () => { setMuted(muted); boardKey = ''; });
+addEventListener('tune', () => { setMuted(muted); for (const k of Object.keys(_terrCanvas)) delete _terrCanvas[k]; retextureBoard(); });
 function tone(freq, dur, type = 'square', vol = 0.3) {
   if (!audio || muted) return;
   const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
@@ -4026,6 +4322,7 @@ function playUpdate(dt) {
   state.t += dt;
   // the cut-in holds the whole board still while it replays the shot
   if (cutin) { updateCutin(dt); hit.clear(); mouse.clicked = false; return; }
+  if (deathBeat) { updateDeathBeat(dt); hit.clear(); mouse.clicked = false; return; }
   updateFloaters(dt);
   cameraKeys(); animateCamera(dt);
   for (const u of state.units) {
@@ -4111,7 +4408,12 @@ function playUpdate(dt) {
     }
   }
   if (pressed('KeyC')) { state.inspect = unitAt(state, state.cursor.x, state.cursor.y) || null; }
-  if (pressed('KeyV')) { if (state.sel) state.phase = 'facing'; }
+  // V ends the turn of whoever is up, selected or not. The hint bar promises it plainly, and
+  // a key that only works once you have clicked yourself reads as a key that does not work.
+  if (pressed('KeyV')) {
+    const vu = state.sel || activeUnit();
+    if (vu) { state.sel = vu; state.phase = 'facing'; }
+  }
   if (pressed('KeyF')) {
     const fu = state.sel || activeUnit();
     if (fu && fu.acted) sayActionSpent(fu);
@@ -4307,6 +4609,7 @@ function playDraw() {
   if (state.stage === 'prep') { prepDraw(); return; }
   drawFiringLine();
   drawRangeLabels();
+  drawUnitBars();
   drawFloaters();
   drawHUD();
 }
@@ -4450,7 +4753,8 @@ function drawHUD() {
   text(`camera ${['S', 'W', 'N', 'E'][camTurn]}  tilt ${Math.round(camTilt)}deg  zoom ${Math.round((1 - camZoom) * 100)}%   ${state.room.name}`,
     W - 462, H - 16, 11, COL.faint, 'right');
 
-  drawCutin();   // last: it covers the board while it replays the shot
+  drawDeathBeat();   // over the board, under the cut-in
+  drawCutin();       // last: it covers the board while it replays the shot
 }
 
 // Who is being aimed at right now: the highlighted target in the menu, else the inspected foe.
@@ -6224,19 +6528,23 @@ function figuresDraw() {
     ['hit', 'front', 'hit'], ['down', 'front', 'down'], ['prone', 'front', 'prone'],
   ];
   const fr = Math.floor(state.t * 4);
+  // row pitch comes from how many chassis there are: three fitted at 72, six do not
+  const rowH = Math.max(42, Math.min(72, Math.floor(360 / Math.max(1, CHASSIS.length))));
+  const cellScale = Math.min(1, rowH / 72);
   CHASSIS.forEach((c, i) => {
     const sh = sheetFor(c.id);
-    const y = 150 + i * 72;
-    text(c.label, 40, y - 34, 12, COL.ink, 'left', 'bold');
-    text(`${sh.cols} x ${sh.rows} cells of ${sh.cw}x${sh.ch}`, 40, y - 20, 10, COL.faint, 'left');
+    const y = 134 + i * rowH;
+    text(c.label, 40, y - rowH * 0.42, 11, COL.ink, 'left', 'bold');
+    text(`${sh.cols} x ${sh.rows} of ${sh.cw}x${sh.ch}`, 40, y - rowH * 0.42 + 12, 9, COL.faint, 'left');
     POSES.forEach(([label, view, name], j) => {
       const row = ANIM_ROW[view][name], has = row < sh.rows;
-      const x = 200 + j * 62;
-      drawSpriteCell(c.id, has ? row : ANIM_ROW[view].idle, fr % sh.cols, x, y, 1.0, false);
-      if (i === CHASSIS.length - 1) text(label, x, y + 16, 9, COL.faint);
-      if (!has) text('n/a', x, y - 24, 9, COL.warn);
+      const x = 200 + j * Math.round(62 * cellScale);
+      drawSpriteCell(c.id, has ? row : ANIM_ROW[view].idle, fr % sh.cols, x, y, cellScale, false);
+      if (i === CHASSIS.length - 1) text(label, x, y + 14, 9, COL.faint);
+      if (!has) text('n/a', x, y - rowH * 0.34, 9, COL.warn);
     });
   });
+  const iceTop = 134 + CHASSIS.length * rowH + 16;
   const px = 740;
   text('TERRAIN AND COVER', px, 86, 13, COL.gold, 'left', 'bold');
   TERRAIN_KEYS.forEach((k, i) => {
@@ -6246,24 +6554,32 @@ function figuresDraw() {
     ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, 33, 23);
     text(TERRAIN[k].name, x, y + 36, 11, COL.dim, 'left');
   });
-  text('PROP SKINS - face, side, top, wrecked', px, 222, 12, COL.gold, 'left', 'bold');
+  text(`PROP SKINS - face, side, top, wrecked  (${PROP_KEYS.length} kinds)`, px, 222, 12, COL.gold, 'left', 'bold');
+  // two columns, and the row pitch follows the count: six props fitted at 84, twenty-four do not
+  const prRows = Math.ceil(PROP_KEYS.length / 2);
+  const prH = Math.max(30, Math.min(84, Math.floor(458 / Math.max(1, prRows))));
+  const prCell = Math.max(14, Math.min(40, prH - 14));
   PROP_KEYS.forEach((k, i) => {
-    const x = px + (i % 2) * 260, y = 240 + Math.floor(i / 2) * 84;
+    const x = px + (i % 2) * 266, y = 238 + Math.floor(i / 2) * prH;
     const p = PROPS[k];
-    ['face', 'side', 'top', 'wrecked'].forEach((cell, j) => drawPropCell(k, cell, x + j * 44, y, 40));
-    text(`${p.name}  ${Math.round(p.h * tune.tile_metres * 10) / 10}m`, x, y + 54, 10, COL.dim, 'left');
-    text(`${p.material}, ${COVER_HP[p.material][p.thick ? 0 : 1]} HP${p.blocksLos ? ', blocks sight' : ''}`, x, y + 66, 9, COL.faint, 'left');
+    ['face', 'side', 'top', 'wrecked'].forEach((cell, j) => drawPropCell(k, cell, x + j * (prCell + 2), y, prCell));
+    const tx = x + 4 * (prCell + 2) + 6;
+    text(`${p.name}  ${Math.round(p.h * tune.tile_metres * 10) / 10}m`, tx, y + prCell * 0.46, 9, COL.dim, 'left');
+    text(`${COVER_HP[p.material][p.thick ? 0 : 1]} HP${p.blocksLos ? ', blocks sight' : ''}${p.variants ? `, ${p.variants} skins` : ''}`,
+      tx, y + prCell * 0.46 + 11, 8, COL.faint, 'left');
   });
 
-  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, 400, 13, COL.green, 'left', 'bold');
+  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, iceTop, 13, COL.green, 'left', 'bold');
   const names = Object.keys(BLACK_ICE);
+  const iceRows = Math.ceil(names.length / 6);
+  const iceH = Math.max(86, Math.min(128, Math.floor((H - 40 - (iceTop + 44)) / Math.max(1, iceRows))));
   names.forEach((nme, i) => {
-    const cx = 92 + (i % 6) * 112, cy = 470 + Math.floor(i / 6) * 128;
-    drawICE(nme, cx, cy, 1.25, COL.green);
+    const cx = 92 + (i % 6) * 112, cy = iceTop + 46 + Math.floor(i / 6) * iceH;
+    drawICE(nme, cx, cy, Math.min(1.25, iceH / 128 * 1.25), COL.green);
     const st = BLACK_ICE[nme];
-    text(nme, cx, cy + 44, 13, COL.ink, 'center', 'bold');
-    text(`PER${st.per} SPD${st.spd}`, cx, cy + 60, 10, COL.faint);
-    text(`ATK${st.atk} DEF${st.def} REZ${st.rez}`, cx, cy + 73, 10, COL.faint);
+    text(nme, cx, cy + iceH * 0.3, 12, COL.ink, 'center', 'bold');
+    text(`PER${st.per} SPD${st.spd}`, cx, cy + iceH * 0.3 + 14, 9, COL.faint);
+    text(`ATK${st.atk} DEF${st.def} REZ${st.rez}`, cx, cy + iceH * 0.3 + 25, 9, COL.faint);
   });
   text('Esc / Enter - back to the opening menu', W / 2, H - 16, 13, COL.dim);
 }

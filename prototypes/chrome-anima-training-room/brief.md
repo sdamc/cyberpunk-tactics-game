@@ -135,7 +135,8 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 4. Cyberware, Humanity and the gear economy in the creator. **Done, iteration 2; corrected against the complete implant spec in iteration 3.**
 5. The full equipment catalogue - weapon quality, attachments, the clip chart, every ammunition type, the exotics, head armour and shields. **Done, iteration 3.**
 6. A line of fire cast as a real ray in metres, that props, terrain and other operatives stop. **Done, iteration 3.**
-7. The GUI round: the combat cut-in and the prop skins. **Guide written, iteration 4. Field sheets and prop skins in, iteration 5. Cut-in built, iteration 6, drawing from the field sheets; the dedicated attack and hit sheets will swap straight in.**
+7. The GUI round: the combat cut-in and the prop skins. **Guide written, iteration 4. Field sheets and prop skins in, iteration 5. Cut-in built, iteration 6, drawing from the field sheets. Iteration 9: the dedicated 160x200 attack and hit sheets swapped in as promised, so the cut-in now plays an aiming stance, a shot, and the right reaction of five - brace, hit, armour held, critical, dropped; three more chassis, eighteen more prop kinds with alternative skins, and real terrain textures.**
+8. The board reading itself: an HP bar over every sprite in its side's colour, and the Death Save given a moment of its own. **Done, iteration 9 - and the save turned out never to have been rolled at all.**
 
 **After play:** "1 - create branch feat/hardware-v2 / 2 - improve the cyberware sockets to 3 for each type / 3- read the cyberpunk-red-implants to correct your assumptions since it is supposed to be the complete RED's list. Implement the encessary rules in the code so all implants have their desired effect / 4- implement the cyberpunk-red-equipment.md in the weapon shop. / 5- implement a cover system where phisical objects (the ones we place in the room and also characters can stay inh te shooting line and hence make a shot impossible. Make sure that, for that purpuso, vertical and horizontal distances and trajectories are considered"
 
@@ -158,3 +159,13 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 **After play:** "some items that needs improving: 1 turn order (for some reason, if i dont spend all my movement, i can just keep shooting infinitely. After my action, a char turn should be over / 2 When a unit is shot, i need that the damage it took to be shown floating in the image (e.g. the total damage after all calculations is 6 hp, so a red number six pops into the screen and slightly moves upwards) / 3 The same way, all the string outcomes like MISS and DODGE should all be shown in the zoomed/split combat screen / 4 All maps and operatives should be saved here in this folder as json automaticallly and the game should read from that. this would allowme to ask you to create a custom map based on description and thus saving me time"
 
 **After play:** notes taken in `.claude/docs/memento-improvements.md` - "1 attach actions to mouse buttons (check if it breaks something before apply): zoom with scroll up/down, [ with right click, enter with double click / 2 Moving camera with square selection is outside window, so i can zoom in and not loose sight of a unit / 3 A square occupied by a prop should not be able to be occupied by a unit / Bugfix 1 The damage is popping up in the normal view, so i cannot see it in the zoomed in split combat. Fix it because it needs to be shown on the shooting/hit zoomed in animation"
+
+**After play:** notes taken in `.claude/docs/memento-improvements.md` - "1 show HP bar o top of sprite with the team's color (red or blue) / 2 implement the new characters, props and floors that i uploaded on references / 3 Create a nice custom room as an abandoned italian alley. you dont need to use all of the floors tiles since an alley is a restricted space, but pay attention to rpvoding vertical buildings / Bugfix 1 It says that a downed unit will perform a death save at its turn, but if this is taking place i cant see it"
+
+> The bugfix was the find of the round. The save was not merely invisible: `advanceInitiative` passed over
+> every `down` unit before `startUnitTurn` could roll it, so a Mortally Wounded operative never took
+> another turn and the line promising "a Death Save at the start of each of its turns" was never true.
+> It now rolls, on a held beat that shows the 1d10 against BODY, and the penalty climbs each round as RED
+> says. One thing is left deliberately as it was: a Mortally Wounded operative still cannot act. RED lets
+> them act at -4, and this build does not - that is a combat change beyond what the notes asked for, so
+> it is flagged here rather than made quietly.

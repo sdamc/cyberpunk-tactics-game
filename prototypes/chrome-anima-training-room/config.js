@@ -98,6 +98,13 @@ window.CONFIG = {
   // 2,550eb cap back and an operative over it is not legal to save.
   eb_limit: { value: 0, min: 0, max: 1, step: 1 },
 
+  // 8.6 Terrain textures. assets/terrain/<kind>.png replaces the dithered flat colour. The
+  // art is painted dark, and the board is lit for flat colour, so the texture is brightened
+  // by terrain_skin_gain as it is baked - the pixels are untouched, only their level moves.
+  // 0 turns the textures off and puts the old dithered colour back.
+  terrain_skins: { value: 1, min: 0, max: 1, step: 1 },
+  terrain_skin_gain: { value: 1.6, min: 0.3, max: 3, step: 0.05 },
+
   // 8.7 The mouse. Scroll zooms, right click is the [ key on whatever screen you are on, and
   // a double click is ENTER. mouse_bindings 0 turns all three off and leaves the mouse as it
   // was - a plain left click - in case one of them gets in the way.
@@ -139,6 +146,39 @@ window.CONFIG = {
   cutin_min_damage: { value: 0, min: 0, max: 20, step: 1 },      // skip the cut-in below this much damage
   cutin_damage_size: { value: 92, min: 16, max: 200, step: 2 },  // the damage number over the defender
   cutin_damage_rise: { value: 46, min: 0, max: 240, step: 2 },   // how far it climbs, in screen pixels
+
+  // 9.0b The cut-in sheets. assets/cutin/<id>-attack.png and -hit.png, drawn at 160x200 with
+  // the figure's feet on y=190, as sprite-guide.md section 3 sets out. Attack rows are
+  // fire / melee / autofire / stance; hit rows are brace / hit / armour held / critical /
+  // dropped / out. A chassis with no cut-in sheet falls back to its field sheet, so this can
+  // be turned off and the cut-in still plays.
+  cutin_sheets: { value: 1, min: 0, max: 1, step: 1 },
+  cutin_cell_w: { value: 160, min: 16, max: 512, step: 1 },
+  cutin_cell_h: { value: 200, min: 16, max: 512, step: 1 },
+  cutin_baseline: { value: 190, min: 0, max: 512, step: 1 },
+  // Headroom above the figure, in HUD pixels: the band the name and HP bar sit in. The figure
+  // is scaled to fill whatever is left, up to cutin_scale, so a taller cell draws smaller
+  // rather than off the top of the screen.
+  cutin_head_room: { value: 110, min: 0, max: 400, step: 2 },
+
+  // 9.0c The HP bar over each sprite. Filled in the side's own colour - red for A, blue for
+  // B - so the board reads at a glance without clicking anyone. Height is in metres above
+  // the square; width is in HUD pixels at the widest zoom and shrinks with distance.
+  hpbar_enabled: { value: 1, min: 0, max: 1, step: 1 },
+  hpbar_height: { value: 2.05, min: 0, max: 6, step: 0.05 },
+  hpbar_width: { value: 48, min: 8, max: 160, step: 1 },
+  hpbar_min_width: { value: 20, min: 4, max: 80, step: 1 },
+  hpbar_thick: { value: 7, min: 1, max: 24, step: 1 },
+
+  // 9.0d The Death Save beat. A Mortally Wounded unit rolls at the start of its turn; the
+  // roll used to resolve and advance the initiative inside one frame, so nothing was ever
+  // drawn. This holds the board for a moment and shows it. Any key skips it.
+  deathbeat_enabled: { value: 1, min: 0, max: 1, step: 1 },
+  deathbeat_time: { value: 2.4, min: 0.2, max: 8, step: 0.1 },
+  // Both the beat and the cut-in are started BY a keypress - Enter ends the turn, Enter
+  // confirms the shot - and that same press is still down on the moment's first frame, so
+  // without a grace it skipped itself and was never once seen. Input is ignored this long.
+  beat_grace: { value: 0.35, min: 0, max: 2, step: 0.05 },
 
   // 9.1 Field sheets. A cell is field_cell_w x field_cell_h with the feet on field_baseline.
   // Columns and rows are measured from each file, so a sheet may carry any number of frames

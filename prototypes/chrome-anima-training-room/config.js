@@ -92,4 +92,20 @@ window.CONFIG = {
   shot_line_time: { value: 0.9, min: 0.1, max: 4, step: 0.1 },    // how long the tracer hangs after a shot
   forecast_on: { value: 1, min: 0, max: 1, step: 1 },           // the odds panel when an attack is picked
   hit_shake: { value: 0.22, min: 0, max: 1, step: 0.02 },        // seconds of shake on a hit
+
+  // 9.1 Field sheets. A cell is field_cell_w x field_cell_h with the feet on field_baseline.
+  // Columns and rows are measured from each file, so a sheet may carry any number of frames
+  // and any number of the rows in sprite-guide.md section 2.3. A 320x384 sheet from the first
+  // build is read with the legacy 80 x 64 cell instead; both have the same aspect and the same
+  // baseline fraction, so the billboard maths is identical either way.
+  field_cell_w: { value: 160, min: 16, max: 512, step: 8 },
+  field_cell_h: { value: 128, min: 16, max: 512, step: 8 },
+  field_baseline: { value: 120, min: 8, max: 512, step: 1 },
+  field_hit_time: { value: 0.45, min: 0, max: 2, step: 0.05 },   // seconds the hit row plays
+  field_down_tilt: { value: 1, min: 0, max: 1, step: 1 },        // tip a downed figure over when its sheet has no down row
+
+  // 9.2 Prop skins. prop-<kind>.png, 128x128, four 64x64 cells: face, side, top, wrecked.
+  prop_skins: { value: 1, min: 0, max: 1, step: 1 },
+  prop_wreck_show: { value: 1, min: 0, max: 1, step: 1 },        // leave the wreck on the board after cover HP runs out
+  prop_wreck_height: { value: 0.35, min: 0.05, max: 1, step: 0.05 }, // how tall the wreck stands, as a fraction
 };

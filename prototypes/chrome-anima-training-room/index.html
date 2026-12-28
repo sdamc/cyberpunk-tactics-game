@@ -772,9 +772,9 @@ function damageCover(prop, amount) {
 // ============================================================================================
 
 const CHASSIS = [
-  { id: 'ironclad', file: 'assets/igor-ironclad-1.png', label: 'Ironclad chassis', note: 'full-metal tank build' },
-  { id: 'maltine',  file: 'assets/ivo-maltine-1.png',   label: 'Maltine chassis',  note: 'bionic-armed brawler' },
-  { id: 'shane',    file: 'assets/paul-shane-1.png',    label: 'Shane chassis',    note: 'long-coat marksman' },
+  { id: 'ironclad', file: 'assets/field/ironclad-field.png', label: 'Ironclad chassis', note: 'full-metal tank build' },
+  { id: 'maltine',  file: 'assets/field/maltine-field.png',  label: 'Maltine chassis',  note: 'bionic-armed brawler' },
+  { id: 'shane',    file: 'assets/field/shane-field.png',    label: 'Shane chassis',    note: 'long-coat marksman' },
 ];
 
 function blankOperative(name) {
@@ -2111,7 +2111,7 @@ function resolveAttack(g, att, def, mode, opts = {}) {
       for (const inj of res.injuries) log.lines.push(`  ${inj.location === 'head' ? 'Head' : 'Body'} 2d6=${inj.roll}: ${inj.name} - ${inj.effect}`);
     }
     log.lines.push(`  ${o.name} ${res.hpBefore} -> ${res.hpAfter} HP (${stateLabel(res.state)})`);
-    o.flash = 0.35; o.shake = tune.hit_shake;
+    o.flash = 0.35; o.shake = tune.hit_shake; o.hitT = tune.field_hit_time;
     if (res.toHP > 0) spawnBlood(o, res.toHP);
     if (o.hp < 1) {
       o.down = true;
@@ -2136,23 +2136,73 @@ function stateLabel(s) {
 }
 
 // ============================================================================================
-// 6. SPRITES - your sheets, sliced to 80x64 cells
-//    320x384 RGBA, 4 columns x 6 rows. Rows 1-3 front view, rows 4-6 back view;
-//    each triplet is idle / walk / fire. Anchored to the cell baseline at y=60.
+// 6. SPRITES - your field sheets, measured rather than assumed
+//    A cell is tune.field_cell_w x field_cell_h (160 x 128) with the feet on field_baseline
+//    (120). Columns and rows are worked out from each file, so a sheet may carry any number of
+//    frames and any number of the rows in sprite-guide.md section 2.3:
+//      0 front idle   1 front walk   2 front fire
+//      3 back idle    4 back walk    5 back fire
+//      6 hit          7 down         8 prone
+//    A 320x384 sheet from the first build is read with the legacy 80 x 64 cell instead. Both
+//    shapes share an aspect of 1.25 and a baseline fraction of 0.9375, so the billboard maths
+//    below is the same either way.
 // ============================================================================================
 
-const SHEET = { cols: 4, rows: 6, cw: 80, ch: 64, baseline: 60 };
-const ANIM_ROW = { front: { idle: 0, walk: 1, fire: 2 }, back: { idle: 3, walk: 4, fire: 5 } };
-const sprites = {};         // chassis id -> { img, ok, tex }
-let spritesPending = 0, spritesFailed = [];
+const SHEET = { cols: 4, rows: 6, cw: 80, ch: 64, baseline: 60, kind: 'legacy' };
+const ANIM_ROW = {
+  front: { idle: 0, walk: 1, fire: 2, hit: 6, down: 7, prone: 8 },
+  back:  { idle: 3, walk: 4, fire: 5, hit: 6, down: 7, prone: 8 },
+};
+// What each row falls back to when a sheet is too short to hold it, best first. Rows 7 and 8
+// are drawn once for both views - a body on the floor reads the same from either side.
+const ROW_CHAIN = {
+  front: { idle: [0], walk: [1, 0], fire: [2, 0], hit: [6, 0], down: [7, 0], prone: [8, 7, 0] },
+  back:  { idle: [3, 0], walk: [4, 3, 0], fire: [5, 3, 0], hit: [6, 3, 0], down: [7, 3, 0], prone: [8, 7, 3, 0] },
+};
+const ROW_NAME = ['front idle', 'front walk', 'front fire', 'back idle', 'back walk', 'back fire', 'hit', 'down', 'prone'];
+const FLAT_ROWS = { 7: true, 8: true };     // rows already drawn lying down: do not flatten them again
+
+const sprites = {};         // chassis id -> { img, ok, tex, sheet }
+let spritesPending = 0, spritesFailed = [], spriteNotes = [];
+const _noted = {};
+function spriteNote(msg) { if (!_noted[msg]) { _noted[msg] = 1; spriteNotes.push(msg); } }
+
+// Work out the grid from the file itself. Null means the file is not a whole number of cells
+// in either shape, which is a mistake worth saying out loud rather than rendering as garbage.
+function measureSheet(img) {
+  const cw = Math.round(tune.field_cell_w), ch = Math.round(tune.field_cell_h);
+  if (cw > 0 && ch > 0 && img.width % cw === 0 && img.height % ch === 0 && img.width >= cw && img.height >= ch)
+    return { cols: img.width / cw, rows: img.height / ch, cw, ch, baseline: Math.round(tune.field_baseline), kind: 'field' };
+  if (img.width % SHEET.cw === 0 && img.height % SHEET.ch === 0 && img.width >= SHEET.cw && img.height >= SHEET.ch)
+    return { cols: img.width / SHEET.cw, rows: img.height / SHEET.ch, cw: SHEET.cw, ch: SHEET.ch, baseline: SHEET.baseline, kind: 'legacy' };
+  return null;
+}
+function sheetFor(id) { const s = sprites[id]; return (s && s.sheet) || SHEET; }
 
 function loadSprites() {
+  loadPropSkins();
   for (const c of CHASSIS) {
     const img = new Image();
-    sprites[c.id] = { img, ok: false, id: c.id, label: c.label };
+    sprites[c.id] = { img, ok: false, id: c.id, label: c.label, sheet: null };
     spritesPending++;
-    img.onload = () => { sprites[c.id].ok = true; spritesPending--; buildSpriteTexture(c.id); };
-    img.onerror = () => { spritesPending--; spritesFailed.push(c.id); };
+    img.onload = () => {
+      const sh = measureSheet(img);
+      if (!sh) {
+        spritesPending--; spritesFailed.push(c.id);
+        spriteNote(`${c.id}: ${img.width}x${img.height} is not a whole number of ${Math.round(tune.field_cell_w)}x${Math.round(tune.field_cell_h)} cells - stand-in in use`);
+        return;
+      }
+      sprites[c.id].sheet = sh;
+      sprites[c.id].ok = true;
+      spritesPending--;
+      if (sh.kind === 'legacy') spriteNote(`${c.id}: reading the old ${img.width}x${img.height} sheet - no hit, down or prone row`);
+      else if (sh.rows < 9) spriteNote(`${c.id}: ${sh.rows} of 9 rows - ${ROW_NAME.slice(sh.rows).join(', ')} falling back`);
+      buildSpriteTexture(c.id);
+    };
+    img.onerror = () => {
+      spritesPending--; spritesFailed.push(c.id);
+      spriteNote(`${c.id}: no field sheet found - stand-in in use`);
+    };
     const baked = window.SPRITE_DATA && window.SPRITE_DATA[c.id];
     img.src = baked || c.file;   // baked: a file:// page cannot texture a PNG read from disk
   }
@@ -2169,9 +2219,112 @@ function buildSpriteTexture(id) {
   tex.needsUpdate = true;
   s.tex = tex;
 }
+
+// ---- Prop skins: prop-<kind>.png, 128x128, four 64x64 cells -------------------------------
+// Cell layout, as sprite-guide.md section 6.2 sets it out:
+//    face | side        face the wide face (a box's front and back, a cylinder's whole wrap)
+//    top  | wrecked     side the narrow face, top seen from above, wrecked once cover HP is 0
+// A 64x64 file is read as one cell used for all four.
+const PROP_CELL = { face: [0, 0.5], side: [0.5, 0.5], top: [0, 0], wrecked: [0.5, 0] };
+const propSkins = {};
+let propSkinsPending = 0;
+
+function loadPropSkins() {
+  for (const kind of PROP_KEYS) {
+    const img = new Image();
+    propSkins[kind] = { img, ok: false, single: false };
+    propSkinsPending++;
+    img.onload = () => {
+      propSkinsPending--;
+      if (img.width === img.height && img.width >= 2) {
+        propSkins[kind].ok = true;
+        propSkins[kind].single = (img.width < 128);     // one cell, used for every face
+      } else {
+        spriteNote(`prop-${kind}: ${img.width}x${img.height} is not square - flat colour in use`);
+      }
+    };
+    img.onerror = () => { propSkinsPending--; spriteNote(`prop-${kind}: no skin found - flat colour in use`); };
+    const baked = window.PROP_DATA && window.PROP_DATA[kind];
+    img.src = baked || `assets/props/prop-${kind}.png`;
+  }
+}
+// One material per face of one prop kind. Cached: buildBoard can make a lot of these.
+const _propMat = {};
+function propMaterial(kind, cellName, transparent) {
+  const key = kind + ':' + cellName + (transparent ? ':t' : '');
+  if (_propMat[key]) return _propMat[key];
+  const sk = propSkins[kind];
+  const p = PROPS[kind];
+  if (!sk || !sk.ok || tune.prop_skins <= 0) {
+    const col = { Wood: 0x7a5a32, Concrete: 0x8d8d86, Stone: 0xcfc8b4, Steel: 0x6f7a86, 'Bulletproof Glass': 0x7fd4e8 }[p.material] || 0x888888;
+    return (_propMat[key] = new THREE.MeshLambertMaterial({ color: col, transparent, opacity: transparent ? 0.45 : 1 }));
+  }
+  const tex = new THREE.Texture(sk.img);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  if (sk.single) { tex.offset.set(0, 0); tex.repeat.set(1, 1); }
+  else { const o = PROP_CELL[cellName] || PROP_CELL.face; tex.offset.set(o[0], o[1]); tex.repeat.set(0.5, 0.5); }
+  tex.needsUpdate = true;
+  return (_propMat[key] = new THREE.MeshLambertMaterial({ map: tex, transparent, opacity: transparent ? 0.62 : 1 }));
+}
+
+// One cell of a prop skin, for the figures board. Falls back to the flat material colour so a
+// missing skin is still a block of the right colour rather than a hole.
+function drawPropCell(kind, cellName, x, y, size) {
+  const sk = propSkins[kind];
+  if (!sk || !sk.ok) {
+    const col = { Wood: '#7a5a32', Concrete: '#8d8d86', Stone: '#cfc8b4', Steel: '#6f7a86', 'Bulletproof Glass': '#7fd4e8' }[PROPS[kind].material] || '#888';
+    ctx.fillStyle = col; ctx.fillRect(x, y, size, size);
+    return;
+  }
+  const half = sk.single ? sk.img.width : sk.img.width / 2;
+  const o = PROP_CELL[cellName] || PROP_CELL.face;
+  const sx = sk.single ? 0 : o[0] * sk.img.width;
+  const sy = sk.single ? 0 : (o[1] === 0.5 ? 0 : sk.img.height / 2);
+  ctx.save(); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sk.img, sx, sy, half, half, x, y, size, size);
+  ctx.restore();
+}
+
+// Every missing sheet and every substituted row, said out loud. A fallback nobody can see is
+// the same artefact as art drawn badly, so these are never silent.
+function drawSpriteNotes(x, y) {
+  const lines = spriteNotes.slice(-4);
+  if (!lines.length) return;
+  for (let i = 0; i < lines.length; i++) text(lines[i], x, y - (lines.length - 1 - i) * 15, 12, COL.warn, 'left');
+}
+
+// A body on the floor breathes; it does not animate at walking speed.
+function spriteFrame(u) {
+  const slow = (u.dead || u.down || u.prone) ? 0.3 : 1;
+  return Math.floor(u.animT * tune.anim_fps * slow);
+}
+// What the body is doing wins over what the turn loop asked for: a unit that is dead, out or
+// face down is not idling, whatever u.anim still says.
+function spriteAnimFor(u, animName) {
+  if (u.dead || u.down) return 'down';
+  if (u.prone) return 'prone';
+  if (u.hitT > 0) return 'hit';
+  return animName || 'idle';
+}
+// The first row of the chain this sheet actually holds, and a note the first time one is missed.
+function pickRow(id, sh, view, name) {
+  const chain = (ROW_CHAIN[view] || ROW_CHAIN.front)[name] || ROW_CHAIN[view].idle;
+  for (let i = 0; i < chain.length; i++) {
+    if (chain[i] < sh.rows) {
+      if (i > 0) spriteNote(`${id}: no "${name}" row - using ${ROW_NAME[chain[i]]}`);
+      return chain[i];
+    }
+  }
+  return 0;
+}
 // Which sheet row and whether the sprite must be mirrored, for a unit's facing under the
 // current camera turn. Front + back + a horizontal flip covers all four facings.
 function spriteCell(u, camTurn, animName, frame) {
+  const sh = sheetFor(u.chassis);
   const rel = ((u.facing - camTurn) % 4 + 4) % 4;   // facing relative to the camera
   // The camera sits south of the board at turn 0 and looks north, so:
   //   rel 0 = facing away  -> the back sheet
@@ -2180,9 +2333,13 @@ function spriteCell(u, camTurn, animName, frame) {
   // Two sheets cannot tell rel 1 from rel 2 apart; the tile chevron carries the true facing.
   const view = rel === 0 ? 'back' : 'front';
   const mirror = rel === 3;
-  const row = ANIM_ROW[view][animName] != null ? ANIM_ROW[view][animName] : ANIM_ROW[view].idle;
-  const col = ((frame % SHEET.cols) + SHEET.cols) % SHEET.cols;
-  return { row, col, mirror };
+  const name = spriteAnimFor(u, animName);
+  const row = pickRow(u.chassis, sh, view, name);
+  const col = ((frame % sh.cols) + sh.cols) % sh.cols;
+  // A sheet with no down or prone row has nothing lying down to show, so the billboard is
+  // squashed to the floor instead. A sheet that has the row is left alone.
+  const wantsFloor = (name === 'down' || name === 'prone');
+  return { row, col, mirror, sh, floor: wantsFloor && !FLAT_ROWS[row] && tune.field_down_tilt > 0 };
 }
 
 // ============================================================================================
@@ -2358,22 +2515,28 @@ function buildBoard(room, force) {
   }
   for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
     const t = room.tiles[y][x];
-    if (t.prop && !t.prop.destroyed) boardGroup.add(makePropMesh(t.prop, x, y, room));
+    if (t.prop && !t.prop.destroyed) boardGroup.add(makePropMesh(t.prop, x, y, room, false));
+    else if (t.prop && tune.prop_wreck_show > 0) boardGroup.add(makePropMesh(t.prop, x, y, room, true));
   }
 }
-function makePropMesh(prop, x, y, room) {
+function makePropMesh(prop, x, y, room, wrecked) {
   const p = PROPS[prop.kind];
   const top = tileTop(room, x, y);
+  const h = wrecked ? p.h * tune.prop_wreck_height : p.h;
+  const clear = p.material === 'Bulletproof Glass';
+  const M = c => propMaterial(prop.kind, wrecked ? 'wrecked' : c, clear);
+  // BoxGeometry groups run +X, -X, +Y, -Y, +Z, -Z: the narrow sides, the top, the unseen
+  // underside, then the two wide faces. A cylinder runs wrap, top cap, bottom cap.
+  const box = [M('side'), M('side'), M('top'), M('top'), M('face'), M('face')];
+  const cyl = [M('face'), M('top'), M('top')];
   let mesh;
-  const col = { Wood: 0x7a5a32, Concrete: 0x8d8d86, Stone: 0xcfc8b4, Steel: 0x6f7a86, 'Bulletproof Glass': 0x7fd4e8 }[p.material] || 0x888888;
-  const mat = new THREE.MeshLambertMaterial({ color: col, transparent: p.material === 'Bulletproof Glass', opacity: p.material === 'Bulletproof Glass' ? 0.45 : 1 });
-  if (prop.kind === 'pillar') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, p.h, 7), mat);
-  else if (prop.kind === 'barrel') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, p.h, 8), mat);
-  else if (prop.kind === 'server') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, p.h, 0.5), mat);
-  else if (prop.kind === 'glass') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, p.h, 0.14), mat);
-  else if (prop.kind === 'barrier') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, p.h, 0.42), mat);
-  else mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, p.h, 0.72), mat);
-  mesh.position.set(worldX(x, room), top + p.h / 2, worldZ(y, room));
+  if (prop.kind === 'pillar') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, h, 7), cyl);
+  else if (prop.kind === 'barrel') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, h, 8), cyl);
+  else if (prop.kind === 'server') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), box);
+  else if (prop.kind === 'glass') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.14), box);
+  else if (prop.kind === 'barrier') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, h, 0.42), box);
+  else mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, h, 0.72), box);
+  mesh.position.set(worldX(x, room), top + h / 2, worldZ(y, room));
   return mesh;
 }
 
@@ -2453,17 +2616,22 @@ function syncUnitMeshes(g) {
 function updateUnitMesh(g, u, rec) {
   const room = g.room;
   const s = sprites[u.chassis];
+  const sh = sheetFor(u.chassis);
+  const frame = spriteFrame(u);
+  const cell = spriteCell(u, camTurn, u.anim, frame);
   const scale = tune.sprite_scale;
-  const cellAspect = SHEET.cw / SHEET.ch;
-  rec.mesh.scale.set(scale * cellAspect, scale, 1);
+  const cellAspect = sh.cw / sh.ch;
+  // a sheet with no row for lying down has nothing to show, so the figure is squashed flat
+  const squash = cell.floor ? 0.38 : 1;
+  rec.mesh.scale.set(scale * cellAspect, scale * squash, 1);
   const top = tileTop(room, Math.round(u.px), Math.round(u.py));
   const shake = u.shake > 0 ? (rng() - 0.5) * 0.14 : 0;
   const x = worldX(u.px, room) + shake, z = worldZ(u.py, room);
   // the billboard's bottom edge sits on the tile: the sheet's baseline is y=60 of 64
   // The plane is `scale` tall and holds the whole 64px cell; the feet sit at y=60 of 64, so
   // they are (64-60)/64 of the height up from the plane's bottom edge.
-  const footFrac = SHEET.baseline / SHEET.ch;
-  rec.mesh.position.set(x, top + scale * 0.5 - scale * (1 - footFrac), z);
+  const footFrac = sh.baseline / sh.ch;
+  rec.mesh.position.set(x, top + scale * squash * 0.5 - scale * squash * (1 - footFrac), z);
   rec.mesh.rotation.y = camYaw();
   rec.ring.position.set(x, top + 0.04, z);
   const f = DIRS[u.facing];
@@ -2479,20 +2647,18 @@ function updateUnitMesh(g, u, rec) {
     rec.texFor = u.chassis; rec.mat.needsUpdate = true;
   }
   if (rec.mat.map) {
-    const frame = Math.floor(u.animT * tune.anim_fps);
-    const cell = spriteCell(u, camTurn, u.anim, frame);
     const tex = rec.mat.map;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.repeat.set((cell.mirror ? -1 : 1) / SHEET.cols, 1 / SHEET.rows);
+    tex.repeat.set((cell.mirror ? -1 : 1) / sh.cols, 1 / sh.rows);
     tex.offset.set(
-      (cell.col + (cell.mirror ? 1 : 0)) / SHEET.cols,
-      1 - (cell.row + 1) / SHEET.rows);
+      (cell.col + (cell.mirror ? 1 : 0)) / sh.cols,
+      1 - (cell.row + 1) / sh.rows);
   }
   // scarlet / cobalt rim and the white flash of a hit
   const team = u.side === 0 ? new THREE.Color(0xffb8c2) : new THREE.Color(0xb8ccff);
   const c = team.clone().lerp(new THREE.Color(0xffffff), 0.55);
   if (u.flash > 0) c.lerp(new THREE.Color(0xffffff), Math.min(1, u.flash * 2.4));
-  if (u.down) c.lerp(new THREE.Color(0x60202a), 0.6);
+  if (u.down && cell.floor) c.lerp(new THREE.Color(0x60202a), 0.6);
   rec.mat.color.copy(c);
   rec.mat.opacity = u.dead ? Math.max(0, u.deathFade) : 1;
   rec.mat.transparent = true;
@@ -2752,13 +2918,18 @@ function drawSpriteCell(chassis, row, col, x, y, scale, mirror) {
     ctx.restore();
     return;
   }
+  const sh = sheetFor(chassis);
+  row = Math.max(0, Math.min(row, sh.rows - 1));
+  col = Math.max(0, Math.min(col, sh.cols - 1));
+  // every call site's scale was written against the 64px legacy cell: keep it meaning that
+  const k = scale * (SHEET.ch / sh.ch);
   ctx.save();
   ctx.translate(x, y);
-  ctx.scale(mirror ? -scale : scale, scale);
+  ctx.scale(mirror ? -k : k, k);
   ctx.imageSmoothingEnabled = false;
   // draw the cell so the sheet baseline (y=60) lands on y=0
-  ctx.drawImage(s.img, col * SHEET.cw, row * SHEET.ch, SHEET.cw, SHEET.ch,
-    -SHEET.cw / 2, -SHEET.baseline, SHEET.cw, SHEET.ch);
+  ctx.drawImage(s.img, col * sh.cw, row * sh.ch, sh.cw, sh.ch,
+    -sh.cw / 2, -sh.baseline, sh.cw, sh.ch);
   ctx.restore();
 }
 
@@ -3388,6 +3559,7 @@ function playUpdate(dt) {
     u.animT += dt;
     if (u.shake > 0) u.shake = Math.max(0, u.shake - dt);
     if (u.flash > 0) u.flash = Math.max(0, u.flash - dt * 2.2);
+    if (u.hitT > 0) u.hitT = Math.max(0, u.hitT - dt);
     if (u.dead && u.deathFade > 0) u.deathFade = Math.max(0, u.deathFade - dt * 0.7);
     if (u.anim === 'fire' && u.animT > 4 / tune.anim_fps) u.anim = 'idle';
   }
@@ -3791,6 +3963,7 @@ function drawHUD() {
     : state.phase === 'facing'
       ? 'Attacks from behind are hardest to block.'
       : 'Q/E rotate 90    R tilt    + / - zoom    ESC clear inspect    P pause';
+  drawSpriteNotes(22, H - 92);
   text(line1, 22, H - 52, 13, COL.dim, 'left');
   text(line2, 22, H - 30, 12, COL.faint, 'left');
   // the notice gets a row of its own: it is a whole sentence and will not share one
@@ -4113,10 +4286,10 @@ function titleDraw() {
   // the three chassis standing along the right, drawn from your sheets
   CHASSIS.forEach((c, i) => {
     const x = 940 + i * 108, y = 620;
-    drawSpriteCell(c.id, ANIM_ROW.front.idle, i % SHEET.cols, x, y, 1.9, false);
+    drawSpriteCell(c.id, ANIM_ROW.front.idle, i % sheetFor(c.id).cols, x, y, 1.9, false);
     text(c.label.split(' ')[0], x, y + 24, 12, COL.faint);
   });
-  if (spritesFailed.length) text(`sprite sheets missing: ${spritesFailed.join(', ')} - drawn stand-ins in use`, 120, H - 96, 12, COL.warn, 'left');
+  drawSpriteNotes(120, H - 96);
   keyBar([
     'Up/Down choose    ENTER or click open    M mute sound',
     'Both sides are played at this keyboard: there is no AI.',
@@ -4722,9 +4895,11 @@ function creatorDraw() {
   // the live portrait from your sheet
   panel(W - 420, 270, 410, 180, COL.panelEdge);
   const ch = CHASSIS.find(c => c.id === op.chassis) || CHASSIS[0];
-  drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 4) % SHEET.cols, W - 330, 420, 2.4, false);
-  drawSpriteCell(op.chassis, ANIM_ROW.back.idle, Math.floor(state.t * 4) % SHEET.cols, W - 230, 420, 2.4, false);
-  drawSpriteCell(op.chassis, ANIM_ROW.front.fire, Math.floor(state.t * 7) % SHEET.cols, W - 120, 420, 2.4, false);
+  // 1.9, not the 2.4 the old sheets used: the field art fills about 86% of its cell where the
+  // old sheets filled 78%, so the same scale ran the heads up into the chassis label above.
+  drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 4) % sheetFor(op.chassis).cols, W - 330, 424, 1.9, false);
+  drawSpriteCell(op.chassis, ANIM_ROW.back.idle, Math.floor(state.t * 4) % sheetFor(op.chassis).cols, W - 230, 424, 1.9, false);
+  drawSpriteCell(op.chassis, ANIM_ROW.front.fire, Math.floor(state.t * 7) % sheetFor(op.chassis).cols, W - 120, 424, 1.9, false);
   text(ch.label, W - 408, 292, 14, COL.ink, 'left', 'bold');
   text(ch.note, W - 408, 310, 12, COL.faint, 'left');
   text('front        back        firing', W - 300, 440, 11, COL.faint);
@@ -5047,7 +5222,7 @@ function setupDraw() {
     const i = su.rosterScroll + k, op = roster[i];
     const yy = y + 42 + k * 48, sel = i === su.rosterIndex;
     if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.16)'; ctx.fillRect(x + 6, yy - 18, w - 12, 44); }
-    drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 3) % SHEET.cols, x + 32, yy + 18, 0.85, false);
+    drawSpriteCell(op.chassis, ANIM_ROW.front.idle, Math.floor(state.t * 3) % sheetFor(op.chassis).cols, x + 32, yy + 18, 0.85, false);
     text(op.name, x + 62, yy - 2, 14, sel ? COL.ink : COL.dim, 'left', 'bold');
     const hp = maxHP(chromeBody(op), op.stats.WILL), sp = Math.max(ARMOR[op.armor].sp, chromeFx(op).subSP || 0);
     text(`${op.role} ${op.roleRank}   HP ${hp}   SP ${sp}   ${op.weapon}`, x + 62, yy + 16, 11, COL.faint, 'left');
@@ -5535,14 +5710,25 @@ function figuresDraw() {
     W / 2, 28, 16, COL.ink, 'center', 'bold');
   text('drawn from your sprite sheets and in code; no emoji anywhere in this game', W / 2, 50, 12, COL.faint);
 
-  text('OPERATIVE CHASSIS (your sheets: front, back, firing)', 40, 86, 13, COL.gold, 'left', 'bold');
+  text('OPERATIVE CHASSIS - every row your field sheets carry', 40, 86, 13, COL.gold, 'left', 'bold');
+  const POSES = [
+    ['front idle', 'front', 'idle'], ['front walk', 'front', 'walk'], ['front fire', 'front', 'fire'],
+    ['back idle', 'back', 'idle'], ['back fire', 'back', 'fire'],
+    ['hit', 'front', 'hit'], ['down', 'front', 'down'], ['prone', 'front', 'prone'],
+  ];
+  const fr = Math.floor(state.t * 4);
   CHASSIS.forEach((c, i) => {
-    const x = 110 + i * 200, y = 210;
-    drawSpriteCell(c.id, ANIM_ROW.front.idle, 0, x - 46, y, 1.7, false);
-    drawSpriteCell(c.id, ANIM_ROW.back.idle, 0, x + 6, y, 1.7, false);
-    drawSpriteCell(c.id, ANIM_ROW.front.fire, 1, x + 58, y, 1.7, false);
-    text(c.label, x + 6, y + 22, 12, COL.ink);
-    text(c.note, x + 6, y + 38, 10, COL.faint);
+    const sh = sheetFor(c.id);
+    const y = 150 + i * 72;
+    text(c.label, 40, y - 34, 12, COL.ink, 'left', 'bold');
+    text(`${sh.cols} x ${sh.rows} cells of ${sh.cw}x${sh.ch}`, 40, y - 20, 10, COL.faint, 'left');
+    POSES.forEach(([label, view, name], j) => {
+      const row = ANIM_ROW[view][name], has = row < sh.rows;
+      const x = 200 + j * 62;
+      drawSpriteCell(c.id, has ? row : ANIM_ROW[view].idle, fr % sh.cols, x, y, 1.0, false);
+      if (i === CHASSIS.length - 1) text(label, x, y + 16, 9, COL.faint);
+      if (!has) text('n/a', x, y - 24, 9, COL.warn);
+    });
   });
   const px = 740;
   text('TERRAIN AND COVER', px, 86, 13, COL.gold, 'left', 'bold');
@@ -5553,25 +5739,19 @@ function figuresDraw() {
     ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, 33, 23);
     text(TERRAIN[k].name, x, y + 36, 11, COL.dim, 'left');
   });
+  text('PROP SKINS - face, side, top, wrecked', px, 222, 12, COL.gold, 'left', 'bold');
   PROP_KEYS.forEach((k, i) => {
-    const x = px + (i % 3) * 110, y = 236 + Math.floor(i / 3) * 70;
+    const x = px + (i % 2) * 260, y = 240 + Math.floor(i / 2) * 84;
     const p = PROPS[k];
-    ctx.strokeStyle = COL.dim; ctx.lineWidth = 2; ctx.fillStyle = 'rgba(140,150,165,0.15)';
-    ctx.beginPath();
-    if (k === 'pillar' || k === 'barrel') { ctx.ellipse(x + 17, y + 10, 13, 5, 0, 0, 7); ctx.moveTo(x + 4, y + 10); ctx.lineTo(x + 4, y + 36); ctx.moveTo(x + 30, y + 10); ctx.lineTo(x + 30, y + 36); ctx.ellipse(x + 17, y + 36, 13, 5, 0, 0, Math.PI); }
-    else if (k === 'glass') { ctx.rect(x + 2, y + 2, 30, 36); ctx.moveTo(x + 6, y + 38); ctx.lineTo(x + 18, y + 6); }
-    else if (k === 'server') { ctx.rect(x + 6, y, 22, 40); ctx.moveTo(x + 9, y + 8); ctx.lineTo(x + 25, y + 8); ctx.moveTo(x + 9, y + 18); ctx.lineTo(x + 25, y + 18); ctx.moveTo(x + 9, y + 28); ctx.lineTo(x + 25, y + 28); }
-    else if (k === 'barrier') { ctx.moveTo(x, y + 36); ctx.lineTo(x + 7, y + 10); ctx.lineTo(x + 27, y + 10); ctx.lineTo(x + 34, y + 36); ctx.closePath(); }
-    else { ctx.rect(x + 3, y + 8, 28, 28); ctx.moveTo(x + 3, y + 8); ctx.lineTo(x + 31, y + 36); ctx.moveTo(x + 31, y + 8); ctx.lineTo(x + 3, y + 36); }
-    ctx.fill(); ctx.stroke();
-    text(p.name, x, y + 52, 10, COL.dim, 'left');
-    text(`${COVER_HP[p.material][p.thick ? 0 : 1]} HP`, x, y + 64, 9, COL.faint, 'left');
+    ['face', 'side', 'top', 'wrecked'].forEach((cell, j) => drawPropCell(k, cell, x + j * 44, y, 40));
+    text(`${p.name}  ${Math.round(p.h * tune.tile_metres * 10) / 10}m`, x, y + 54, 10, COL.dim, 'left');
+    text(`${p.material}, ${COVER_HP[p.material][p.thick ? 0 : 1]} HP${p.blocksLos ? ', blocks sight' : ''}`, x, y + 66, 9, COL.faint, 'left');
   });
 
-  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, 320, 13, COL.green, 'left', 'bold');
+  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, 400, 13, COL.green, 'left', 'bold');
   const names = Object.keys(BLACK_ICE);
   names.forEach((nme, i) => {
-    const cx = 92 + (i % 6) * 112, cy = 400 + Math.floor(i / 6) * 150;
+    const cx = 92 + (i % 6) * 112, cy = 470 + Math.floor(i / 6) * 128;
     drawICE(nme, cx, cy, 1.25, COL.green);
     const st = BLACK_ICE[nme];
     text(nme, cx, cy + 44, 13, COL.ink, 'center', 'bold');

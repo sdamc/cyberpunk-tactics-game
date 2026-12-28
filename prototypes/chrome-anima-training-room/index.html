@@ -1239,7 +1239,7 @@ function operativeValid(op) {
   const sp = statPointsSpent(op), sk = skillPointsSpent(op), eb = ebSpent(op);
   if (sp > tune.stat_points) errs.push(`STAT points over by ${sp - tune.stat_points}`);
   if (sk > tune.skill_points) errs.push(`Skill points over by ${sk - tune.skill_points}`);
-  if (eb > tune.starting_eb) errs.push(`Over budget by ${eb - tune.starting_eb}eb`);
+  if (tune.eb_limit > 0 && eb > tune.starting_eb) errs.push(`Over budget by ${eb - tune.starting_eb}eb`);
   for (const b of BASIC_SKILLS) if ((op.skills[b] || 0) < tune.basic_skill_min)
     errs.push(`${b} below the Basic Skill minimum`);
   for (const s of STATS) {
@@ -3402,6 +3402,7 @@ function doAction(u, act, target) {
       }
     }
   }
+  startCutin(u, target, log, act.label);
   checkOver();
   afterAction(u);
 }
@@ -3416,6 +3417,157 @@ function afterAction(u) {
   } else {
     state.phase = 'facing';
   }
+}
+
+// ============================================================================================
+// 9.5 THE COMBAT CUT-IN
+//    When a shot resolves the screen splits: the attacker firing on one side, the one being
+//    shot taking it on the other, both blown up from their field sheets so you can see what
+//    happened. Four phases, each its own length in config.js, so it runs as slowly as you
+//    like. Any key skips it. It changes nothing about the rules - the attack has already
+//    resolved by the time this starts; the cut-in only replays it.
+//    Dedicated 160x200 cut-in sheets (sprite-guide.md section 3) swap in here when they exist;
+//    until then the field sheet's fire, hit and down rows do the work.
+// ============================================================================================
+
+let cutin = null;
+const CUTIN_PHASE = ['brace', 'fire', 'react', 'hold'];
+
+function cutinDurations() {
+  return [tune.cutin_brace_s, tune.cutin_fire_s, tune.cutin_react_s, tune.cutin_hold_s];
+}
+// Which of the defender's rows the result calls for, in the vocabulary of sprite-guide 3.6.
+function cutinOutcome(log, def) {
+  const pair = (log.results || []).find(r => r[0] === def);
+  if (!pair) return { kind: 'miss', toHP: 0 };
+  const res = pair[1];
+  if (def.dead || def.down) return { kind: 'dropped', toHP: res.toHP || 0, res };
+  if (res.crit) return { kind: 'crit', toHP: res.toHP || 0, res };
+  if ((res.toHP || 0) <= 0) return { kind: 'armour', toHP: 0, res };
+  return { kind: 'hit', toHP: res.toHP, res };
+}
+const CUTIN_WORD = {
+  miss: 'MISS', armour: 'THE ARMOUR HOLDS', hit: 'HIT', crit: 'CRITICAL INJURY', dropped: 'DOWN',
+};
+const CUTIN_COLOUR = {
+  miss: '#8d99a9', armour: '#2b6bff', hit: '#ffb020', crit: '#ff2b4a', dropped: '#ff2b4a',
+};
+function startCutin(att, def, log, label) {
+  if (tune.cutin_enabled <= 0 || !att || !def || att === def) return;
+  const out = cutinOutcome(log, def);
+  if (out.kind !== 'miss' && out.toHP < tune.cutin_min_damage) return;
+  const res = out.res;
+  cutin = {
+    a: att, d: def, kind: out.kind, label: label || 'Attack',
+    headline: (log.lines && log.lines[0]) || '',
+    detail: res ? `${res.dice.join('+')} = ${res.rolled} - SP${res.sp} -> ${res.toHP} to HP`
+                : 'no damage rolled',
+    hpAfter: def.hp, hpMax: def.maxHp,
+    t: 0, phase: 0,
+  };
+}
+function updateCutin(dt) {
+  const c = cutin, durs = cutinDurations();
+  if (hit.size > 0 || mouse.clicked) { cutin = null; return; }   // any key skips it
+  c.t += dt;
+  while (c.phase < durs.length && c.t >= Math.max(0.01, durs[c.phase])) { c.t -= Math.max(0.01, durs[c.phase]); c.phase++; }
+  if (c.phase >= durs.length) cutin = null;
+}
+// One figure, straight from the sheet at cutin_scale screen pixels per drawn pixel. This does
+// not go through drawSpriteCell, whose scale is still measured against the old 64px cell.
+function drawCutinFigure(chassis, row, col, x, footY, px, mirror) {
+  const sp = sprites[chassis], sh = sheetFor(chassis);
+  if (!sp || !sp.ok) {
+    text('no sheet for ' + chassis, x, footY - 60, 16, COL.warn);
+    return;
+  }
+  row = Math.max(0, Math.min(row, sh.rows - 1));
+  col = Math.max(0, Math.min(col, sh.cols - 1));
+  ctx.save();
+  ctx.translate(x, footY);
+  ctx.scale(mirror ? -px : px, px);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sp.img, col * sh.cw, row * sh.ch, sh.cw, sh.ch, -sh.cw / 2, -sh.baseline, sh.cw, sh.ch);
+  ctx.restore();
+}
+// A row spread evenly across its phase, played once, then holding its last frame. p is how far
+// through the phase we are, 0 to 1; at p >= 1 the row sits on its final frame.
+function cutinFrame(chassis, p) {
+  const sh = sheetFor(chassis);
+  return Math.max(0, Math.min(sh.cols - 1, Math.floor(Math.max(0, p) * sh.cols)));
+}
+function cutinRows() {
+  const c = cutin, ph = CUTIN_PHASE[c.phase] || 'hold';
+  const firing = ph === 'fire';
+  const reacting = ph === 'react' || ph === 'hold';
+  // the attacker fires, then holds the last frame of the shot
+  const aRow = ph === 'brace' ? ANIM_ROW.front.idle : ANIM_ROW.front.fire;
+  const aP = firing ? c.t / Math.max(0.01, tune.cutin_fire_s) : (reacting ? 1 : 0);
+  // the defender braces, then takes it
+  let dRow = ANIM_ROW.front.idle, dP = 0;
+  if (reacting && c.kind !== 'miss') {
+    dRow = c.kind === 'dropped' ? ANIM_ROW.front.down : ANIM_ROW.front.hit;
+    dP = ph === 'react' ? c.t / Math.max(0.01, tune.cutin_react_s) : 1;
+  }
+  return { aRow, aP, dRow, dP, ph };
+}
+function drawCutin() {
+  const c = cutin;
+  if (!c) return;
+  const r = cutinRows();
+  const px = Math.max(1, Math.round(tune.cutin_scale));
+  const mid = Math.round(W / 2), footY = H - 116;
+
+  ctx.save();
+  ctx.fillStyle = '#07080b';          // opaque: the board is gone while this plays
+  ctx.fillRect(0, 0, W, H);
+  // one panel per fighter, lit in that side's colour
+  const sides = [
+    { x0: 0, x1: mid, u: c.a, tint: c.a.side === 0 ? '255,43,74' : '43,107,255' },
+    { x0: mid, x1: W, u: c.d, tint: c.d.side === 0 ? '255,43,74' : '43,107,255' },
+  ];
+  for (const s of sides) {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `rgba(${s.tint},0.16)`);
+    g.addColorStop(0.72, 'rgba(7,8,11,0.0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(s.x0, 0, s.x1 - s.x0, H);
+    // the floor the figure stands on
+    const fg = ctx.createLinearGradient(0, footY - 26, 0, footY + 10);
+    fg.addColorStop(0, 'rgba(0,0,0,0)');
+    fg.addColorStop(1, `rgba(${s.tint},0.22)`);
+    ctx.fillStyle = fg;
+    ctx.fillRect(s.x0, footY - 26, s.x1 - s.x0, 36);
+  }
+  ctx.strokeStyle = COL.panelEdge; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(mid, 0); ctx.lineTo(mid, H); ctx.stroke();
+
+  drawCutinFigure(c.a.chassis, r.aRow, cutinFrame(c.a.chassis, r.aP), mid / 2, footY, px, false);
+  drawCutinFigure(c.d.chassis, r.dRow, cutinFrame(c.d.chassis, r.dP), mid + mid / 2, footY, px, true);
+
+  // who they are, and what is left of them
+  const head = (u, x, align) => {
+    text(u.name, x, 54, 24, COL.ink, align, 'bold');
+    text(`${WEAPONS[u.weapon] ? u.weapon : 'unarmed'}   SP ${u.spBody}/${u.spBodyMax} body   MOVE ${effStat(u, 'MOVE')}`, x, 78, 13, COL.dim, align);
+    const bw = 280, bx = align === 'left' ? x : x - bw;
+    bar(bx, 92, bw, 9, Math.max(0, u.hp) / u.maxHp, u.hp < u.maxHp / 2 ? COL.scarlet : '#4fd08a');
+    text(`${Math.max(0, u.hp)} / ${u.maxHp} HP`, align === 'left' ? bx : bx + bw, 118, 13, COL.ink, align);
+  };
+  head(c.a, 36, 'left');
+  head(c.d, W - 36, 'right');
+  text('ATTACKER', 36, 136, 11, COL.faint, 'left');
+  text('UNDER FIRE', W - 36, 136, 11, COL.faint, 'right');
+
+  // the roll, written out, because the whole point of this game is that nothing is hidden
+  const show = c.phase >= 2;
+  panel(0, H - 112, W, 112);
+  text(c.headline || c.label, W / 2, H - 80, 15, COL.ink, 'center');
+  if (show) {
+    text(CUTIN_WORD[c.kind] || '', W / 2, H - 48, 22, CUTIN_COLOUR[c.kind] || COL.ink, 'center', 'bold');
+    text(c.detail, W / 2, H - 20, 14, COL.dim, 'center');
+  }
+  text('any key skips', W - 16, H - 96, 11, COL.faint, 'right');
+  ctx.restore();
 }
 
 // ============================================================================================
@@ -3554,6 +3706,8 @@ function moveCursor() {
 
 function playUpdate(dt) {
   state.t += dt;
+  // the cut-in holds the whole board still while it replays the shot
+  if (cutin) { updateCutin(dt); hit.clear(); mouse.clicked = false; return; }
   cameraKeys(); animateCamera(dt);
   for (const u of state.units) {
     u.animT += dt;
@@ -3970,6 +4124,8 @@ function drawHUD() {
   if (noticeT > 0) text(notice, 22, H - 74, 13, COL.warn, 'left');
   text(`camera ${['S', 'W', 'N', 'E'][camTurn]}  tilt ${Math.round(camTilt)}deg  zoom ${Math.round((1 - camZoom) * 100)}%   ${state.room.name}`,
     W - 462, H - 16, 11, COL.faint, 'right');
+
+  drawCutin();   // last: it covers the board while it replays the shot
 }
 
 // Who is being aimed at right now: the highlighted target in the menu, else the inspected foe.
@@ -4728,7 +4884,8 @@ function chromeTabDraw() {
   text(cat.label.toUpperCase(), cx, py + 22, 12, COL.gold, 'left', 'bold');
   // Red in the price column means exactly this: more than is left in the purse.
   const purse = tune.starting_eb - ebSpent(op);
-  text(`${purse}eb left`, cx + 180, py + 22, 11, purse < 0 ? COL.scarlet : COL.dim, 'left');
+  text(tune.eb_limit > 0 ? `${purse}eb left` : `${ebSpent(op)}eb spent`,
+    cx + 180, py + 22, 11, tune.eb_limit > 0 && purse < 0 ? COL.scarlet : COL.dim, 'left');
   text(!cat.base ? 'no housing needed' : chromeHasBase(op, cat.key) ? `${cat.base} fitted` : `needs a ${cat.base} first`,
     cx + cw - 4, py + 22, 11, chromeHasBase(op, cat.key) ? COL.green : COL.warn, 'right');
   const rows = Math.floor((ph - 118) / 24);
@@ -4746,7 +4903,8 @@ function chromeTabDraw() {
       cx + 4, y, 13, inOp ? COL.green : sel ? COL.ink : COL.dim, 'left', (sel || inOp) ? 'bold' : '');
     const slots = item.s == null ? 1 : item.s;
     const price = chromePieceCost(op, item);
-    text(`${price}eb`, cx + cw - 232, y, 12, price > tune.starting_eb - ebSpent(op) + (inOp ? price : 0) ? COL.scarlet : COL.faint, 'right');
+    const tooDear = tune.eb_limit > 0 && price > tune.starting_eb - ebSpent(op) + (inOp ? price : 0);
+    text(`${price}eb`, cx + cw - 232, y, 12, tooDear ? COL.scarlet : COL.faint, 'right');
     text(`${item.hl} HL`, cx + cw - 166, y, 12, COL.faint, 'right');
     text(item.f || item.chip ? '-' : `${slots} slot${slots === 1 ? '' : 's'}`, cx + cw - 96, y, 12, COL.faint, 'right');
     // Paired options do nothing until the second is in: the list says which state they are in.
@@ -4875,14 +5033,17 @@ function creatorDraw() {
   panel(W - 420, 96, 410, 160, COL.gold);
   text('BUDGETS', W - 408, 114, 13, COL.gold, 'left', 'bold');
   text(`chrome ${chromeCost(op)}eb of it`, W - 20, 114, 11, COL.faint, 'right');
-  const budget = (label, used, total, y) => {
+  const budget = (label, used, total, y, capped) => {
+    const over = used > total;
     text(label, W - 408, y, 13, COL.ink, 'left');
-    text(`${used} / ${total}`, W - 20, y, 13, used > total ? COL.scarlet : COL.ink, 'right');
-    bar(W - 408, y + 8, 388, 7, used / total, used > total ? COL.scarlet : '#4fd08a');
+    // Uncapped, the number is the spend and the limit is only the mark it is read against.
+    text(capped ? `${used} / ${total}` : `${used}eb  ${(used / total).toFixed(1)}x purse`,
+      W - 20, y, 13, over && capped ? COL.scarlet : COL.ink, 'right');
+    bar(W - 408, y + 8, 388, 7, Math.min(1, used / total), over ? (capped ? COL.scarlet : COL.gold) : '#4fd08a');
   };
-  budget('STAT points', sp, tune.stat_points, 136);
-  budget('Skill points', sk, tune.skill_points, 170);
-  budget('Eurodollars', eb, tune.starting_eb, 204);
+  budget('STAT points', sp, tune.stat_points, 136, true);
+  budget('Skill points', sk, tune.skill_points, 170, true);
+  budget(tune.eb_limit > 0 ? 'Eurodollars' : 'Eurodollars - sandbox, no cap', eb, tune.starting_eb, 204, tune.eb_limit > 0);
   // 8.2 Chrome moves BODY, so it moves HP, the Death Save and brawling damage with it.
   const cbody = chromeBody(op), hum = opHumanity(op);
   const hp = maxHP(cbody, op.stats.WILL);

@@ -98,6 +98,32 @@ window.CONFIG = {
   // 2,550eb cap back and an operative over it is not legal to save.
   eb_limit: { value: 0, min: 0, max: 1, step: 1 },
 
+  // 8.7 The mouse. Scroll zooms, right click is the [ key on whatever screen you are on, and
+  // a double click is ENTER. mouse_bindings 0 turns all three off and leaves the mouse as it
+  // was - a plain left click - in case one of them gets in the way.
+  mouse_bindings: { value: 1, min: 0, max: 1, step: 1 },
+  mouse_wheel_zoom: { value: 1, min: 0, max: 1, step: 1 },
+  mouse_wheel_step: { value: 0.07, min: 0.01, max: 0.5, step: 0.01 },  // of the zoom range, per notch
+  mouse_dbl_ms: { value: 320, min: 80, max: 900, step: 10 },
+
+  // 8.8 Props and squares. A prop fills the square it sits in and nobody stands there.
+  // 0 goes back to the old rule, where only a prop that blocks line of sight - a pillar or a
+  // server rack - stopped a unit, and crates, barriers, glass and barrels could be stood on.
+  props_block_move: { value: 1, min: 0, max: 1, step: 1 },
+
+  // 8.9 Floating numbers. A hit throws its damage up off the figure it landed on: the number
+  // rises float_rise metres over float_time seconds and fades out over the last float_fade of
+  // them. float_size is the type size at the board's own scale; it shrinks with distance down
+  // to float_min_size so a figure at the back of a 32x32 plate still reads.
+  float_enabled: { value: 1, min: 0, max: 1, step: 1 },
+  float_time: { value: 1.6, min: 0.2, max: 6, step: 0.1 },
+  float_rise: { value: 1.5, min: 0, max: 6, step: 0.1 },      // metres
+  float_fade: { value: 0.55, min: 0.05, max: 1, step: 0.05 },  // last fraction of the life
+  float_base: { value: 2.1, min: 0, max: 6, step: 0.1 },      // metres above the tile it starts at
+  float_size: { value: 30, min: 8, max: 72, step: 1 },
+  float_min_size: { value: 17, min: 6, max: 40, step: 1 },
+  float_drift: { value: 0.25, min: 0, max: 2, step: 0.05 },    // sideways wander, metres
+
   // 9.0 The combat cut-in. The screen splits when a shot resolves and both figures are drawn
   // from the field sheets, blown up by cutin_scale. The four phases run in this order and each
   // has its own length in seconds. Each row is spread evenly across its phase rather than run
@@ -111,6 +137,8 @@ window.CONFIG = {
   cutin_react_s: { value: 1.3, min: 0.1, max: 6, step: 0.1 },    // the hit row spread across this
   cutin_hold_s: { value: 1.5, min: 0, max: 6, step: 0.1 },       // both hold while you read the roll
   cutin_min_damage: { value: 0, min: 0, max: 20, step: 1 },      // skip the cut-in below this much damage
+  cutin_damage_size: { value: 92, min: 16, max: 200, step: 2 },  // the damage number over the defender
+  cutin_damage_rise: { value: 46, min: 0, max: 240, step: 2 },   // how far it climbs, in screen pixels
 
   // 9.1 Field sheets. A cell is field_cell_w x field_cell_h with the feet on field_baseline.
   // Columns and rows are measured from each file, so a sheet may carry any number of frames

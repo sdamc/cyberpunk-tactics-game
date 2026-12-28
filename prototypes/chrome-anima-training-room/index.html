@@ -26,6 +26,12 @@
 <script src="vendor/three.js"></script>
 <script src="assets/sprites.js"></script>
 <script src="config.js"></script>
+<!-- The folder library: rooms and operatives kept as files in data/, read at startup.
+     data/library.js explains the format and why these are .js and not .json.
+     One line per file - a file:// page cannot list a folder, so this IS the index. -->
+<script src="data/library.js"></script>
+<script src="data/rooms/mercato-sotterraneo.js"></script>
+<script src="data/operatives/vespa-kerenzik.js"></script>
 <script>
 'use strict';
 // ============================================================================================
@@ -1370,7 +1376,7 @@ function loadRoster() {
   return sortRoster(defaultRoster());
 }
 function saveRoster(r) {
-  try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); return true; }
+  try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r.filter(o => !o.fromFolder))); return true; }
   catch (e) { return false; }
 }
 // Sort, store, and keep the cursor on the operative it was on.
@@ -1540,6 +1546,125 @@ function openTextFile(cb) {
   };
   input.click();
 }
+// ---- The folder library ---------------------------------------------------------------
+// Rooms and operatives kept as files in data/ rather than in this browser. They are read
+// once at startup and shown beside whatever you have saved here. See data/library.js.
+// A folder room is never written to: save one and the copy goes to browser storage under
+// the same name, which shadows it. Delete that copy and the folder's original is back.
+function mapTools(r) {
+  const inb = (x, y) => x >= 0 && y >= 0 && x < r.w && y < r.h;
+  const put = (x, y, spec) => {
+    if (!inb(x, y) || !spec) return;
+    const t = r.tiles[y][x];
+    if (spec.t != null) { t.t = TERRAIN[spec.t] ? spec.t : 'plain'; }
+    if (spec.e != null) t.e = Math.round(spec.e);
+    if (spec.prop !== undefined) {
+      t.prop = (spec.prop && spec.prop !== 'none' && PROPS[spec.prop]) ? newProp(spec.prop) : null;
+    }
+  };
+  return {
+    w: r.w, h: r.h, room: r, rng,
+    fill: spec => { for (let y = 0; y < r.h; y++) for (let x = 0; x < r.w; x++) put(x, y, spec); },
+    tile: put,
+    rect: (x, y, w, h, spec) => {
+      for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) put(i, j, spec);
+    },
+    border: (x, y, w, h, spec) => {
+      for (let i = x; i < x + w; i++) { put(i, y, spec); put(i, y + h - 1, spec); }
+      for (let j = y; j < y + h; j++) { put(x, j, spec); put(x + w - 1, j, spec); }
+    },
+    line: (x0, y0, x1, y1, spec) => {
+      const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
+      for (let i = 0; i <= n; i++) {
+        put(Math.round(x0 + (x1 - x0) * (n ? i / n : 0)),
+            Math.round(y0 + (y1 - y0) * (n ? i / n : 0)), spec);
+      }
+    },
+    prop: (x, y, kind) => put(x, y, { prop: kind }),
+    start: (side, x, y) => { if (inb(x, y)) (r.starts[side] || (r.starts[side] = [])).push([x, y]); },
+  };
+}
+// Turn one library entry into a real room. Either shape is accepted: tiles straight out of
+// the game's Export, or a build(m) function. A file that throws is reported, never fatal.
+function libraryRoom(def) {
+  try {
+    if (def.tiles) {
+      const r = roomFromJSON(JSON.stringify(def));
+      r.name = def.name; r.fromFolder = true;
+      return r;
+    }
+    const r = blankRoom(Math.max(4, def.w || 24), Math.max(4, def.h || 24), def.name);
+    if (typeof def.build === 'function') def.build(mapTools(r));
+    r.fromFolder = true;
+    return r;
+  } catch (e) {
+    GAME_LIBRARY.errors.push(`${def.name}: ${e.message}`);
+    return null;
+  }
+}
+// A room as a data/rooms/ file: the same JSON the Export writes, wrapped in the single call
+// that registers it. Round-trips - this is read back by exactly the tiles branch above.
+function libraryFileFor(r) {
+  const slug = r.name.replace(/\W+/g, '-').toLowerCase();
+  return `// PROTOTYPE - NOT FOR PRODUCTION
+// A room written out of the game. Put this file in data/rooms/ and add one line to
+// index.html beside the others:   <script src="data/rooms/${slug}.js"><\/script>
+// See data/library.js for the format and for the shorter build(m) form.
+GAME_LIBRARY.room(${roomToJSON(r)});
+`;
+}
+function libraryRooms() {
+  if (!window.GAME_LIBRARY) return [];
+  return GAME_LIBRARY.rooms.map(libraryRoom).filter(Boolean);
+}
+function libraryOperatives() {
+  if (!window.GAME_LIBRARY) return [];
+  const out = [];
+  for (const def of GAME_LIBRARY.operatives) {
+    try {
+      const base = blankOperative(def.name);
+      const copy = JSON.parse(JSON.stringify(def));
+      const stats = Object.assign({}, base.stats, copy.stats || {});
+      const skills = Object.assign({}, base.skills, copy.skills || {});
+      const o = migrateOperative(Object.assign(base, copy, { stats, skills }));
+      o.fromFolder = true;
+      out.push(o);
+    } catch (e) { GAME_LIBRARY.errors.push(`${def.name}: ${e.message}`); }
+  }
+  return out;
+}
+// Deleting a folder entry cannot delete the file, so the name is remembered here instead -
+// otherwise it would come straight back on the next reload, which reads as a broken delete.
+const HIDDEN_KEY = 'chrome-anima-hidden-v1';
+function loadHidden() {
+  try {
+    const raw = localStorage.getItem(HIDDEN_KEY);
+    const h = raw ? JSON.parse(raw) : null;
+    if (h && Array.isArray(h.rooms) && Array.isArray(h.operatives)) return h;
+  } catch (e) { /* storage off */ }
+  return { rooms: [], operatives: [] };
+}
+let hiddenFolder = loadHidden();
+function hideFolderEntry(kind, name) {
+  const key = (name || '').toLowerCase();
+  if (!hiddenFolder[kind].includes(key)) hiddenFolder[kind].push(key);
+  try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(hiddenFolder)); } catch (e) { /* storage off */ }
+}
+function unhideFolder() {
+  hiddenFolder = { rooms: [], operatives: [] };
+  try { localStorage.removeItem(HIDDEN_KEY); } catch (e) { /* storage off */ }
+}
+// Browser-saved entries win on a name clash: a folder original is the fallback, not an
+// override, so editing one here never loses your work and never rewrites the file.
+function withLibrary(saved, fromFolder, kind) {
+  const have = new Set(saved.map(x => (x.name || '').toLowerCase()));
+  const hid = new Set(kind ? hiddenFolder[kind] : []);
+  return saved.concat(fromFolder.filter(x => {
+    const k = (x.name || '').toLowerCase();
+    return !have.has(k) && !hid.has(k);
+  }));
+}
+
 // Rooms also sit in this browser, so Rooms has something to list without a file.
 const ROOMS_KEY = 'chrome-anima-rooms-v1';
 function loadRooms() {
@@ -1550,7 +1675,10 @@ function loadRooms() {
   return [];
 }
 function saveRooms(list) {
-  try { localStorage.setItem(ROOMS_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+  try {
+    localStorage.setItem(ROOMS_KEY, JSON.stringify(list.filter(r => !r.fromFolder)));
+    return true;
+  } catch (e) { return false; }
 }
 
 // ============================================================================================
@@ -1587,7 +1715,7 @@ function reachable(g, u) {
       if (!terr.walk) continue;
       const from = tileAt(room, cur.x, cur.y);
       if (Math.abs(t.e - from.e) > tune.climb_steps) continue;         // too steep
-      if (t.prop && !t.prop.destroyed && PROPS[t.prop.kind].blocksLos) continue; // a pillar fills the square
+      if (propFillsSquare(t)) continue;                                // a prop fills its square
       const occ = unitAt(g, nx, ny);
       if (occ && occ.side !== u.side) continue;                         // enemies block
       const stepCost = terr.cost || 1;
@@ -1605,6 +1733,21 @@ function reachable(g, u) {
     if (occ && occ !== u) out.delete(k);
   }
   return out;
+}
+// A prop fills the square it sits in: a crate is a crate, not a step. Only pillars and server
+// racks used to stop a unit, because only those block line of sight - two different questions.
+// A wrecked prop is rubble and does not stop anyone.
+function propFillsSquare(t) {
+  if (!t || !t.prop || t.prop.destroyed) return false;
+  return tune.props_block_move > 0 ? true : !!PROPS[t.prop.kind].blocksLos;
+}
+// Can a unit stand here at all - terrain, prop and whoever is already in it.
+function canStand(g, room, x, y, forUnit) {
+  const t = tileAt(room, x, y);
+  if (!t || !TERRAIN[t.t].walk) return false;
+  if (propFillsSquare(t)) return false;
+  const occ = g ? unitAt(g, x, y) : null;
+  return !occ || occ === forUnit;
 }
 function pathTo(g, u, reach, tx, ty) {
   const key = (x, y) => y * g.room.w + x;
@@ -2113,6 +2256,14 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     log.lines.push(`  ${o.name} ${res.hpBefore} -> ${res.hpAfter} HP (${stateLabel(res.state)})`);
     o.flash = 0.35; o.shake = tune.hit_shake; o.hitT = tune.field_hit_time;
     if (res.toHP > 0) spawnBlood(o, res.toHP);
+    // the damage, after SP and after every multiplier, straight off the figure it landed on
+    if (res.toHP > 0) spawnFloater(o, res.toHP, COL.scarlet);
+    else spawnFloater(o, 'SP held', '#6fa8ff', { size: tune.float_size * 0.62, bold: false });
+    if (res.crit) {
+      spawnFloater(o, 'CRITICAL', COL.gold, { size: tune.float_size * 0.72, lift: 0.75, life: tune.float_time * 1.25 });
+      for (const inj of res.injuries)
+        spawnFloater(o, inj.name, COL.gold, { size: tune.float_size * 0.52, lift: 1.3, bold: false, life: tune.float_time * 1.4 });
+    }
     if (o.hp < 1) {
       o.down = true;
       log.lines.push(`  ${o.name} is MORTALLY WOUNDED - a Death Save at the start of each of its turns.`);
@@ -2667,6 +2818,58 @@ function camYaw() { return camTurnAnim * Math.PI / 2; }
 
 // ---- The blood fountain: the Vandal Hearts KO, drawn in code -----------------------------
 const blood = [];
+// ---- Floating numbers -----------------------------------------------------------------
+// Damage leaves the figure it landed on and rises off the board, so you can read a fight
+// without reading the log. These live in world space and are drawn on the HUD through
+// toScreen, which means they scale and move with the camera like everything else.
+const floaters = [];
+function spawnFloater(u, label, colour, opts) {
+  if (tune.float_enabled <= 0 || !u) return;
+  const o = opts || {};
+  floaters.push({
+    x: u.px, y: u.py, gx: u.gx, gy: u.gy,
+    label: String(label), colour: colour || COL.ink,
+    bold: o.bold !== false, size: o.size || tune.float_size,
+    drift: (rng() - 0.5) * 2 * tune.float_drift,
+    lift: o.lift || 0,
+    t: 0, life: o.life || tune.float_time,
+  });
+}
+function updateFloaters(dt) {
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    f.t += dt;
+    if (f.t >= f.life) floaters.splice(i, 1);
+  }
+}
+function drawFloaters() {
+  if (!floaters.length || !glReady) return;
+  ctx.save();
+  for (const f of floaters) {
+    const p = Math.min(1, f.t / f.life);
+    const h = tileTop(state.room, f.gx, f.gy) + tune.float_base + f.lift + tune.float_rise * p;
+    const sc = toScreen(worldX(f.x + f.drift * p, state.room), h, worldZ(f.y, state.room));
+    if (!sc) continue;
+    // fade out over the tail of the life, and ease the rise so it slows as it goes
+    const fadeFrom = 1 - tune.float_fade;
+    const alpha = p <= fadeFrom ? 1 : Math.max(0, 1 - (p - fadeFrom) / tune.float_fade);
+    // the board's own perspective: a figure at the back gets a smaller number
+    const ref = toScreen(worldX(f.x, state.room), h + 1, worldZ(f.y, state.room));
+    const px = ref ? Math.abs(sc.y - ref.y) : 20;
+    const size = Math.max(tune.float_min_size, Math.min(f.size, f.size * px / 26));
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = Math.max(3, size * 0.22);
+    ctx.strokeStyle = 'rgba(5,6,9,0.92)';
+    ctx.font = `${f.bold ? 'bold ' : ''}${Math.round(size)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.strokeText(f.label, sc.x, sc.y);
+    ctx.fillStyle = f.colour;
+    ctx.fillText(f.label, sc.x, sc.y);
+  }
+  ctx.restore();
+}
+
 function spawnBlood(u, amount) {
   const n = Math.min(tune.blood_drops, 8 + amount * 3);
   for (let i = 0; i < n; i++) {
@@ -3402,9 +3605,24 @@ function doAction(u, act, target) {
       }
     }
   }
+  if (target || log.jammed || log.failed) {
+    const out = cutinOutcome(log, target);
+    if (CUTIN_NO_REACTION[out.kind]) {
+      const on = (out.kind === 'jammed' || out.kind === 'noshot') ? u : target;
+      spawnFloater(on, CUTIN_WORD[out.kind], CUTIN_COLOUR[out.kind],
+        { size: tune.float_size * 0.6, bold: false });
+    }
+  }
   startCutin(u, target, log, act.label);
   checkOver();
   afterAction(u);
+}
+// One Action a turn. Say so plainly - an ignored keypress reads as a broken game.
+function sayActionSpent(u) {
+  const left = effStat(u, 'MOVE') - u.movedSquares;
+  say(left > 0
+    ? `${u.name} has spent its Action this turn. ${left} square${left === 1 ? '' : 's'} of movement left - V ends the turn.`
+    : `${u.name} has spent its Action and its movement. V ends the turn.`);
 }
 function afterAction(u) {
   u.acted = true;                       // the Action is spent; the Move Action may not be
@@ -3432,14 +3650,20 @@ function afterAction(u) {
 
 let cutin = null;
 const CUTIN_PHASE = ['brace', 'fire', 'react', 'hold'];
+// Nothing reached the defender, so the defender does nothing: they stay on the idle row.
+const CUTIN_NO_REACTION = { miss: 1, dodged: 1, jammed: 1, noshot: 1 };
 
 function cutinDurations() {
   return [tune.cutin_brace_s, tune.cutin_fire_s, tune.cutin_react_s, tune.cutin_hold_s];
 }
 // Which of the defender's rows the result calls for, in the vocabulary of sprite-guide 3.6.
+// Every way an attack can end gets its own word - a shot that never left the barrel and a shot
+// that was dodged are not the same thing, and the screen should not call them both a miss.
 function cutinOutcome(log, def) {
+  if (log.jammed) return { kind: 'jammed', toHP: 0 };
+  if (log.failed) return { kind: 'noshot', toHP: 0 };
   const pair = (log.results || []).find(r => r[0] === def);
-  if (!pair) return { kind: 'miss', toHP: 0 };
+  if (!pair) return { kind: log.dodged ? 'dodged' : 'miss', toHP: 0 };
   const res = pair[1];
   if (def.dead || def.down) return { kind: 'dropped', toHP: res.toHP || 0, res };
   if (res.crit) return { kind: 'crit', toHP: res.toHP || 0, res };
@@ -3447,22 +3671,37 @@ function cutinOutcome(log, def) {
   return { kind: 'hit', toHP: res.toHP, res };
 }
 const CUTIN_WORD = {
-  miss: 'MISS', armour: 'THE ARMOUR HOLDS', hit: 'HIT', crit: 'CRITICAL INJURY', dropped: 'DOWN',
+  noshot: 'NO SHOT', jammed: 'JAMMED', miss: 'MISS', dodged: 'DODGED',
+  armour: 'THE ARMOUR HOLDS', hit: 'HIT', crit: 'CRITICAL INJURY', dropped: 'DOWN',
 };
 const CUTIN_COLOUR = {
-  miss: '#8d99a9', armour: '#2b6bff', hit: '#ffb020', crit: '#ff2b4a', dropped: '#ff2b4a',
+  noshot: '#8d99a9', jammed: '#ffb020', miss: '#8d99a9', dodged: '#6fa8ff',
+  armour: '#2b6bff', hit: '#ffb020', crit: '#ff2b4a', dropped: '#ff2b4a',
+};
+// What each word means, said once, under the roll.
+const CUTIN_GLOSS = {
+  noshot: 'the shot was never taken',
+  jammed: 'a Poor Quality weapon on a natural 1 - an Action to clear it',
+  miss: 'the roll did not beat the DV',
+  dodged: 'REF 8+, so DEX + Evasion was rolled instead of standing against the Range DV',
+  armour: 'the damage did not get through SP',
+  hit: 'through the armour, straight off HP',
+  crit: 'two or more damage dice came up 6: +5 to HP, and an injury',
+  dropped: 'below 1 HP - Mortally Wounded, a Death Save at the start of each turn',
 };
 function startCutin(att, def, log, label) {
   if (tune.cutin_enabled <= 0 || !att || !def || att === def) return;
   const out = cutinOutcome(log, def);
-  if (out.kind !== 'miss' && out.toHP < tune.cutin_min_damage) return;
+  if (out.res && out.toHP < tune.cutin_min_damage) return;
   const res = out.res;
   cutin = {
     a: att, d: def, kind: out.kind, label: label || 'Attack',
     headline: (log.lines && log.lines[0]) || '',
     detail: res ? `${res.dice.join('+')} = ${res.rolled} - SP${res.sp} -> ${res.toHP} to HP`
-                : 'no damage rolled',
-    hpAfter: def.hp, hpMax: def.maxHp,
+         : out.kind === 'jammed' ? 'the weapon jammed and no shot was fired'
+         : out.kind === 'noshot' ? ((log.lines && log.lines[0]) || 'the attack could not be made')
+         : 'no damage rolled',
+    hpAfter: def.hp, hpMax: def.maxHp, toHP: (res && res.toHP) || 0,
     t: 0, phase: 0,
   };
 }
@@ -3505,18 +3744,57 @@ function cutinRows() {
   const aP = firing ? c.t / Math.max(0.01, tune.cutin_fire_s) : (reacting ? 1 : 0);
   // the defender braces, then takes it
   let dRow = ANIM_ROW.front.idle, dP = 0;
-  if (reacting && c.kind !== 'miss') {
+  if (reacting && !CUTIN_NO_REACTION[c.kind]) {
     dRow = c.kind === 'dropped' ? ANIM_ROW.front.down : ANIM_ROW.front.hit;
     dP = ph === 'react' ? c.t / Math.max(0.01, tune.cutin_react_s) : 1;
   }
   return { aRow, aP, dRow, dP, ph };
+}
+// The damage, over the one who took it, while the cut-in holds it on screen. The board throws
+// the same number once the cut-in lets go - this is the one you actually watch.
+function drawCutinDamage(x, footY, r) {
+  const c = cutin;
+  if (r.ph !== 'react' && r.ph !== 'hold') return;
+  const durs = cutinDurations();
+  const i = r.ph === 'react' ? 2 : 3;
+  const p = Math.min(1, c.t / Math.max(0.01, durs[i]));
+  // it climbs through the react phase, then hangs while you read the roll
+  const climb = r.ph === 'react' ? p : 1;
+  const y = footY - 352 - tune.cutin_damage_rise * climb;
+  const big = c.toHP > 0;
+  const label = big ? String(c.toHP)
+    : c.kind === 'armour' ? 'SP HELD'
+    : CUTIN_WORD[c.kind] || '';
+  if (!label) return;
+  const size = big ? tune.cutin_damage_size : tune.cutin_damage_size * 0.42;
+  ctx.save();
+  // it only fades at the very end, so it is readable for the whole hold
+  ctx.globalAlpha = r.ph === 'hold' ? Math.max(0.25, 1 - Math.max(0, p - 0.75) / 0.25) : 1;
+  ctx.font = `bold ${Math.round(size)}px ${FONT}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.lineWidth = Math.max(5, size * 0.16);
+  ctx.strokeStyle = 'rgba(5,6,9,0.95)';
+  ctx.strokeText(label, x, y);
+  ctx.fillStyle = big ? (c.kind === 'crit' || c.kind === 'dropped' ? '#ff2b4a' : '#ff6b4a')
+                      : (CUTIN_COLOUR[c.kind] || COL.ink);
+  ctx.fillText(label, x, y);
+  if (big) {
+    ctx.font = `bold ${Math.round(size * 0.22)}px ${FONT}`;
+    ctx.fillStyle = COL.dim;
+    ctx.lineWidth = 4;
+    ctx.strokeText('TO HP', x, y + size * 0.26);
+    ctx.fillStyle = '#ffb9a8';
+    ctx.fillText('TO HP', x, y + size * 0.26);
+  }
+  ctx.restore();
 }
 function drawCutin() {
   const c = cutin;
   if (!c) return;
   const r = cutinRows();
   const px = Math.max(1, Math.round(tune.cutin_scale));
-  const mid = Math.round(W / 2), footY = H - 116;
+  const mid = Math.round(W / 2), footY = H - 130;
 
   ctx.save();
   ctx.fillStyle = '#07080b';          // opaque: the board is gone while this plays
@@ -3544,6 +3822,7 @@ function drawCutin() {
 
   drawCutinFigure(c.a.chassis, r.aRow, cutinFrame(c.a.chassis, r.aP), mid / 2, footY, px, false);
   drawCutinFigure(c.d.chassis, r.dRow, cutinFrame(c.d.chassis, r.dP), mid + mid / 2, footY, px, true);
+  drawCutinDamage(mid + mid / 2, footY, r);
 
   // who they are, and what is left of them
   const head = (u, x, align) => {
@@ -3560,13 +3839,14 @@ function drawCutin() {
 
   // the roll, written out, because the whole point of this game is that nothing is hidden
   const show = c.phase >= 2;
-  panel(0, H - 112, W, 112);
-  text(c.headline || c.label, W / 2, H - 80, 15, COL.ink, 'center');
+  panel(0, H - 126, W, 126);
+  text(c.headline || c.label, W / 2, H - 96, 15, COL.ink, 'center');
   if (show) {
-    text(CUTIN_WORD[c.kind] || '', W / 2, H - 48, 22, CUTIN_COLOUR[c.kind] || COL.ink, 'center', 'bold');
-    text(c.detail, W / 2, H - 20, 14, COL.dim, 'center');
+    text(CUTIN_WORD[c.kind] || '', W / 2, H - 62, 22, CUTIN_COLOUR[c.kind] || COL.ink, 'center', 'bold');
+    text(c.detail, W / 2, H - 36, 14, COL.dim, 'center');
+    if (CUTIN_GLOSS[c.kind]) text(CUTIN_GLOSS[c.kind], W / 2, H - 14, 11, COL.faint, 'center');
   }
-  text('any key skips', W - 16, H - 96, 11, COL.faint, 'right');
+  text('any key skips', W - 16, H - 110, 11, COL.faint, 'right');
   ctx.restore();
 }
 
@@ -3619,9 +3899,47 @@ addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code.startsWith('Arrow') || e.code === 'Tab') e.preventDefault();
 });
 addEventListener('keyup', e => down.delete(e.code));
-addEventListener('pointerdown', e => { startAudio(); mouse.clicked = true; updateMouse(e); });
+// ---- The mouse ------------------------------------------------------------------------
+// Left click is what it always was. On top of it: the wheel zooms, the right button is the
+// [ key - which is a different useful thing on each screen, stepping the unit in Preparation,
+// stepping the roster in Start Practice, lowering a square in the editor - and a double click
+// is ENTER, which is what lets the mouse drive the list screens at all. Every one of these
+// feeds the key sets the scenes already read, so no scene needed changing for them.
+// tune.mouse_bindings 0 switches the three extras off and leaves a plain left click.
+let lastDownT = 0, lastDownX = -999, lastDownY = -999;
+addEventListener('pointerdown', e => {
+  startAudio();
+  updateMouse(e);
+  const extras = tune.mouse_bindings > 0;
+  if (extras && e.button === 2) {           // right: the [ key, whatever this screen does with it
+    hit.add('BracketLeft'); down.add('BracketLeft');
+    e.preventDefault();
+    return;                                  // and NOT a left click, which is what it used to be
+  }
+  if (e.button !== 0) return;                // middle and the rest stay unbound
+  // the second click of a double click is left to the dblclick handler, so one gesture is
+  // not three actions
+  const now = performance.now();
+  const near = Math.abs(mouse.x - lastDownX) < 24 && Math.abs(mouse.y - lastDownY) < 24;
+  const isSecond = extras && near && (now - lastDownT) < tune.mouse_dbl_ms;
+  lastDownT = now; lastDownX = mouse.x; lastDownY = mouse.y;
+  if (!isSecond) mouse.clicked = true;
+});
+addEventListener('pointerup', e => { if (e.button === 2) down.delete('BracketLeft'); });
+addEventListener('contextmenu', e => { if (tune.mouse_bindings > 0) e.preventDefault(); });
+addEventListener('dblclick', e => {
+  if (tune.mouse_bindings <= 0) return;
+  hit.add('Enter');
+  e.preventDefault();
+});
+addEventListener('wheel', e => {
+  if (tune.mouse_bindings <= 0 || tune.mouse_wheel_zoom <= 0) return;
+  const step = tune.mouse_wheel_step * (e.deltaY > 0 ? 1 : -1);
+  camZoom = Math.max(0, Math.min(1, camZoom + step));
+  e.preventDefault();
+}, { passive: false });
 addEventListener('pointermove', e => updateMouse(e));
-addEventListener('blur', () => down.clear());
+addEventListener('blur', () => { down.clear(); });
 function updateMouse(e) {
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) / r.width * W;
@@ -3708,6 +4026,7 @@ function playUpdate(dt) {
   state.t += dt;
   // the cut-in holds the whole board still while it replays the shot
   if (cutin) { updateCutin(dt); hit.clear(); mouse.clicked = false; return; }
+  updateFloaters(dt);
   cameraKeys(); animateCamera(dt);
   for (const u of state.units) {
     u.animT += dt;
@@ -3793,8 +4112,10 @@ function playUpdate(dt) {
   }
   if (pressed('KeyC')) { state.inspect = unitAt(state, state.cursor.x, state.cursor.y) || null; }
   if (pressed('KeyV')) { if (state.sel) state.phase = 'facing'; }
-  if (pressed('KeyF') && state.sel && !state.sel.acted) {
-    state.menu = { kind: 'actions', items: availableActions(state.sel) }; state.menuIndex = 0;
+  if (pressed('KeyF')) {
+    const fu = state.sel || activeUnit();
+    if (fu && fu.acted) sayActionSpent(fu);
+    else if (fu) { state.menu = { kind: 'actions', items: availableActions(fu) }; state.menuIndex = 0; }
   }
   if (pressed('KeyL') && state.sel && state.sel.luckPool > 0) {
     state.luckSpend++; state.sel.luckPool--; say(`LUCK spent: +${state.luckSpend} to the next check.`);
@@ -3810,9 +4131,11 @@ function playUpdate(dt) {
       const key = c.y * state.room.w + c.x;
       if (on && on.side !== u.side) {
         state.inspect = on;
-        state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0;
+        if (u.acted) sayActionSpent(u);
+        else { state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0; }
       } else if (on === u) {
-        state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0;
+        if (u.acted) sayActionSpent(u);
+        else { state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0; }
       } else if (state.reach.has(key)) {
         startMove(u, pathTo(state, u, state.reach, c.x, c.y));
       } else if (on) {
@@ -3959,10 +4282,10 @@ function playDraw() {
   if (glReady) {
     buildBoard(state.room);
     const cells = [];
-    if (state.sel && !state.sel.acted) {
+    if (state.sel) {
       for (const [, v] of state.reach) if (!(v.x === state.sel.gx && v.y === state.sel.gy))
         cells.push({ x: v.x, y: v.y, colour: 0x2b6bff, opacity: 0.4 });      // blue: reach
-      for (const o of state.units) {
+      if (!state.sel.acted) for (const o of state.units) {
         if (o.dead || o.removed || o.side === state.sel.side) continue;
         if (!lineOfSight(state, state.sel, o).clear) continue;
         const dv = rangeDV(state.sel.weapon, metresBetween(state.sel, o));
@@ -3973,7 +4296,8 @@ function playDraw() {
     cells.push({ x: state.cursor.x, y: state.cursor.y, colour: 0xffffff, opacity: 0.3 });
     drawHighlights(state.room, cells);
     syncUnitMeshes(state);
-    const foc = state.sel ? { x: state.sel.px, y: state.sel.py } : state.cursor;
+    const walking = state.anim && state.anim.kind === 'move' && state.anim.u;
+    const foc = walking ? { x: state.anim.u.px, y: state.anim.u.py } : state.cursor;
     placeCamera(state.room, foc);
     renderGL();
   }
@@ -3983,6 +4307,7 @@ function playDraw() {
   if (state.stage === 'prep') { prepDraw(); return; }
   drawFiringLine();
   drawRangeLabels();
+  drawFloaters();
   drawHUD();
 }
 
@@ -4523,9 +4848,13 @@ function rosterUpdate(dt) {
   }
   if (pressed('KeyD') || pressed('Delete')) {
     if (!op) { say('Nothing to remove on that card.'); return; }
-    const gone = op.name;
+    const gone = op.name, fromFolder = op.fromFolder;
     roster = roster.filter(x => x !== op);
-    commitRoster(); say(`${gone} removed from the roster.`);
+    if (fromFolder) hideFolderEntry('operatives', gone);
+    commitRoster();
+    say(fromFolder
+      ? `${gone} removed. It comes from data/operatives/ - the file is still there, just hidden.`
+      : `${gone} removed from the roster.`);
   }
   if (pressed('KeyC') && op) {
     if (rosterFull()) { say(`The roster holds ${tune.roster_max}. Delete one first.`); return; }
@@ -4642,13 +4971,24 @@ function roomsUpdate(dt) {
   if (pressed('KeyD') || pressed('Delete')) {
     const e = list[roomsSel];
     if (e.builtIn) { say('The built-in courtyard cannot be deleted.'); return; }
-    roomList = roomList.filter(r => r !== e.room); saveRooms(roomList);
-    say(`${e.name} removed.`);
+    const fromFolder = e.room && e.room.fromFolder;
+    roomList = roomList.filter(r => r !== e.room);
+    if (fromFolder) hideFolderEntry('rooms', e.name);
+    saveRooms(roomList);
+    say(fromFolder
+      ? `${e.name} removed. It comes from data/rooms/ - the file is still there, just hidden.`
+      : `${e.name} removed.`);
   }
   if (pressed('KeyX')) {
     const r = pickRoom(roomsSel);
-    downloadText(`${r.name.replace(/\W+/g, '-').toLowerCase()}.room.json`, roomToJSON(r));
-    say('Room written as a file.');
+    const slug = r.name.replace(/\W+/g, '-').toLowerCase();
+    if (down.has('ShiftLeft') || down.has('ShiftRight')) {
+      downloadText(`${slug}.js`, libraryFileFor(r));
+      say(`Written as ${slug}.js - put it in data/rooms/ and add its <script> line to index.html.`);
+    } else {
+      downloadText(`${slug}.room.json`, roomToJSON(r));
+      say('Room written as a file.');
+    }
   }
   if (pressed('KeyL') || pressed('KeyO')) {
     openTextFile(txt => {
@@ -4680,7 +5020,8 @@ function roomsDraw() {
     text(e.name, 36, y + 5, 15, sel ? COL.ink : COL.dim, 'left', sel ? 'bold' : '');
     const r = e.builtIn ? null : e.room;
     text(r ? `${r.w} x ${r.h}` : `${tune.default_room_w} x ${tune.default_room_h}`, 560, y + 5, 12, COL.faint, 'right');
-    text(e.builtIn ? 'built in' : 'saved', 700, y + 5, 11, e.builtIn ? COL.gold : COL.faint, 'right');
+    const origin = e.builtIn ? 'built in' : (e.room && e.room.fromFolder) || e.fromFolder ? 'from the folder' : 'saved';
+    text(origin, 700, y + 5, 11, origin === 'built in' ? COL.gold : origin === 'from the folder' ? '#6fa8ff' : COL.faint, 'right');
   });
   // what the chosen plate holds
   const e = list[roomsSel];
@@ -4706,7 +5047,7 @@ function roomsDraw() {
   }
   keyBar([
     'Up/Down choose    ENTER edit this room    N new empty room    T take it into Start Practice',
-    'D or DELETE remove    X write it to a file    L open a room file    ESC back to the menu',
+    'D or DELETE remove    X write it to a file    SHIFT+X write a data/rooms file    L open a room file    ESC back',
   ]);
 }
 
@@ -5171,8 +5512,10 @@ function editorUpdate(dt) {
   if (pressed('KeyS')) {
     const fname = room.name.replace(/\W+/g, '-').toLowerCase() + '.room.json';
     const ok = downloadText(fname, roomToJSON(room));
+    const copy = JSON.parse(roomToJSON(room));
+    delete copy.fromFolder;                     // a saved edit is this browser's, not the file's
     const idx = roomList.findIndex(r => r.name === room.name);
-    if (idx >= 0) roomList[idx] = JSON.parse(roomToJSON(room)); else roomList.push(JSON.parse(roomToJSON(room)));
+    if (idx >= 0) roomList[idx] = copy; else roomList.push(copy);
     saveRooms(roomList);
     say(ok ? `Saved ${fname} and kept it in Rooms.` : 'Kept in Rooms (the download was refused).');
   }
@@ -5299,7 +5642,7 @@ function setupUpdate(dt) {
     const on = unitAt(state, c.x, c.y);
     const t = tileAt(su.room, c.x, c.y);
     if (on) { state.units = state.units.filter(x => x !== on); say(`${on.name} removed.`); }
-    else if (t && TERRAIN[t.t].walk && !(t.prop && PROPS[t.prop.kind].blocksLos)) {
+    else if (canStand(state, su.room, c.x, c.y, null)) {
       const op = roster[su.rosterIndex];
       if (op) {
         const name = state.units.some(x => x.name === op.name) ? `${op.name} ${String.fromCharCode(65 + state.units.length)}` : op.name;
@@ -5319,6 +5662,7 @@ function setupUpdate(dt) {
   }
   if (pressed('KeyP')) {
     const t = tileAt(su.room, c.x, c.y);
+    if (t && su.propIndex !== 0 && unitAt(state, c.x, c.y)) { say('Someone is standing there.'); return; }
     if (t) {
       t.prop = su.propIndex === 0 ? null : newProp(PROP_KEYS[su.propIndex - 1]);
       boardKey = '';
@@ -5328,10 +5672,12 @@ function setupUpdate(dt) {
   if (pressed('KeyA')) {   // fill both sides from their start squares
     state.units = [];
     for (const side of [0, 1]) {
-      (su.room.starts[side] || []).forEach((p, i) => {
-        const op = roster[i % roster.length];
+      let n = 0;
+      for (const p of (su.room.starts[side] || [])) {
+        if (!canStand(state, su.room, p[0], p[1], null)) continue;   // a blocked start square is skipped
+        const op = roster[n++ % roster.length];
         state.units.push(makeUnit(cloneOp(op, op.name + (side ? ' II' : '')), side, p[0], p[1], side === 0 ? 0 : 2));
-      });
+      }
     }
     say('Both sides filled from the room\'s start squares.');
   }
@@ -6029,8 +6375,8 @@ window.game = {
 
 // ---- Boot ------------------------------------------------------------------------------------
 reset();
-roster = loadRoster();
-roomList = loadRooms();
+roster = withLibrary(loadRoster(), libraryOperatives(), 'operatives');
+roomList = withLibrary(loadRooms(), libraryRooms(), 'rooms');
 initGL();
 fit();
 loadSprites();

@@ -92,4 +92,39 @@ window.CONFIG = {
   shot_line_time: { value: 0.9, min: 0.1, max: 4, step: 0.1 },    // how long the tracer hangs after a shot
   forecast_on: { value: 1, min: 0, max: 1, step: 1 },           // the odds panel when an attack is picked
   hit_shake: { value: 0.22, min: 0, max: 1, step: 0.02 },        // seconds of shake on a hit
+
+  // 8.1 The purse. 0 is the sandbox: spend what you like and the bar reports the total against
+  // the Complete Package purse as a reference, rather than refusing the build. 1 puts RED's
+  // 2,550eb cap back and an operative over it is not legal to save.
+  eb_limit: { value: 0, min: 0, max: 1, step: 1 },
+
+  // 9.0 The combat cut-in. The screen splits when a shot resolves and both figures are drawn
+  // from the field sheets, blown up by cutin_scale. The four phases run in this order and each
+  // has its own length in seconds. Each row is spread evenly across its phase rather than run
+  // at a fixed frame rate, so making a phase longer genuinely slows that animation down - the
+  // muzzle flash of a 4-frame fire row is on screen for a quarter of cutin_fire_s. Any key skips
+  // a running cut-in; cutin_enabled 0 turns it off and the game plays as it did before.
+  cutin_enabled: { value: 1, min: 0, max: 1, step: 1 },
+  cutin_scale: { value: 4, min: 1, max: 8, step: 1 },            // screen pixels per drawn pixel
+  cutin_brace_s: { value: 0.8, min: 0, max: 4, step: 0.1 },      // both stand, before the shot
+  cutin_fire_s: { value: 1.6, min: 0.1, max: 6, step: 0.1 },     // the fire row spread across this
+  cutin_react_s: { value: 1.3, min: 0.1, max: 6, step: 0.1 },    // the hit row spread across this
+  cutin_hold_s: { value: 1.5, min: 0, max: 6, step: 0.1 },       // both hold while you read the roll
+  cutin_min_damage: { value: 0, min: 0, max: 20, step: 1 },      // skip the cut-in below this much damage
+
+  // 9.1 Field sheets. A cell is field_cell_w x field_cell_h with the feet on field_baseline.
+  // Columns and rows are measured from each file, so a sheet may carry any number of frames
+  // and any number of the rows in sprite-guide.md section 2.3. A 320x384 sheet from the first
+  // build is read with the legacy 80 x 64 cell instead; both have the same aspect and the same
+  // baseline fraction, so the billboard maths is identical either way.
+  field_cell_w: { value: 160, min: 16, max: 512, step: 8 },
+  field_cell_h: { value: 128, min: 16, max: 512, step: 8 },
+  field_baseline: { value: 120, min: 8, max: 512, step: 1 },
+  field_hit_time: { value: 0.45, min: 0, max: 2, step: 0.05 },   // seconds the hit row plays
+  field_down_tilt: { value: 1, min: 0, max: 1, step: 1 },        // tip a downed figure over when its sheet has no down row
+
+  // 9.2 Prop skins. prop-<kind>.png, 128x128, four 64x64 cells: face, side, top, wrecked.
+  prop_skins: { value: 1, min: 0, max: 1, step: 1 },
+  prop_wreck_show: { value: 1, min: 0, max: 1, step: 1 },        // leave the wreck on the board after cover HP runs out
+  prop_wreck_height: { value: 0.35, min: 0.05, max: 1, step: 0.05 }, // how tall the wreck stands, as a fraction
 };

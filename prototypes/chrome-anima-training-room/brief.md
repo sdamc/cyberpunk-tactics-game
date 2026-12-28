@@ -70,7 +70,11 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 - [x] Cyberware, in full - spec 8.2's twelve installation points (Fashionware, Neuralware, each Cyberoptic, the Cyberaudio suite, Internal and External body, each Cyberarm and Cyberleg, Borgware), each a multi-pick list capped by its own option slots and gated on its foundational housing. The shop gives every piece its price, its Humanity Loss, the slots it eats and what it does, and marks whether that price and HL are the spec's words or this build's reading of the Price Category table.
 - [x] What the chrome does, wired rather than described - Kerenzikov and Sandevistan on Initiative, Grafted Muscle & Bone Lace and the Linear Frames on BODY (so on HP, Death Save and brawling damage), Skin Weave and Subdermal Armor on SP (highest layer wins), the Targeting Scope on Aimed Shots, TeleOptics past 51m, the Pain Editor cancelling the wound penalties, the Skill Chip's +3, and Big Knucks, Talon Foot, Cybersnake and Vampyres as weapons you can carry. Humanity Loss drags EMP down with it and says so.
 - [x] A text box - press ENTER on a typed field, or R on a roster card, and type. Renaming re-files the operative alphabetically.
+- [x] No Eurodollar cap - this is a sandbox, so an operative may spend whatever it likes. The purse is still shown, as a multiple rather than a limit (`6010eb  2.4x purse`), the chrome shop header counts up instead of down (`1110eb spent`, not `1440eb left`), nothing turns scarlet for being dear, and an over-spent operative still reads LEGAL and saves. `eb_limit 1` puts the old 2,550eb cap back.
 - [x] The roster holds 100 operatives, A to Z, a page of cards at a time, with no empty slots to step over and a card at the end that builds a new one.
+- [x] The combat cut-in - the screen splits when a shot resolves: the attacker firing on one side, the one being shot taking it on the other, both blown up from the field sheets at four screen pixels per drawn pixel, about ten times the size they are on the board. Four phases - brace, fire, react, hold - each with its own length in `config.js`, and each row spread evenly across its phase rather than run at a fixed frame rate, so lengthening a phase genuinely slows that animation: the muzzle flash now holds for about four tenths of a second instead of flicking past in two frames. The banner underneath carries the whole roll, the verdict (miss, the armour holds, hit, critical injury, down) and the damage after SP. The defender is mirrored so the two face each other. Any key skips it; `cutin_enabled 0` turns it off. It draws from the field sheets until the dedicated 160x200 attack and hit sheets of `sprite-guide.md` section 3 arrive, which swap in here.
+- [x] Field sheets at twice the resolution - 160x128 cells, 4 x 9, measured from the file rather than assumed, so a sheet may carry any number of frames and any of the nine rows. Rows 6, 7 and 8 fixed the three states the board used to get wrong: a hit flinch instead of only a white flash, a body on the ground for Unconscious and Dead instead of a figure standing upright tinted maroon, and a prone figure lying down instead of standing while the cover system treated them as half a metre tall. A sheet that is short of a row says so on screen and falls back down a named chain.
+- [x] Prop skins - a cyberpunk texture on every cover piece: the wide face, the narrow side and the top mapped onto the real 3D shape, and the wrecked cell left standing low on the board once cover HP runs out, where the prop used to just vanish.
 
 ## Your systems
 - customizable single room as training mode · in the slice
@@ -107,7 +111,6 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 - Vandal Hearts' own characters, art, names and UI, and CD Projekt / R. Talsorian branding: the rules are built from your spec, the game is yours
 
 ## Out of scope
-- Hit and death sprite frames → add them to the sheets later; flash, shake and a code-drawn blood fountain stand in
 - A campaign map of battles with a story → grow it
 - Classes and promotions (the Dojo tree) → add it as a feature
 - A base, research and gear between battles → add it as a feature
@@ -124,8 +127,15 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 4. Cyberware, Humanity and the gear economy in the creator. **Done, iteration 2; corrected against the complete implant spec in iteration 3.**
 5. The full equipment catalogue - weapon quality, attachments, the clip chart, every ammunition type, the exotics, head armour and shields. **Done, iteration 3.**
 6. A line of fire cast as a real ray in metres, that props, terrain and other operatives stop. **Done, iteration 3.**
+7. The GUI round: the combat cut-in and the prop skins. **Guide written, iteration 4. Field sheets and prop skins in, iteration 5. Cut-in built, iteration 6, drawing from the field sheets; the dedicated attack and hit sheets will swap straight in.**
 
 **After play:** "1 - create branch feat/hardware-v2 / 2 - improve the cyberware sockets to 3 for each type / 3- read the cyberpunk-red-implants to correct your assumptions since it is supposed to be the complete RED's list. Implement the encessary rules in the code so all implants have their desired effect / 4- implement the cyberpunk-red-equipment.md in the weapon shop. / 5- implement a cover system where phisical objects (the ones we place in the room and also characters can stay inh te shooting line and hence make a shot impossible. Make sure that, for that purpuso, vertical and horizontal distances and trajectories are considered"
+
+**After play:** "now it looks like most of the mechanics are already working. ill invest more on the GUI. i want that in a combat: 1- The camera splits between the attacker and the attacked, shoing one attacking and the other being hit. Ill provide a attacking sprite grid and a defending/wonded sprite / 2- The scenery have skins for the props in a cyberpunk theme. Ill provide the sprites, but i need you to write a guide for me on how they should be in termos of configs and organization"
+
+**After play:** "your spect terribly misses the character standing and waling, wich could be a separate sprite, and also a knocked out frames in the \"hit\" sprite. improve it"
+
+**After play:** "aaaight, ive uploaded my new 3 -field png images. ive also uploaded somme props but havent added them to my notes.md. add it if necessary and lets try to render these new sprites to check if our gui is improved"
 
 ---
 
@@ -134,3 +144,5 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 **Who it's for / what they feel:** you, testing whether RED's tabletop math survives contact with a tactics grid — the feeling of being both players and the GM, with nothing hidden.
 
 **Games you love / don't:** Love Vandal Hearts 1 (the grid, elevation, facing, the camera); love Cyberpunk RED (the math is the point).
+
+**After play:** "i accept the changes but we need more improvements. when i attack, it is not showing a slow zoomed in scene. rather the sprit is just firing its gun on a speed so fast it lasts only a couple of frames. i need it zoomed in, thats why the screen must divide so it shows the attacked and victim bigger and slower> Also, i need to remove the Eurodollars limit. Since its a sandbox, players can spend how much they want and the bar just shows how much that amount already is"

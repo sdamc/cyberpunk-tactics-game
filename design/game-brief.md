@@ -278,3 +278,21 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 >
 > Two knockout rows float a few pixels - gorov down by 6, karla down and prone by 4 - so those
 > bodies hover slightly. Left alone rather than nudged, because it is their art.
+
+**After play:** "yes to all your questions"
+
+> Housekeeping with one real find in it. The three knockout rows that floated are on the
+> baseline now, so a downed gorov or karla lies on the ground rather than just above it, and
+> the duplicate prop file is gone - `assets/` and `provenance.yaml` now agree in both
+> directions, 74 entries with nothing missing on either side.
+>
+> The nudge itself went wrong first in a way worth remembering: the field sheets are
+> palettised PNG-8 with 28 to 36 colours, and reading one into RGBA to shift it and writing it
+> back more than doubled the file. Restored from the commit and redone on the palette indices,
+> which came out *smaller* than the originals.
+>
+> Then the room validator earned itself twice over. Run across both rooms, it found that a
+> market stall in Mercato Sotterraneo had been sitting on a deployment square on both
+> walkways since the room was written. The engine skips a blocked start without complaint, so
+> every practice there had quietly been five a side instead of six. Nobody would have seen it;
+> the setup screen says "6 / 6 starts" either way.

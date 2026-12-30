@@ -94,12 +94,12 @@
   ships: true
 - path: assets/field/gorov-field.png
   origin: you
-  tool: "supplied by the project owner in references/, drawn to sprite-guide.md"
+  tool: "supplied by the project owner in references/, drawn to sprite-guide.md; row 7 (down) shifted +6 px here so the soles sit on the y=72 baseline"
   date: 2026-12-28
   ships: true
 - path: assets/field/karla-field.png
   origin: you
-  tool: "supplied by the project owner in references/, drawn to sprite-guide.md"
+  tool: "supplied by the project owner in references/, drawn to sprite-guide.md; rows 7 and 8 (down, prone) shifted +4 px here so the soles sit on the y=72 baseline"
   date: 2026-12-30
   ships: true
 

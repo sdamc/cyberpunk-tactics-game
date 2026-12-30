@@ -169,3 +169,112 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 > says. One thing is left deliberately as it was: a Mortally Wounded operative still cannot act. RED lets
 > them act at -4, and this build does not - that is a combat change beyond what the notes asked for, so
 > it is flagged here rather than made quietly.
+
+**After play:** "look, i uploaded a print screen as reference, and it is not even close to being good. We need to drastically improve our texture sprites. [...] 1 contrast between the background that should be DARK, but CLEAN / 2 Brighter character sprites with a better resolution (without losing the pixelyzed PS1 style) / 3 Improved texture layout so i can build a wall by using the sprite WALL on repeat and it really looks like a wall. That means creating more generic tyles, for example a brick wall should have only bricks. then, if i want a graffited brick wall, i draw another sprite. [...] Do a complete review in the sprites engine and come up with a new guideline so i can draw the sprites on gemini"
+
+> Reviewed and measured rather than judged by eye. Three faults were the engine's, not the art's.
+> **Mipmaps were off**, so a 64px texture was point-sampled down into the ~12 screen pixels one square
+> occupies - that was most of the static. **Raised terrain painted the floor texture on its vertical
+> faces, stretched to the full height**, so buildings read as sloped ground; tiles are now bucketed by
+> kind *and* elevation and a side face tiles once per world unit, with an optional `<kind>-side.png`.
+> **Prop variants were picked with equal probability**, so a wall was a different picture every 2 metres;
+> the clean base now wins ~85% of the time. A fourth fell out of raising the elevation step from 0.45 to
+> 0.9 world units: the **camera fit measured only the floor's footprint**, so a room with tall buildings
+> overflowed the frame - it now counts the tallest tile and lifts its aim.
+>
+> The art faults are measured in `sprite-guide.md` v2, which replaces v1. The two that matter: the
+> **value ladder is inverted** - floors sit at median luminance 61-75 and characters at 42, so the ground
+> is brighter than the people - and the **field art is 2.3x to 5.4x larger than the screen ever shows**,
+> so nearest-neighbour sampling deletes most of it at random. The guide moves the field cell from
+> 160x128 to 80x80 and sets a value ladder; the engine probes for both sizes so a v1 and a v2 sheet work
+> side by side while the sheets are redrawn.
+>
+> Lighting was normalised to about 1.0 on a flat top face and `terrain_skin_gain` returned to 1.0, so
+> what is drawn is what appears. **Until the new art lands the board is darker than before, on purpose** -
+> the old textures were painted for a board that silently multiplied them by about 2.2.
+
+**After play:** "i have uploaded a new version for karla e a new character on garou-field. all are on my references sheets. apply them and let me render it on production to sse if its improved"
+
+> Both are in. Karla's three sheets were replaced; her hit sheet grew from 5 rows to 6, so the
+> `out` pose exists for the first time on any chassis. Garou is a seventh chassis, and the first
+> drawn to sprite-guide v2: the upload was 836x1881 (a 4x9 grid of 209px square cells) with a
+> light grey haze where the transparency should have been, so it was resampled here to the
+> 320x720 v2 grid, the haze cut, and each row aligned so the soles rest on the y=72 baseline.
+> The engine's v2 probe picked it up without a config change, and the figures board reports it
+> as "4 x 9 of 80x80" beside six sheets still reading 160x128.
+>
+> Measured against the guide's 100-140 band: garou 72.5 (the brightest sheet in the set by a
+> wide margin, and the only one that reads clearly against the floor), karla 43.0 - the same
+> median as the version it replaced, with brighter highlights (95th percentile 163.7 to 174.8).
+> So karla is a small improvement, not the one section 5.3 asked for; she still needs her
+> mid-tones lifted, not just her chrome.
+>
+> Garou has no cut-in sheets, so a cut-in starring him falls back to his field sheet, which is
+> correct but small.
+
+**After play:** "ive updated garou and keni's sprites directly on the prototype/assets folder but when i relead my index.html i cant see the changes. is the index.html a compiled file?"
+
+> No - `index.html` is the game, written by hand. But `assets/` is not what it reads. A page
+> opened from a `file://` address cannot read a PNG off disk into a WebGL texture, so every
+> sheet is baked into `assets/sprites.js` and `assets/cutins.js` as a data URI, and those two
+> files are what the page loads. Replacing a PNG and reloading therefore changes nothing. The
+> PNGs are the source; the two `.js` files are the build, and they need rebaking after any art
+> change. That is a trap of my making and it is now written at the top of both files.
+>
+> Rebaked, and your new art is in. **Your garou sheet is the first one drawn straight to the
+> v2 spec and it lands exactly where the guide asked:** 320x720, 80x80 cells, a 60px figure,
+> soles on y=72 in all nine rows, median luminance 111.9 - inside the 100-140 band, and nearly
+> three times the median of the sheets around it. Nothing had to be processed. He has cut-ins
+> now too.
+>
+> Kenji is in as an eighth chassis, on the v1 160x128 grid, nine rows, both cut-ins present and
+> correctly sized. His brightness is the opposite story: median 32.8 on the field sheet and
+> 26.0 / 27.6 on the cut-ins, which makes him the darkest chassis in the set - darker than
+> drbo in the cut-in. Garou shows what the band does; kenji is the before picture.
+
+**After play:** "aaight ive uploaded new props and textures but they havent updated in my html. rebake for me and guaranteee that it will refresh whan i open my game"
+
+> Same trap as last round, one folder over. `assets/skins.js` carries the props and the
+> terrain and it had not been rebaked since the 28th. Two causes, not one: the bake script
+> only knew about field sheets and cut-ins, and even a fresh bundle can be served from the
+> browser cache under an unchanged URL. Both are now closed. `tools/bake.py` bakes all three
+> bundles from key lists it parses out of `index.html`, then stamps every local `<script src>`
+> with a sha256 of the file it points at, so new bytes always mean a new URL. The 12 new props
+> and 6 new terrain tiles are all on spec, and the terrain is the first art to sit squarely in
+> the guide band - floors 35-44, walls 27-30. A seventh terrain file, `wall-side.png`, was
+> picked up that nothing had been loading: raised tiles now have a drawn vertical face instead
+> of the floor art tiled down it.
+
+**After play:** "ive attached a new image in references showing how much better our graphics are as new-gui.png. lets keep improving. list 100 props and 50 textures ... 1 a control room 2 a night club 3 a abandoned factory / Also, implement a new suggestion on the memento-improvements.md / At last, improve our map vicolo abandonato to use the best way possible our current sprites"
+
+> Three things, and the first one forced a decision: a list of 100 props and 50 textures has
+> nowhere to land when the engine knows 24 props and 6 terrains, and the editor paints terrain
+> with the number row. Rather than hand over a list that could not be used, the catalogues grew
+> first - 29 terrain kinds, 124 props - and `asset-requests.md` is generated from the same data
+> that generates the catalogue, so the spec and the game cannot drift. Every one of the 150 new
+> entries is placeable right now and draws as a flat colour until its PNG exists, which means
+> the art can arrive one file at a time.
+>
+> That outgrew the number row, so there is now one modal picker shared by terrain (B), props
+> (O) and the room. The room one is memento item 1: pick the plate from inside Start Practice
+> with L, instead of escaping to the menu, into Rooms, select, T.
+>
+> The alley was rebuilt to use all 24 drawn props and all 6 textured floors, with four
+> elevation levels and three lanes that cost different amounts to walk. Writing it by hand put
+> three props on solid wall squares, where the engine draws nothing, and sealed side B off from
+> side A entirely - neither visible in a screenshot. A room validator now replays a builder
+> file against the real terrain and prop tables and reports unreachable starts, blocked
+> squares and invisible props. It should have existed before the first room was written.
+
+**After play:** "keep the room validator as is, bake the new field and cutin that ive just uploaded so i can see them on my html"
+
+> Six chassis redrawn and all six came back to the v2 spec without being asked twice: 320x720,
+> 80x80 cells, soles on the baseline. The brightness problem that has run through every round
+> since the sprite-engine review is closed. Field sheet medians were 17 to 45 against a guide
+> band of 100-140; they are now 116 to 123. The cut-ins, where the art is magnified four times
+> and every flaw shows, went from 26-46 to 106-125. Seven of the eight chassis are now v2 and
+> in band. Kenji is the only one left on the old grid and the only one still dark, which makes
+> him the before picture in every comparison.
+>
+> Two knockout rows float a few pixels - gorov down by 6, karla down and prone by 4 - so those
+> bodies hover slightly. Left alone rather than nudged, because it is their art.

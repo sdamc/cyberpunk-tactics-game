@@ -24,14 +24,17 @@
 </div>
 <input id="files" type="file" accept="application/json">
 <script src="vendor/three.js"></script>
-<script src="assets/sprites.js"></script>
-<script src="config.js"></script>
+<script src="assets/sprites.js?v=72b0a9b319"></script>
+<script src="assets/cutins.js?v=6e9b3ab81d"></script>
+<script src="assets/skins.js?v=862626a009"></script>
+<script src="config.js?v=f62f1d4499"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
      One line per file - a file:// page cannot list a folder, so this IS the index. -->
-<script src="data/library.js"></script>
-<script src="data/rooms/mercato-sotterraneo.js"></script>
-<script src="data/operatives/vespa-kerenzik.js"></script>
+<script src="data/library.js?v=cbb9a568cc"></script>
+<script src="data/rooms/mercato-sotterraneo.js?v=d777d5bfd2"></script>
+<script src="data/rooms/vicolo-abbandonato.js?v=7f6f4de58a"></script>
+<script src="data/operatives/vespa-kerenzik.js?v=c41b212539"></script>
 <script>
 'use strict';
 // ============================================================================================
@@ -461,25 +464,210 @@ const COVER_HP = {
 
 // Terrain. defense/evasion bonuses follow the Vandal Hearts reference (thickets boost defence).
 const TERRAIN = {
-  plain:  { name: 'Plain',   colour: 0x4a4e56, walk: true,  block: 0,  evade: 0 },
-  rubble: { name: 'Rubble',  colour: 0x6b5f4e, walk: true,  block: 10, evade: 2, cost: 2 },
-  water:  { name: 'Water',   colour: 0x24405c, walk: true,  block: 0,  evade: -2, cost: 2, wet: true },
-  wall:   { name: 'Wall',    colour: 0x9aa0a8, walk: false, block: 0,  evade: 0, solid: true },
-  bridge: { name: 'Bridge',  colour: 0x7a6a52, walk: true,  block: 0,  evade: 0 },
-  stone:  { name: 'Marble',  colour: 0xd8d2c0, walk: true,  block: 0,  evade: 0 },
+  // --- the original six ---------------------------------------------------------------
+  plain:        { name: 'Plain',           file: 'plain',       colour: 0x4a4e56, walk: true , block: 0,  evade: 0,  group: 'core' },
+  rubble:       { name: 'Rubble',          file: 'rubble',      colour: 0x6b5f4e, walk: true , block: 10, evade: 2,  cost: 2, group: 'core' },
+  water:        { name: 'Water',           file: 'water',       colour: 0x24405c, walk: true , block: 0,  evade: -2, cost: 2, wet: true, group: 'core' },
+  wall:         { name: 'Wall',            file: 'wall',        colour: 0x9aa0a8, walk: false, block: 0,  evade: 0,  solid: true, group: 'core' },
+  bridge:       { name: 'Bridge',          file: 'bridge',      colour: 0x7a6a52, walk: true , block: 0,  evade: 0,  group: 'core' },
+  stone:        { name: 'Marble',          file: 'marble',      colour: 0xd8d2c0, walk: true , block: 0,  evade: 0,  group: 'core' },
+  // --- control -------------------------------------------------------------------------
+  servertile:   { name: 'Server Floor',    file: 'servertile',  colour: 0xb9bcc4, walk: true , block: 0,  evade: 0,  group: 'control' },
+  grating:      { name: 'Steel Grating',   file: 'grating',     colour: 0x70757e, walk: true , block: 0,  evade: 0,  group: 'control' },
+  cablefloor:   { name: 'Cable Floor',     file: 'cablefloor',  colour: 0x5a6068, walk: true , block: 0,  evade: 0,  group: 'control' },
+  hazard:       { name: 'Hazard Stripe',   file: 'hazard',      colour: 0xa8912f, walk: true , block: 0,  evade: 0,  group: 'control' },
+  glassfloor:   { name: 'Glass Floor',     file: 'glassfloor',  colour: 0x8fa6b4, walk: true , block: 0,  evade: -1, group: 'control' },
+  // --- club ----------------------------------------------------------------------------
+  dancefloor:   { name: 'Dance Floor',     file: 'dancefloor',  colour: 0x7a3f8c, walk: true , block: 0,  evade: 0,  group: 'club' },
+  neongrid:     { name: 'Neon Grid',       file: 'neongrid',    colour: 0x2f7f96, walk: true , block: 0,  evade: 0,  group: 'club' },
+  carpet:       { name: 'Velvet Carpet',   file: 'carpet',      colour: 0x5d2733, walk: true , block: 0,  evade: 0,  group: 'club' },
+  stage:        { name: 'Stage Deck',      file: 'stage',       colour: 0x3b3b40, walk: true , block: 0,  evade: 0,  group: 'club' },
+  mirrorfloor:  { name: 'Mirror Floor',    file: 'mirrorfloor', colour: 0x9aa2ad, walk: true , block: 0,  evade: -1, group: 'club' },
+  // --- factory -------------------------------------------------------------------------
+  plating:      { name: 'Steel Plating',   file: 'plating',     colour: 0x6a6f77, walk: true , block: 0,  evade: 0,  group: 'factory' },
+  oilstain:     { name: 'Oiled Concrete',  file: 'oilstain',    colour: 0x44474a, walk: true , block: 0,  evade: 0,  group: 'factory' },
+  gravel:       { name: 'Slag Gravel',     file: 'gravel',      colour: 0x5e584e, walk: true , block: 10, evade: 2,  cost: 2, group: 'factory' },
+  railtrack:    { name: 'Rail Track',      file: 'railtrack',   colour: 0x57514a, walk: true , block: 0,  evade: 0,  cost: 2, group: 'factory' },
+  catwalk:      { name: 'Mesh Catwalk',    file: 'catwalk',     colour: 0x767b82, walk: true , block: 0,  evade: 0,  group: 'factory' },
+  sludge:       { name: 'Chemical Sludge', file: 'sludge',      colour: 0x3e5641, walk: true , block: 0,  evade: -2, cost: 2, wet: true, group: 'factory' },
+  // --- shared --------------------------------------------------------------------------
+  asphalt:      { name: 'Cracked Asphalt', file: 'asphalt',     colour: 0x3f4248, walk: true , block: 0,  evade: 0,  group: 'shared' },
+  wetasphalt:   { name: 'Wet Asphalt',     file: 'wetasphalt',  colour: 0x33383f, walk: true , block: 0,  evade: -1, wet: true, group: 'shared' },
+  concrete:     { name: 'Poured Concrete', file: 'concrete',    colour: 0x565a5e, walk: true , block: 0,  evade: 0,  group: 'shared' },
+  cracked:      { name: 'Cracked Slab',    file: 'cracked',     colour: 0x5b5a56, walk: true , block: 10, evade: 1,  group: 'shared' },
+  rust:         { name: 'Rusted Deck',     file: 'rust',        colour: 0x6b4530, walk: true , block: 0,  evade: 0,  group: 'shared' },
+  ductfloor:    { name: 'Duct Grille',     file: 'ductfloor',   colour: 0x4e535a, walk: true , block: 0,  evade: 0,  group: 'shared' },
+  duckboard:    { name: 'Duckboard',       file: 'duckboard',   colour: 0x6d5a3e, walk: true , block: 0,  evade: 0,  group: 'shared' },
 };
 const TERRAIN_KEYS = Object.keys(TERRAIN);
 
 // Props: cover pieces the editor places. material maps into COVER_HP.
 const PROPS = {
-  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false },
-  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false },
-  pillar:   { name: 'Pillar',       material: 'Stone',     thick: true,  h: 1.8,  blocksLos: true },
-  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true },
-  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false },
-  barrel:   { name: 'Fuel Barrel',  material: 'Steel',     thick: false, h: 0.7,  blocksLos: false },
+
+  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false, shape: 'box', group: 'core' },
+  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false, shape: 'box', group: 'core' },
+  pillar:   { name: 'Pillar',       material: 'Stone',     thick: true,  h: 1.8,  blocksLos: true,  shape: 'cyl', group: 'core' },
+  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true,  shape: 'box', group: 'core' },
+  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false, shape: 'slab', group: 'core' },
+  barrel:   { name: 'Fuel Barrel',  material: 'Steel',     thick: false, h: 0.7,  blocksLos: false, shape: 'cyl', group: 'core' },
+  // --- the alley and the facility -------------------------------------------------------
+  brickwall:    { name: 'Brick Wall',      material: 'Stone',    thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
+  graffitiwall: { name: 'Graffiti Wall',   material: 'Concrete', thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
+  corrugated:   { name: 'Corrugated Sheet', material: 'Steel',   thick: false, h: 2.0, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
+  secwall:      { name: 'Security Wall',   material: 'Steel',    thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
+  bulkhead:     { name: 'Bulkhead',        material: 'Steel',    thick: true,  h: 2.0, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
+  chainlink:    { name: 'Chainlink Fence', material: 'Steel',    thick: false, h: 2.0, blocksLos: false, shape: 'slab', variants: 3, group: 'street' },
+  securitygate: { name: 'Security Gate',   material: 'Bulletproof Glass', thick: true, h: 2.2, blocksLos: false, shape: 'slab', group: 'street' },
+  dumpster:     { name: 'Dumpster',        material: 'Steel',    thick: false, h: 1.2, blocksLos: false, shape: 'box', group: 'street' },
+  sandbag:      { name: 'Sandbags',        material: 'Concrete', thick: false, h: 0.8, blocksLos: false, shape: 'box', group: 'street' },
+  planter:      { name: 'Planter',         material: 'Concrete', thick: false, h: 0.8, blocksLos: false, shape: 'box', group: 'street' },
+  acunit:       { name: 'AC Unit',         material: 'Steel',    thick: false, h: 0.9, blocksLos: false, shape: 'box', group: 'street' },
+  cabletray:    { name: 'Cable Tray',      material: 'Steel',    thick: false, h: 0.5, blocksLos: false, shape: 'slab', group: 'street' },
+  coolant:      { name: 'Coolant Pipe',    material: 'Steel',    thick: false, h: 1.4, blocksLos: true,  shape: 'cyl', group: 'street' },
+  vending:      { name: 'Vending Machine', material: 'Steel',                 thick: false, h: 1.9, blocksLos: true,  shape: 'box', group: 'street' },
+  kiosk:        { name: 'Street Kiosk',    material: 'Plaster/Foam/Plastic', thick: true,  h: 2.0, blocksLos: true,  shape: 'box', group: 'street' },
+  console:      { name: 'Console',         material: 'Plaster/Foam/Plastic', thick: true,  h: 1.0, blocksLos: false, shape: 'box', group: 'street' },
+  mainframe:    { name: 'Mainframe',       material: 'Steel',    thick: true,  h: 1.8, blocksLos: true,  shape: 'box', group: 'street' },
+  ups:          { name: 'UPS Cabinet',     material: 'Steel',    thick: false, h: 1.3, blocksLos: false, shape: 'box', group: 'street' },
+  // --- CONTROL ROOM - a corporate operations centre (33) ----------------------------
+  conswide:     { name: 'Wide Console',        material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', group: 'control' },
+  conscurve:    { name: 'Curved Console',      material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', group: 'control' },
+  holotable:    { name: 'Holo Table',          material: 'Steel',                   thick: true , h: 0.9 , blocksLos: false, shape: 'box', group: 'control' },
+  mapwall:      { name: 'Map Wall',            material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 3, group: 'control' },
+  rackbank:     { name: 'Server Bank',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 3, group: 'control' },
+  bladerack:    { name: 'Blade Rack',          material: 'Steel',                   thick: false, h: 1.6 , blocksLos: true , shape: 'box', group: 'control' },
+  patchpanel:   { name: 'Patch Panel',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
+  fibrespool:   { name: 'Fibre Spool',         material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'control' },
+  coolriser:    { name: 'Coolant Riser',       material: 'Steel',                   thick: false, h: 2.2 , blocksLos: true , shape: 'cyl', group: 'control' },
+  aircon:       { name: 'Precision Cooler',    material: 'Steel',                   thick: false, h: 1.9 , blocksLos: true , shape: 'box', group: 'control' },
+  batterybk:    { name: 'Battery Bank',        material: 'Steel',                   thick: true , h: 1.4 , blocksLos: true , shape: 'box', group: 'control' },
+  genset:       { name: 'Backup Genset',       material: 'Steel',                   thick: true , h: 1.7 , blocksLos: true , shape: 'box', group: 'control' },
+  breaker:      { name: 'Breaker Cabinet',     material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
+  opschair:     { name: 'Ops Chair',           material: 'Plaster/Foam/Plastic',    thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'control' },
+  glasspart:    { name: 'Glass Partition',     material: 'Bulletproof Glass',       thick: false, h: 2   , blocksLos: false, shape: 'slab', variants: 3, group: 'control' },
+  blastdoor:    { name: 'Blast Door',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
+  secdesk:      { name: 'Security Desk',       material: 'Plaster/Foam/Plastic',    thick: true , h: 1.1 , blocksLos: false, shape: 'box', group: 'control' },
+  turretmt:     { name: 'Turret Mount',        material: 'Steel',                   thick: true , h: 1.5 , blocksLos: true , shape: 'cyl', group: 'control' },
+  scanarch:     { name: 'Scanner Arch',        material: 'Plaster/Foam/Plastic',    thick: true , h: 2.3 , blocksLos: false, shape: 'slab', group: 'control' },
+  lockers:      { name: 'Equipment Lockers',   material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
+  armscab:      { name: 'Arms Cabinet',        material: 'Steel',                   thick: true , h: 1.9 , blocksLos: true , shape: 'box', group: 'control' },
+  medstation:   { name: 'Med Station',         material: 'Plaster/Foam/Plastic',    thick: false, h: 1.3 , blocksLos: false, shape: 'box', group: 'control' },
+  printer:      { name: 'Fab Printer',         material: 'Steel',                   thick: false, h: 1.4 , blocksLos: true , shape: 'box', group: 'control' },
+  cartstack:    { name: 'Supply Cart',         material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'control' },
+  cablespool:   { name: 'Cable Drum',          material: 'Wood',                    thick: false, h: 1   , blocksLos: false, shape: 'cyl', group: 'control' },
+  floorhatch:   { name: 'Floor Hatch',         material: 'Steel',                   thick: false, h: 0.4 , blocksLos: false, shape: 'box', group: 'control' },
+  ductrun:      { name: 'Duct Run',            material: 'Steel',                   thick: false, h: 2.1 , blocksLos: true , shape: 'box', group: 'control' },
+  firepanel:    { name: 'Suppression Panel',   material: 'Steel',                   thick: true , h: 1.8 , blocksLos: true , shape: 'slab', group: 'control' },
+  whiteboard:   { name: 'Smart Board',         material: 'Plaster/Foam/Plastic',    thick: true , h: 1.9 , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
+  vaultdoor:    { name: 'Vault Door',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', group: 'control' },
+  antenna:      { name: 'Relay Mast',          material: 'Steel',                   thick: false, h: 2.4 , blocksLos: false, shape: 'cyl', group: 'control' },
+  uplinkdish:   { name: 'Uplink Dish',         material: 'Steel',                   thick: true , h: 1.6 , blocksLos: true , shape: 'cyl', group: 'control' },
+  cryocab:      { name: 'Cryo Cabinet',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'box', group: 'control' },
+  // --- NIGHT CLUB - a Night City dive with a stage and a bar (33) -------------------
+  barcounter:   { name: 'Bar Counter',         material: 'Wood',                    thick: true , h: 1.1 , blocksLos: false, shape: 'slab', variants: 3, group: 'club' },
+  backbar:      { name: 'Back Bar',            material: 'Bulletproof Glass',       thick: true , h: 2.1 , blocksLos: true , shape: 'slab', variants: 2, group: 'club' },
+  barstool:     { name: 'Bar Stool',           material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'club' },
+  booth:        { name: 'Booth Seat',          material: 'Plaster/Foam/Plastic',    thick: false, h: 1.1 , blocksLos: false, shape: 'box', group: 'club' },
+  clubtable:    { name: 'Club Table',          material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'club' },
+  vipsofa:      { name: 'VIP Sofa',            material: 'Plaster/Foam/Plastic',    thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'club' },
+  ropepost:     { name: 'Rope Post',           material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'cyl', group: 'club' },
+  dancecage:    { name: 'Dance Cage',          material: 'Steel',                   thick: true , h: 2.3 , blocksLos: false, shape: 'slab', variants: 2, group: 'club' },
+  djbooth:      { name: 'DJ Booth',            material: 'Plaster/Foam/Plastic',    thick: true , h: 1.3 , blocksLos: true , shape: 'box', group: 'club' },
+  speakerstk:   { name: 'Speaker Stack',       material: 'Wood',                    thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 3, group: 'club' },
+  monitorwdg:   { name: 'Stage Monitor',       material: 'Wood',                    thick: false, h: 0.6 , blocksLos: false, shape: 'box', group: 'club' },
+  trussleg:     { name: 'Lighting Truss',      material: 'Steel',                   thick: false, h: 2.4 , blocksLos: false, shape: 'cyl', group: 'club' },
+  parcan:       { name: 'Par Can Cluster',     material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'cyl', group: 'club' },
+  lasercan:     { name: 'Laser Projector',     material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'club' },
+  hazer:        { name: 'Haze Machine',        material: 'Steel',                   thick: false, h: 0.7 , blocksLos: false, shape: 'box', group: 'club' },
+  mirrorball:   { name: 'Mirror Ball Rig',     material: 'Bulletproof Glass',       thick: false, h: 1.8 , blocksLos: false, shape: 'cyl', group: 'club' },
+  neonsign:     { name: 'Neon Sign',           material: 'Bulletproof Glass',       thick: true , h: 2   , blocksLos: false, shape: 'slab', variants: 3, group: 'club' },
+  vidwall:      { name: 'Video Wall',          material: 'Bulletproof Glass',       thick: true , h: 2.3 , blocksLos: true , shape: 'slab', variants: 3, group: 'club' },
+  stagestep:    { name: 'Stage Step',          material: 'Wood',                    thick: false, h: 0.5 , blocksLos: false, shape: 'box', group: 'club' },
+  podium:       { name: 'Go-Go Podium',        material: 'Plaster/Foam/Plastic',    thick: true , h: 1.2 , blocksLos: false, shape: 'cyl', group: 'club' },
+  bouncer:      { name: 'Barrier Fence',       material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, shape: 'slab', variants: 3, group: 'club' },
+  coatcheck:    { name: 'Coat Check',          material: 'Wood',                    thick: true , h: 1.9 , blocksLos: true , shape: 'slab', group: 'club' },
+  vendingneon:  { name: 'Neon Vendor',         material: 'Steel',                   thick: false, h: 1.9 , blocksLos: true , shape: 'box', group: 'club' },
+  icebin:       { name: 'Ice Bin',             material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'club' },
+  kegstack:     { name: 'Keg Stack',           material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, shape: 'cyl', group: 'club' },
+  bottlecrate:  { name: 'Bottle Crate',        material: 'Plaster/Foam/Plastic',    thick: false, h: 0.6 , blocksLos: false, shape: 'box', group: 'club' },
+  toiletstall:  { name: 'Stall Partition',     material: 'Plaster/Foam/Plastic',    thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'club' },
+  sinkrun:      { name: 'Washroom Sinks',      material: 'Stone',                   thick: true , h: 1   , blocksLos: false, shape: 'slab', group: 'club' },
+  drugtable:    { name: 'Dealer Table',        material: 'Wood',                    thick: false, h: 0.8 , blocksLos: false, shape: 'box', group: 'club' },
+  cashcage:     { name: 'Cash Cage',           material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , shape: 'slab', group: 'club' },
+  danceplate:   { name: 'Lit Floor Plate',     material: 'Bulletproof Glass',       thick: false, h: 0.3 , blocksLos: false, shape: 'box', group: 'club' },
+  mirrorpanel:  { name: 'Mirror Panel',        material: 'Bulletproof Glass',       thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 3, group: 'club' },
+  graffpillar:  { name: 'Tagged Pillar',       material: 'Concrete',                thick: true , h: 2.3 , blocksLos: true , shape: 'cyl', group: 'club' },
+  // --- ABANDONED FACTORY - a dead industrial plant (34) -----------------------------
+  presshead:    { name: 'Stamping Press',      material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'box', group: 'factory' },
+  lathe:        { name: 'Lathe',               material: 'Steel',                   thick: true , h: 1.4 , blocksLos: true , shape: 'box', group: 'factory' },
+  conveyor:     { name: 'Conveyor Run',        material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', variants: 3, group: 'factory' },
+  robotarm:     { name: 'Assembly Arm',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'cyl', group: 'factory' },
+  cnccell:      { name: 'CNC Cell',            material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , shape: 'box', group: 'factory' },
+  weldrig:      { name: 'Welding Rig',         material: 'Steel',                   thick: false, h: 1.5 , blocksLos: true , shape: 'box', group: 'factory' },
+  toolchest:    { name: 'Tool Chest',          material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', group: 'factory' },
+  workbench:    { name: 'Workbench',           material: 'Wood',                    thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'factory' },
+  palletrack:   { name: 'Pallet Racking',      material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', variants: 3, group: 'factory' },
+  palletstack:  { name: 'Pallet Stack',        material: 'Wood',                    thick: false, h: 0.7 , blocksLos: false, shape: 'box', group: 'factory' },
+  cratelarge:   { name: 'Shipping Crate',      material: 'Wood',                    thick: true , h: 1.5 , blocksLos: true , shape: 'box', variants: 3, group: 'factory' },
+  drumrack:     { name: 'Drum Rack',           material: 'Steel',                   thick: true , h: 1.6 , blocksLos: true , shape: 'slab', group: 'factory' },
+  chemvat:      { name: 'Chemical Vat',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'cyl', group: 'factory' },
+  mixer:        { name: 'Mixing Tank',         material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , shape: 'cyl', group: 'factory' },
+  silo:         { name: 'Feed Silo',           material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'cyl', group: 'factory' },
+  pipebank:     { name: 'Pipe Bank',           material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , shape: 'slab', variants: 3, group: 'factory' },
+  valvewheel:   { name: 'Valve Stand',         material: 'Steel',                   thick: false, h: 1.2 , blocksLos: false, shape: 'cyl', group: 'factory' },
+  boiler:       { name: 'Boiler',              material: 'Steel',                   thick: true , h: 2.3 , blocksLos: true , shape: 'cyl', group: 'factory' },
+  furnace:      { name: 'Furnace Door',        material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 2, group: 'factory' },
+  ladle:        { name: 'Pour Ladle',          material: 'Steel',                   thick: true , h: 1.5 , blocksLos: true , shape: 'cyl', group: 'factory' },
+  scrappile:    { name: 'Scrap Pile',          material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', variants: 3, group: 'factory' },
+  rustbarrel:   { name: 'Rusted Barrel',       material: 'Steel',                   thick: false, h: 0.7 , blocksLos: false, shape: 'cyl', variants: 3, group: 'factory' },
+  gascylinder:  { name: 'Gas Cylinders',       material: 'Steel',                   thick: false, h: 1.3 , blocksLos: false, shape: 'cyl', group: 'factory' },
+  forklift:     { name: 'Forklift',            material: 'Steel',                   thick: true , h: 1.8 , blocksLos: true , shape: 'box', group: 'factory' },
+  hoistchain:   { name: 'Chain Hoist',         material: 'Steel',                   thick: false, h: 2.2 , blocksLos: false, shape: 'cyl', group: 'factory' },
+  gantryleg:    { name: 'Gantry Leg',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', group: 'factory' },
+  stairflight:  { name: 'Stair Flight',        material: 'Steel',                   thick: true , h: 2   , blocksLos: false, shape: 'slab', group: 'factory' },
+  mezzrail:     { name: 'Mezzanine Rail',      material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, shape: 'slab', variants: 3, group: 'factory' },
+  ventfan:      { name: 'Extract Fan',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'cyl', group: 'factory' },
+  brokenwin:    { name: 'Broken Window Bay',   material: 'Bulletproof Glass',       thick: true , h: 2.3 , blocksLos: false, shape: 'slab', variants: 3, group: 'factory' },
+  collapse:     { name: 'Collapsed Roof',      material: 'Concrete',                thick: true , h: 1.7 , blocksLos: true , shape: 'box', group: 'factory' },
+  rebarclump:   { name: 'Rebar Clump',         material: 'Concrete',                thick: false, h: 1.2 , blocksLos: false, shape: 'box', group: 'factory' },
+  firebarrel:   { name: 'Fire Barrel',         material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'factory' },
+  cablereel:    { name: 'Heavy Cable Reel',    material: 'Wood',                    thick: false, h: 1.3 , blocksLos: false, shape: 'cyl', group: 'factory' },
 };
+// Every skin file, variants included: what loadPropSkins fetches and what skins.js is keyed by.
+const SKIN_KEYS = (() => {
+  const out = [];
+  for (const k of Object.keys(PROPS)) {
+    out.push(k);
+    for (let v = 2; v <= (PROPS[k].variants || 1); v++) out.push(`${k}-v${v}`);
+  }
+  return out;
+})();
+// Which skin a given prop wears. v is 0 for the base file, 1 for -v2, 2 for -v3.
+function propSkinKey(prop) {
+  const v = prop && prop.v ? prop.v : 0;
+  return v > 0 ? `${prop.kind}-v${v + 1}` : (prop ? prop.kind : '');
+}
 const PROP_KEYS = Object.keys(PROPS);
+
+// The catalogues are grouped so the pickers can label a row by where it belongs, and so the
+// editor's number row can address one group at a time instead of 29 terrains at once.
+const TERRAIN_GROUPS = [
+  { id: 'core',    label: 'Core' },
+  { id: 'shared',  label: 'Street' },
+  { id: 'control', label: 'Control Room' },
+  { id: 'club',    label: 'Night Club' },
+  { id: 'factory', label: 'Factory' },
+];
+const PROP_GROUPS = [
+  { id: 'core',    label: 'Core' },
+  { id: 'street',  label: 'Street' },
+  { id: 'control', label: 'Control Room' },
+  { id: 'club',    label: 'Night Club' },
+  { id: 'factory', label: 'Factory' },
+];
+const terrainIn = (g) => TERRAIN_KEYS.filter(k => TERRAIN[k].group === g);
+const propsIn = (g) => PROP_KEYS.filter(k => PROPS[k].group === g);
+
 
 // 6.2 Black ICE. [PER, SPD, ATK, DEF, REZ]
 const BLACK_ICE = {
@@ -781,6 +969,12 @@ const CHASSIS = [
   { id: 'ironclad', file: 'assets/field/ironclad-field.png', label: 'Ironclad chassis', note: 'full-metal tank build' },
   { id: 'maltine',  file: 'assets/field/maltine-field.png',  label: 'Maltine chassis',  note: 'bionic-armed brawler' },
   { id: 'shane',    file: 'assets/field/shane-field.png',    label: 'Shane chassis',    note: 'long-coat marksman' },
+  { id: 'drbo',     file: 'assets/field/drbo-field.png',     label: 'Drbo chassis',     note: 'glowing visor and a circuit weave' },
+  { id: 'gorov',    file: 'assets/field/gorov-field.png',    label: 'Gorov chassis',    note: 'bare-chested heavy, plated shoulder' },
+  { id: 'karla',    file: 'assets/field/karla-field.png',    label: 'Karla chassis',    note: 'silver-haired shot in sleek plate' },
+  // the first sheet drawn to sprite-guide v2: an 80x80 cell, soles on the y=72 baseline
+  { id: 'garou',    file: 'assets/field/garou-field.png',    label: 'Garou chassis',    note: 'heavy exo-plate, bullpup rifle' },
+  { id: 'kenji',    file: 'assets/field/kenji-field.png',    label: 'Kenji chassis',    note: 'street samurai, monofilament blade' },
 ];
 
 function blankOperative(name) {
@@ -1497,10 +1691,17 @@ function defaultRoom() {
   return r;
 }
 
-function newProp(kind) {
+function newProp(kind, variant) {
   const p = PROPS[kind];
   const hp = COVER_HP[p.material][p.thick ? 0 : 1];
-  return { kind, hp, maxHp: hp, destroyed: false };
+  const n = p.variants || 1;
+  // Variant 0 is the clean material; 1 and up are accents - a tag, a vent, a stain. Picking
+  // evenly between them made a wall a different picture every 2 metres. The clean one is now
+  // the default and the accents are sprinkled. sprite-guide.md section 4.3.
+  let v = 0;
+  if (variant != null) v = Math.max(0, Math.min(n - 1, variant));
+  else if (n > 1 && rng() < tune.prop_accent_chance) v = 1 + Math.floor(rng() * (n - 1));
+  return { kind, hp, maxHp: hp, destroyed: false, v };
 }
 
 function tileAt(room, x, y) {
@@ -1559,7 +1760,8 @@ function mapTools(r) {
     if (spec.t != null) { t.t = TERRAIN[spec.t] ? spec.t : 'plain'; }
     if (spec.e != null) t.e = Math.round(spec.e);
     if (spec.prop !== undefined) {
-      t.prop = (spec.prop && spec.prop !== 'none' && PROPS[spec.prop]) ? newProp(spec.prop) : null;
+      // spec.v names a skin variant outright; left out, newProp sprinkles the accents itself.
+      t.prop = (spec.prop && spec.prop !== 'none' && PROPS[spec.prop]) ? newProp(spec.prop, spec.v) : null;
     }
   };
   return {
@@ -1580,7 +1782,7 @@ function mapTools(r) {
             Math.round(y0 + (y1 - y0) * (n ? i / n : 0)), spec);
       }
     },
-    prop: (x, y, kind) => put(x, y, { prop: kind }),
+    prop: (x, y, kind, v) => put(x, y, { prop: kind, v }),
     start: (side, x, y) => { if (inb(x, y)) (r.starts[side] || (r.starts[side] = [])).push([x, y]); },
   };
 }
@@ -2320,18 +2522,76 @@ function spriteNote(msg) { if (!_noted[msg]) { _noted[msg] = 1; spriteNotes.push
 
 // Work out the grid from the file itself. Null means the file is not a whole number of cells
 // in either shape, which is a mistake worth saying out loud rather than rendering as garbage.
+const FIELD_V2 = { cw: 80, ch: 80, baseline: 72 };    // sprite-guide.md section 5.1
 function measureSheet(img) {
   const cw = Math.round(tune.field_cell_w), ch = Math.round(tune.field_cell_h);
   if (cw > 0 && ch > 0 && img.width % cw === 0 && img.height % ch === 0 && img.width >= cw && img.height >= ch)
     return { cols: img.width / cw, rows: img.height / ch, cw, ch, baseline: Math.round(tune.field_baseline), kind: 'field' };
+  // sprite-guide v2: an 80x80 cell, drawn near the size the board actually shows. Probed here
+  // rather than switched in config so a v1 and a v2 sheet can sit side by side while you redraw.
+  const v2 = FIELD_V2;
+  if (img.width % v2.cw === 0 && img.height % v2.ch === 0 && img.width >= v2.cw && img.height >= v2.ch)
+    return { cols: img.width / v2.cw, rows: img.height / v2.ch, cw: v2.cw, ch: v2.ch, baseline: v2.baseline, kind: 'field' };
   if (img.width % SHEET.cw === 0 && img.height % SHEET.ch === 0 && img.width >= SHEET.cw && img.height >= SHEET.ch)
     return { cols: img.width / SHEET.cw, rows: img.height / SHEET.ch, cw: SHEET.cw, ch: SHEET.ch, baseline: SHEET.baseline, kind: 'legacy' };
   return null;
 }
 function sheetFor(id) { const s = sprites[id]; return (s && s.sheet) || SHEET; }
 
+// ---- Cut-in sheets: <id>-attack.png and <id>-hit.png, 160x200 cells -------------------
+// These are the sheets the cut-in was always meant to draw from. The field sheet stays the
+// board's; this one is drawn big and slow, so it carries poses the board never shows -
+// a held aiming stance, sparks off armour that held, the drop.
+const CUT_ROW = {
+  attack: { fire: 0, melee: 1, autofire: 2, stance: 3 },
+  hit:    { brace: 0, hit: 1, armour: 2, crit: 3, dropped: 4, out: 5 },
+};
+// What to fall back to when a sheet is short a row. sprite-guide.md section 3.4 and 3.5.
+const CUT_CHAIN = {
+  attack: { melee: ['melee', 'fire'], autofire: ['autofire', 'fire'], stance: ['stance', 'fire'], fire: ['fire'] },
+  hit: { armour: ['armour', 'hit', 'brace'], crit: ['crit', 'hit', 'brace'], dropped: ['dropped', 'hit', 'brace'],
+         out: ['out', 'dropped', 'hit', 'brace'], hit: ['hit', 'brace'], brace: ['brace'] },
+};
+const cutSheets = {};
+let cutSheetsPending = 0;
+function loadCutinSheets() {
+  for (const c of CHASSIS) for (const which of ['attack', 'hit']) {
+    const key = c.id + ':' + which;
+    const img = new Image();
+    cutSheets[key] = { img, ok: false, rows: 0, cols: 0 };
+    cutSheetsPending++;
+    img.onload = () => {
+      cutSheetsPending--;
+      const cw = Math.round(tune.cutin_cell_w), ch = Math.round(tune.cutin_cell_h);
+      if (img.width % cw === 0 && img.height % ch === 0 && img.width >= cw && img.height >= ch) {
+        cutSheets[key].ok = true;
+        cutSheets[key].cols = img.width / cw;
+        cutSheets[key].rows = img.height / ch;
+      } else {
+        spriteNote(`${key}: ${img.width}x${img.height} is not a whole number of ${cw}x${ch} cells - field sheet in use`);
+      }
+    };
+    img.onerror = () => { cutSheetsPending--; };   // no cut-in sheet is fine: the field sheet stands in
+    const baked = window.CUTIN_DATA && window.CUTIN_DATA[key];
+    img.src = baked || `assets/cutin/${c.id}-${which}.png`;
+  }
+}
+// The sheet to draw one side from, and the row on it, after the fallback chain. Returns null
+// when there is no cut-in sheet at all, and the caller uses the field sheet instead.
+function cutSheetRow(chassis, which, want) {
+  if (tune.cutin_sheets <= 0) return null;
+  const sh = cutSheets[chassis + ':' + which];
+  if (!sh || !sh.ok) return null;
+  for (const name of (CUT_CHAIN[which][want] || [want])) {
+    const r = CUT_ROW[which][name];
+    if (r != null && r < sh.rows) return { sh, row: r };
+  }
+  return { sh, row: 0 };
+}
+
 function loadSprites() {
   loadPropSkins();
+  loadCutinSheets();
   for (const c of CHASSIS) {
     const img = new Image();
     sprites[c.id] = { img, ok: false, id: c.id, label: c.label, sheet: null };
@@ -2363,9 +2623,7 @@ function buildSpriteTexture(id) {
   if (!window.THREE) return;
   const s = sprites[id];
   const tex = new THREE.Texture(s.img);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  pixelFilter(tex, true);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   s.tex = tex;
@@ -2380,8 +2638,10 @@ const PROP_CELL = { face: [0, 0.5], side: [0.5, 0.5], top: [0, 0], wrecked: [0.5
 const propSkins = {};
 let propSkinsPending = 0;
 
+let propSkinsMissing = 0;
 function loadPropSkins() {
-  for (const kind of PROP_KEYS) {
+  loadTerrainSkins();
+  for (const kind of SKIN_KEYS) {
     const img = new Image();
     propSkins[kind] = { img, ok: false, single: false };
     propSkinsPending++;
@@ -2394,26 +2654,78 @@ function loadPropSkins() {
         spriteNote(`prop-${kind}: ${img.width}x${img.height} is not square - flat colour in use`);
       }
     };
-    img.onerror = () => { propSkinsPending--; spriteNote(`prop-${kind}: no skin found - flat colour in use`); };
+    img.onerror = () => { propSkinsPending--; propSkinsMissing++; };
     const baked = window.PROP_DATA && window.PROP_DATA[kind];
     img.src = baked || `assets/props/prop-${kind}.png`;
   }
+  // Report the tally once, after the last request has resolved either way.
+  const tally = setInterval(() => {
+    if (propSkinsPending > 0) return;
+    clearInterval(tally);
+    if (propSkinsMissing > 0)
+      spriteNote(`${propSkinsMissing} of ${SKIN_KEYS.length} prop skins not drawn yet - those kinds use a flat colour (asset-requests.md)`);
+  }, 250);
 }
+// ---- Terrain textures: assets/terrain/<kind>.png, 64x64 ---------------------------------
+// The floor used to be a flat colour run through a Bayer dither. A real texture goes in its
+// place when one is there; makeTerrainTexture still draws the dithered colour for any kind
+// that has no file, so a half-filled folder is fine.
+// Derived from TERRAIN so a new kind needs its texture named in one place only.
+const TERRAIN_FILE = {};
+for (const k of TERRAIN_KEYS) TERRAIN_FILE[k] = TERRAIN[k].file;
+const terrainSkins = {};
+let terrainSkinsPending = 0;
+let terrainSkinsMissing = 0;
+// Two files per kind: <name>.png is the TOP (what you walk on), <name>-side.png the vertical
+// face of a raised tile. The side is optional - without it the top art is tiled down the face,
+// which still beats stretching one copy over a whole wall. sprite-guide.md section 4.4.
+function loadOneTerrain(slot, name, optional) {
+  const img = new Image();
+  terrainSkins[slot] = { img, ok: false };
+  terrainSkinsPending++;
+  const done = (ok) => {
+    terrainSkinsPending--;
+    terrainSkins[slot].ok = ok;
+    if (!ok && !optional) terrainSkinsMissing++;
+    if (terrainSkinsPending === 0) {
+      retextureBoard();
+      if (terrainSkinsMissing > 0)
+        spriteNote(`${terrainSkinsMissing} of ${TERRAIN_KEYS.length} terrain kinds not drawn yet - those use a dithered colour (asset-requests.md)`);
+    }
+  };
+  img.onload = () => done(true);
+  img.onerror = () => done(false);
+  const baked = window.TERRAIN_DATA && window.TERRAIN_DATA[name];
+  img.src = baked || `assets/terrain/${name}.png`;
+}
+function loadTerrainSkins() {
+  for (const kind of Object.keys(TERRAIN_FILE)) {
+    const name = TERRAIN_FILE[kind];
+    loadOneTerrain(kind, name, false);
+    loadOneTerrain(kind + ':side', name + '-side', true);
+  }
+}
+// The board is built before the textures finish loading, so throw the cached ones away and
+// let the next frame build it again with the real art.
+function retextureBoard() {
+  for (const k of Object.keys(terrainTex)) delete terrainTex[k];
+  if (typeof terrainMatCache !== 'undefined') terrainMatCache.clear();
+  boardKey = '';
+}
+
 // One material per face of one prop kind. Cached: buildBoard can make a lot of these.
 const _propMat = {};
-function propMaterial(kind, cellName, transparent) {
-  const key = kind + ':' + cellName + (transparent ? ':t' : '');
+function propMaterial(skin, cellName, transparent) {
+  const key = skin + ':' + cellName + (transparent ? ':t' : '');
   if (_propMat[key]) return _propMat[key];
-  const sk = propSkins[kind];
-  const p = PROPS[kind];
+  const sk = propSkins[skin];
+  const p = PROPS[skin.replace(/-v\d+$/, '')];
   if (!sk || !sk.ok || tune.prop_skins <= 0) {
     const col = { Wood: 0x7a5a32, Concrete: 0x8d8d86, Stone: 0xcfc8b4, Steel: 0x6f7a86, 'Bulletproof Glass': 0x7fd4e8 }[p.material] || 0x888888;
     return (_propMat[key] = new THREE.MeshLambertMaterial({ color: col, transparent, opacity: transparent ? 0.45 : 1 }));
   }
   const tex = new THREE.Texture(sk.img);
-  tex.magFilter = THREE.NearestFilter;
-  tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
+  pixelFilter(tex, true);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   if (sk.single) { tex.offset.set(0, 0); tex.repeat.set(1, 1); }
@@ -2424,10 +2736,11 @@ function propMaterial(kind, cellName, transparent) {
 
 // One cell of a prop skin, for the figures board. Falls back to the flat material colour so a
 // missing skin is still a block of the right colour rather than a hole.
-function drawPropCell(kind, cellName, x, y, size) {
-  const sk = propSkins[kind];
+function drawPropCell(skin, cellName, x, y, size) {
+  const sk = propSkins[skin];
+  const kind = skin.replace(/-v\d+$/, '');
   if (!sk || !sk.ok) {
-    const col = { Wood: '#7a5a32', Concrete: '#8d8d86', Stone: '#cfc8b4', Steel: '#6f7a86', 'Bulletproof Glass': '#7fd4e8' }[PROPS[kind].material] || '#888';
+    const col = { Wood: '#7a5a32', Concrete: '#8d8d86', Stone: '#cfc8b4', Steel: '#6f7a86', 'Bulletproof Glass': '#7fd4e8' }[(PROPS[kind] || {}).material] || '#888';
     ctx.fillStyle = col; ctx.fillRect(x, y, size, size);
     return;
   }
@@ -2513,17 +2826,22 @@ function initGL() {
   renderer.setSize(GL_W, GL_H, false);
   scene3 = new THREE.Scene();
   scene3.background = new THREE.Color(0x0b0d12);
+  _maxAniso = renderer.capabilities ? renderer.capabilities.getMaxAnisotropy() : 1;
   scene3.fog = new THREE.FogExp2(0x0b0d12, tune.fog_density);
   camera3 = new THREE.PerspectiveCamera(42, GL_W / GL_H, 0.5, 220);
-  const amb = new THREE.AmbientLight(0xb9bdc4, 1.45);   // neutral concrete, not blue sludge
-  scene3.add(amb);
-  const key = new THREE.DirectionalLight(0xfff0dd, 1.35);
-  key.position.set(6, 12, 4);
-  scene3.add(key);
-  const scarlet = new THREE.PointLight(0xff2b4a, 1.1, 26);
-  scarlet.position.set(-6, 3.5, 7); scene3.add(scarlet);
-  const cobalt = new THREE.PointLight(0x2b6bff, 1.1, 26);
-  cobalt.position.set(7, 3.5, -6); scene3.add(cobalt);
+  // Normalised so a flat top face comes out at roughly the brightness it was drawn: ambient
+  // plus the key's contribution straight down sums to about 1. The board used to multiply the
+  // art by ~2.2, which is why every texture had to be drawn dark and still came out pale.
+  lights.amb = new THREE.AmbientLight(0xb9bdc4, 1);     // neutral concrete, not blue sludge
+  scene3.add(lights.amb);
+  lights.key = new THREE.DirectionalLight(0xfff0dd, 1);
+  lights.key.position.set(6, 12, 4);
+  scene3.add(lights.key);
+  lights.scarlet = new THREE.PointLight(0xff2b4a, 1, 26);
+  lights.scarlet.position.set(-6, 3.5, 7); scene3.add(lights.scarlet);
+  lights.cobalt = new THREE.PointLight(0x2b6bff, 1, 26);
+  lights.cobalt.position.set(7, 3.5, -6); scene3.add(lights.cobalt);
+  applyLights();
   boardGroup = new THREE.Group(); scene3.add(boardGroup);
   spriteGroup = new THREE.Group(); scene3.add(spriteGroup);
   fxGroup = new THREE.Group(); scene3.add(fxGroup);
@@ -2532,8 +2850,46 @@ function initGL() {
 
 // A dithered, point-filtered ground texture per terrain kind: the PS1 look, made in code.
 const terrainTex = {};
-function makeTerrainTexture(kind) {
-  if (terrainTex[kind]) return terrainTex[kind];
+// The floor art is painted dark and the board is lit for flat colour, so each texture is
+// redrawn once at load through a gain. Nothing is resampled: the canvas is the file's own
+// size and the filter stays NEAREST, so the pixels are the artist's, only brighter.
+const _terrCanvas = {};
+function terrainSkinCanvas(img) {
+  const g = tune.terrain_skin_gain;
+  if (!(g > 0) || Math.abs(g - 1) < 0.01) return img;
+  const key = img.src.slice(-48) + ':' + g.toFixed(2);
+  if (_terrCanvas[key]) return _terrCanvas[key];
+  const c = document.createElement('canvas');
+  c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d');
+  x.imageSmoothingEnabled = false;
+  x.drawImage(img, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) {
+    d.data[i] = Math.min(255, d.data[i] * g);
+    d.data[i + 1] = Math.min(255, d.data[i + 1] * g);
+    d.data[i + 2] = Math.min(255, d.data[i + 2] * g);
+  }
+  x.putImageData(d, 0, 0);
+  return (_terrCanvas[key] = c);
+}
+// which is '' for the top face or ':side' for a vertical one. A kind with no side art falls
+// back to its top art rather than to the dithered colour.
+function makeTerrainTexture(kind, which) {
+  const slot = kind + (which || '');
+  if (terrainTex[slot]) return terrainTex[slot];
+  // a real texture from assets/terrain/ wins over the dithered flat colour below
+  let skin = terrainSkins[slot];
+  if (which === ':side' && (!skin || !skin.ok)) skin = terrainSkins[kind];
+  if (skin && skin.ok && tune.terrain_skins > 0) {
+    const t = new THREE.Texture(terrainSkinCanvas(skin.img));
+    pixelFilter(t, false);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.needsUpdate = true;
+    terrainTex[slot] = t;
+    return t;
+  }
   const S = 32;
   const c = document.createElement('canvas'); c.width = c.height = S;
   const x = c.getContext('2d');
@@ -2556,9 +2912,9 @@ function makeTerrainTexture(kind) {
   x.strokeStyle = 'rgba(0,0,0,0.35)'; x.lineWidth = 1;
   x.strokeRect(0.5, 0.5, S - 1, S - 1);
   const tex = new THREE.CanvasTexture(c);
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
-  tex.generateMipmaps = false;
-  terrainTex[kind] = tex;
+  pixelFilter(tex, false);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  terrainTex[slot] = tex;
   return tex;
 }
 
@@ -2574,6 +2930,35 @@ const JITTER_CHUNK = `
     gl_Position.xy = jg * gl_Position.w;
   }
 `;
+// Point-sampling a 64px texture down into the ~12 screen pixels one square occupies is what
+// made the board read as static. Mipmaps fix minification; magnification stays NEAREST so the
+// pixels stay hard close up. An ATLAS (prop skins, sprite sheets: several cells in one image)
+// must NOT be mipmapped - at high mip levels one cell bleeds into the next - so it gets
+// smoothed minification without them.
+let _maxAniso = 1;
+function pixelFilter(tex, atlas) {
+  tex.magFilter = THREE.NearestFilter;
+  if (tune.texture_mipmaps <= 0) {
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+  } else if (atlas) {
+    tex.minFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+  } else {
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true;
+    tex.anisotropy = Math.max(1, Math.min(Math.round(tune.texture_aniso), _maxAniso));
+  }
+  return tex;
+}
+// The lights are tuning values like any other: they move when config.js moves.
+const lights = {};
+function applyLights() {
+  if (!lights.amb) return;
+  lights.amb.intensity = tune.light_ambient;
+  lights.key.intensity = tune.light_key;
+  lights.scarlet.intensity = lights.cobalt.intensity = tune.light_rim;
+}
 function jitterMaterial(map, opts = {}) {
   const m = new THREE.MeshLambertMaterial(Object.assign({ map }, opts));
   m.onBeforeCompile = (sh) => {
@@ -2611,9 +2996,24 @@ let camZoom = 1;        // 0 close over the cursor, 1 the whole room in frame
 // One material per terrain type, not per tile: a 32x32 room is 1024 tiles, and a material each
 // would be 1024 draw calls and 1024 shader objects. Six InstancedMeshes carry the whole floor.
 const terrainMatCache = new Map();
-function terrainMaterial(kind) {
-  if (!terrainMatCache.has(kind)) terrainMatCache.set(kind, jitterMaterial(makeTerrainTexture(kind)));
-  return terrainMatCache.get(kind);
+// A box's six faces, as three.js groups them: +X, -X, +Y (the top), -Y (the unseen underside),
+// +Z, -Z. The top gets the floor art once per square; the four sides get the side art tiled
+// once per world unit of height, so a three-storey wall shows three courses instead of one
+// smeared copy. Cached per (kind, height): heights are few, so this stays a handful of
+// materials however big the room is.
+function terrainMaterials(kind, h) {
+  const key = kind + '@' + h.toFixed(3);
+  if (!terrainMatCache.has(key)) {
+    const top = jitterMaterial(makeTerrainTexture(kind, ''));
+    const srcSide = makeTerrainTexture(kind, ':side');
+    const sideTex = srcSide.clone();
+    sideTex.wrapS = sideTex.wrapT = THREE.RepeatWrapping;
+    sideTex.repeat.set(1, Math.max(1, Math.round(h)));   // whole courses, never a cut one
+    sideTex.needsUpdate = true;
+    const side = jitterMaterial(sideTex);
+    terrainMatCache.set(key, [side, side, top, top, side, side]);
+  }
+  return terrainMatCache.get(key);
 }
 // A cheap dirty-check. JSON.stringify of every tile ran each frame and is O(tiles) in string
 // building; this is O(tiles) in integer math, which at 1024 tiles is the difference that matters.
@@ -2642,20 +3042,25 @@ function buildBoard(room, force) {
     if (c.isInstancedMesh) c.dispose();
     else if (c.geometry) c.geometry.dispose();
   }
-  // bucket the tiles by terrain type, then one InstancedMesh per bucket
+  // Bucket by terrain type AND elevation. Every instance in one InstancedMesh shares one
+  // material, and the side texture's vertical repeat depends on the height - so tiles of
+  // different heights cannot share a bucket. A room has few distinct elevations, so this is
+  // still a few dozen draw calls, not one per tile.
   const buckets = new Map();
   for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
     const t = room.tiles[y][x];
-    if (!buckets.has(t.t)) buckets.set(t.t, []);
-    buckets.get(t.t).push([x, y, t.e]);
+    const bk = t.t + '#' + t.e;
+    if (!buckets.has(bk)) buckets.set(bk, { kind: t.t, e: t.e, cells: [] });
+    buckets.get(bk).cells.push([x, y]);
   }
   const geo = new THREE.BoxGeometry(TILE, 1, TILE);
-  for (const [kind, cells] of buckets) {
-    const im = new THREE.InstancedMesh(geo, terrainMaterial(kind), cells.length);
+  for (const b of buckets.values()) {
+    const cells = b.cells;
+    const h = Math.max(0.25, b.e * tune.elev_step_height + 0.25);
+    const im = new THREE.InstancedMesh(geo, terrainMaterials(b.kind, h), cells.length);
     im.frustumCulled = false;
     for (let i = 0; i < cells.length; i++) {
-      const [x, y, e] = cells[i];
-      const h = Math.max(0.25, e * tune.elev_step_height + 0.25);
+      const [x, y] = cells[i];
       _bp.set(worldX(x, room), h / 2 - 0.25, worldZ(y, room));
       _bs.set(1, h, 1);
       _bm.compose(_bp, _bq, _bs);
@@ -2675,18 +3080,26 @@ function makePropMesh(prop, x, y, room, wrecked) {
   const top = tileTop(room, x, y);
   const h = wrecked ? p.h * tune.prop_wreck_height : p.h;
   const clear = p.material === 'Bulletproof Glass';
-  const M = c => propMaterial(prop.kind, wrecked ? 'wrecked' : c, clear);
+  const skin = propSkinKey(prop);
+  const M = c => propMaterial(skin, wrecked ? 'wrecked' : c, clear);
   // BoxGeometry groups run +X, -X, +Y, -Y, +Z, -Z: the narrow sides, the top, the unseen
   // underside, then the two wide faces. A cylinder runs wrap, top cap, bottom cap.
   const box = [M('side'), M('side'), M('top'), M('top'), M('face'), M('face')];
   const cyl = [M('face'), M('top'), M('top')];
   let mesh;
-  if (prop.kind === 'pillar') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, h, 7), cyl);
-  else if (prop.kind === 'barrel') mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, h, 8), cyl);
-  else if (prop.kind === 'server') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), box);
-  else if (prop.kind === 'glass') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.14), box);
-  else if (prop.kind === 'barrier') mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, h, 0.42), box);
-  else mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, h, 0.72), box);
+  if (p.shape === 'cyl') {
+    const r = prop.kind === 'pillar' ? 0.3 : prop.kind === 'coolant' ? 0.22 : 0.3;
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r * (prop.kind === 'pillar' ? 1.13 : 1), h, prop.kind === 'pillar' ? 7 : 8), cyl);
+  } else if (p.shape === 'slab') {
+    // a wall, a fence, a screen: the whole square wide, barely any depth
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.96, h, 0.16), box);
+  } else if (prop.kind === 'server' || prop.kind === 'mainframe') {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), box);
+  } else if (prop.kind === 'barrier' || prop.kind === 'sandbag' || prop.kind === 'dumpster') {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, h, 0.42), box);
+  } else {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, h, 0.72), box);
+  }
   mesh.position.set(worldX(x, room), top + h / 2, worldZ(y, room));
   return mesh;
 }
@@ -2842,6 +3255,81 @@ function updateFloaters(dt) {
     if (f.t >= f.life) floaters.splice(i, 1);
   }
 }
+// The HP bar that sits over a sprite's head, filled in that side's colour. One projection
+// per unit, the same one the floating numbers use: the square's top plus a height in metres,
+// then a second point a metre higher to learn how many pixels a metre is at that depth.
+function drawUnitBars() {
+  if (tune.hpbar_enabled <= 0 || !state.units) return;
+  for (const u of state.units) {
+    if (u.dead || u.removed) continue;
+    const h = tileTop(state.room, u.gx, u.gy) + tune.hpbar_height;
+    const sc = toScreen(worldX(u.px, state.room), h, worldZ(u.py, state.room));
+    if (!sc) continue;
+    const ref = toScreen(worldX(u.px, state.room), h + 1, worldZ(u.py, state.room));
+    const ppm = ref ? Math.abs(sc.y - ref.y) : 26;
+    const w = Math.max(tune.hpbar_min_width, Math.min(tune.hpbar_width, tune.hpbar_width * ppm / 26));
+    const th = Math.max(2, Math.round(tune.hpbar_thick * w / tune.hpbar_width));
+    const x = Math.round(sc.x - w / 2), y = Math.round(sc.y - th);
+    const frac = Math.max(0, Math.min(1, u.hp / u.maxHp));
+    const team = u.side === 0 ? '#ff2b4a' : '#2b6bff';
+    ctx.save();
+    ctx.fillStyle = 'rgba(5,6,9,0.82)';                       // a plate, so it reads on any floor
+    ctx.fillRect(x - 1, y - 1, w + 2, th + 2);
+    if (u.hp > 0) { ctx.fillStyle = team; ctx.fillRect(x, y, Math.round(w * frac), th); }
+    // the Seriously Wounded line, where RED starts taking -2 off every Action
+    const swx = x + Math.round(w * (seriouslyWoundedAt(u.maxHp) / u.maxHp));
+    ctx.fillStyle = 'rgba(255,255,255,0.45)';
+    ctx.fillRect(swx, y, 1, th);
+    ctx.strokeStyle = u.hp < 1 ? '#ff2b4a' : 'rgba(255,255,255,0.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 0.5, y - 0.5, w + 1, th + 1);
+    ctx.restore();
+    // Mortally Wounded: say so on the board, not only in the log
+    if (u.hp < 1 && w > 26) text('DOWN', sc.x, y - 4, Math.max(9, Math.round(11 * w / tune.hpbar_width)), '#ff2b4a', 'center', 'bold');
+  }
+}
+
+// ---- The Death Save, made visible ----------------------------------------------------
+// The roll already happened and was already logged; what it never had was a moment. The
+// board holds here so the 1d10 against BODY is read before the initiative moves on.
+let deathBeat = null;
+function startDeathBeat(u, ds) {
+  if (tune.deathbeat_enabled <= 0) return;
+  deathBeat = { u, ds, t: 0, life: tune.deathbeat_time, thenAdvance: false };
+}
+function updateDeathBeat(dt) {
+  const b = deathBeat;
+  b.t += dt;
+  // any key skips it, but not the one that opened it: Enter ends the turn, and that press is
+  // still down on this moment's first frame
+  if (b.t > tune.beat_grace && (hit.size > 0 || mouse.clicked)) b.t = b.life;
+  if (b.t < b.life) return;
+  deathBeat = null;
+  if (b.thenAdvance && !state.over) advanceInitiative();
+}
+function drawDeathBeat() {
+  const b = deathBeat;
+  if (!b) return;
+  const d = b.ds, u = b.u, p = Math.min(1, b.t / b.life);
+  const dead = !d.survived;
+  const colour = dead ? '#ff2b4a' : '#ffb020';
+  ctx.save();
+  ctx.fillStyle = `rgba(7,8,11,${0.5 * Math.min(1, p * 6)})`;  // dim the board, do not hide it
+  ctx.fillRect(0, 0, W, H);
+  const cx = Math.round(W * 0.42), cy = 268;   // clear of the tile panel at the top left
+  panel(cx - 290, cy - 56, 580, 150);
+  text('DEATH SAVE', cx, cy - 26, 15, COL.faint, 'center');
+  text(u.name, cx, cy + 4, 26, COL.ink, 'center', 'bold');
+  text(`1d10(${d.nat}) + ${d.penalty} penalty = ${d.total}   vs BODY ${u.body}`, cx, cy + 32, 15, COL.dim, 'center');
+  text(dead ? 'DEAD' : 'STILL BREATHING', cx, cy + 62, 24, colour, 'center', 'bold');
+  text(dead
+    ? (d.nat === 10 ? 'a natural 10 on the Death Save is death, whatever the BODY' : 'the roll reached BODY - Mortally Wounded becomes Dead')
+    : `under BODY, so they live - the next save is at +${u.deathPenalty}`,
+    cx, cy + 82, 11, COL.faint, 'center');
+  text('any key skips', W - 16, H - 16, 11, COL.faint, 'right');
+  ctx.restore();
+}
+
 function drawFloaters() {
   if (!floaters.length || !glReady) return;
   ctx.save();
@@ -2922,7 +3410,12 @@ function placeCamera(room, focus) {
   // of frame first, and a sphere-shaped estimate misses that.
   // Half the plate's diagonal over tan(half the vertical FOV): far enough that a 32x32 room
   // sits inside the frame, close enough that its figures still read.
-  const span = Math.hypot(room.w, room.h) * TILE * 0.5;
+  // Terrain has real height now, and the fit used to measure only the floor's footprint: a
+  // room with three-storey buildings overflowed the top of the frame and the camera never
+  // pulled back. Count the tallest tile into the span, and lift what the camera looks at by
+  // part of that height so the frame is centred on the room's real extent, not on the ground.
+  const vert = roomMaxHeight(room);
+  const span = Math.hypot(room.w, room.h) * TILE * 0.5 + vert * 0.5;
   const halfFov = (42 / 2) * Math.PI / 180;
   const fit = tune.cam_fit_room ? span / Math.tan(halfFov) : tune.cam_distance;
   const dist = tune.cam_distance + (Math.max(0, fit - tune.cam_distance)) * camZoom;
@@ -2942,12 +3435,27 @@ function placeCamera(room, focus) {
   // sign is screen-centre minus gap-centre, not the reverse
   const panX = (W / 2 - gapCentrePx) * unitsPerPx;
   const rx = Math.cos(yaw) * panX, rz = -Math.sin(yaw) * panX;
+  const lift = vert * tune.cam_height_bias;
   camera3.position.set(
     cx + Math.sin(yaw) * Math.cos(tilt) * dist + rx,
-    Math.sin(tilt) * dist + 1.2,
+    Math.sin(tilt) * dist + 1.2 + lift,
     cz + Math.cos(yaw) * Math.cos(tilt) * dist + rz);
-  camera3.lookAt(cx + rx, 0.6, cz + rz);
+  camera3.lookAt(cx + rx, 0.6 + lift, cz + rz);
   scene3.fog.density = tune.fog_density * (17 / Math.max(6, dist));
+}
+// The tallest terrain in the room, in world units. Cached against the board hash: this runs
+// every frame and a 32x32 room is 1024 tiles. Kept out here rather than on the room object,
+// which gets serialised to JSON when a room is saved.
+let _mhRoom = null, _mhKey = null, _mhVal = 0;
+function roomMaxHeight(room) {
+  if (_mhRoom === room && _mhKey === boardKey) return _mhVal;
+  let e = 0;
+  for (let y = 0; y < room.h; y++) {
+    const row = room.tiles[y];
+    for (let x = 0; x < room.w; x++) if (row[x].e > e) e = row[x].e;
+  }
+  _mhRoom = room; _mhKey = boardKey; _mhVal = e * tune.elev_step_height;
+  return _mhVal;
 }
 function renderGL() {
   if (!glReady) return;
@@ -3280,12 +3788,28 @@ function startUnitTurn(u) {
     pushLog(`${u.name} DEATH SAVE: 1d10(${ds.nat}) + ${ds.penalty} = ${ds.total} vs BODY ${u.body} -> ${ds.survived ? 'survives' : 'DEAD'}`);
     if (ds.survived) u.deathPenalty += 1; else killUnit(u);
     logEvent('deathsave', { unit: u.name, survived: ds.survived });
+    startDeathBeat(u, ds);
   }
   checkOver();
   if (state.over) return;
-  if (u.dead || u.removed || u.down) { advanceInitiative(); return; }
+  if (u.dead || u.removed || u.down) {
+    // with a beat running the initiative waits for it; otherwise the roll resolved and the
+    // turn moved on inside one frame, and nothing was ever drawn
+    if (deathBeat) { deathBeat.thenAdvance = true; return; }
+    advanceInitiative();
+    return;
+  }
   state.cursor = { x: u.gx, y: u.gy };
   selectUnit(u);
+}
+// Whose turn does not come round at all. A Mortally Wounded unit is NOT one of them: the
+// game tells the player "a Death Save at the start of each of its turns", and that save is
+// rolled in startUnitTurn, so skipping them here meant the save never happened once - the
+// unit simply left the fight. They reach their turn, roll, and then step aside without
+// acting. Only the dead, the removed, and the merely unconscious (down but still at 1 HP or
+// more, from a choke or Sleep ammo) owe nothing and are passed over.
+function skipsTurn(u) {
+  return !u || u.dead || u.removed || (u.down && u.hp >= 1);
 }
 // The next name down the initiative list; past the end, a new Round starts at the top.
 function advanceInitiative() {
@@ -3300,12 +3824,9 @@ function advanceInitiative() {
       pushLog(`--- ROUND ${state.turnNo} ---`);
     }
     guard++;
-  } while (guard < state.order.length * 2 + 2 && (() => {
-    const u = activeUnit();
-    return !u || u.dead || u.removed || u.down;
-  })());
+  } while (guard < state.order.length * 2 + 2 && skipsTurn(activeUnit()));
   const u = activeUnit();
-  if (!u || u.dead || u.removed || u.down) { checkOver(); return; }
+  if (!u || u.dead || u.removed) { checkOver(); return; }
   startUnitTurn(u);
 }
 function pushLog(line) {
@@ -3613,7 +4134,7 @@ function doAction(u, act, target) {
         { size: tune.float_size * 0.6, bold: false });
     }
   }
-  startCutin(u, target, log, act.label);
+  startCutin(u, target, log, act.label, act.id);
   checkOver();
   afterAction(u);
 }
@@ -3689,13 +4210,15 @@ const CUTIN_GLOSS = {
   crit: 'two or more damage dice came up 6: +5 to HP, and an injury',
   dropped: 'below 1 HP - Mortally Wounded, a Death Save at the start of each turn',
 };
-function startCutin(att, def, log, label) {
+const CUT_MODE = { autofire: 'autofire', melee: 'melee', brawl: 'melee' };
+function startCutin(att, def, log, label, actId) {
   if (tune.cutin_enabled <= 0 || !att || !def || att === def) return;
   const out = cutinOutcome(log, def);
   if (out.res && out.toHP < tune.cutin_min_damage) return;
   const res = out.res;
   cutin = {
     a: att, d: def, kind: out.kind, label: label || 'Attack',
+    mode: CUT_MODE[actId] || 'fire',
     headline: (log.lines && log.lines[0]) || '',
     detail: res ? `${res.dice.join('+')} = ${res.rolled} - SP${res.sp} -> ${res.toHP} to HP`
          : out.kind === 'jammed' ? 'the weapon jammed and no shot was fired'
@@ -3705,54 +4228,78 @@ function startCutin(att, def, log, label) {
     t: 0, phase: 0,
   };
 }
+// How long this cut-in has been on screen, across its phases.
+function cutinElapsed(c) {
+  const durs = cutinDurations();
+  let t = c.t;
+  for (let i = 0; i < c.phase && i < durs.length; i++) t += Math.max(0.01, durs[i]);
+  return t;
+}
 function updateCutin(dt) {
   const c = cutin, durs = cutinDurations();
-  if (hit.size > 0 || mouse.clicked) { cutin = null; return; }   // any key skips it
   c.t += dt;
+  // same grace as the Death Save beat: the Enter that confirmed the shot is still down here
+  if (cutinElapsed(c) > tune.beat_grace && (hit.size > 0 || mouse.clicked)) { cutin = null; return; }
   while (c.phase < durs.length && c.t >= Math.max(0.01, durs[c.phase])) { c.t -= Math.max(0.01, durs[c.phase]); c.phase++; }
   if (c.phase >= durs.length) cutin = null;
 }
 // One figure, straight from the sheet at cutin_scale screen pixels per drawn pixel. This does
 // not go through drawSpriteCell, whose scale is still measured against the old 64px cell.
-function drawCutinFigure(chassis, row, col, x, footY, px, mirror) {
-  const sp = sprites[chassis], sh = sheetFor(chassis);
-  if (!sp || !sp.ok) {
-    text('no sheet for ' + chassis, x, footY - 60, 16, COL.warn);
-    return;
+function drawCutinFigure(side, x, footY, px, mirror) {
+  let img, cw, ch, base, rows, cols, row;
+  if (side.cut) {                                  // the dedicated 160x200 sheet
+    img = side.cut.sh.img;
+    cw = Math.round(tune.cutin_cell_w); ch = Math.round(tune.cutin_cell_h);
+    base = tune.cutin_baseline;
+    rows = side.cut.sh.rows; cols = side.cut.sh.cols; row = side.cut.row;
+  } else {                                         // no cut-in sheet: the board's field sheet
+    const sp = sprites[side.chassis], sh = sheetFor(side.chassis);
+    if (!sp || !sp.ok) { text('no sheet for ' + side.chassis, x, footY - 60, 16, COL.warn); return; }
+    img = sp.img; cw = sh.cw; ch = sh.ch; base = sh.baseline; rows = sh.rows; cols = sh.cols;
+    row = Math.max(0, Math.min(side.fieldRow, sh.rows - 1));
   }
-  row = Math.max(0, Math.min(row, sh.rows - 1));
-  col = Math.max(0, Math.min(col, sh.cols - 1));
+  row = Math.max(0, Math.min(row, rows - 1));
+  const col = Math.max(0, Math.min(cols - 1, Math.floor(Math.max(0, side.p) * cols)));
   ctx.save();
   ctx.translate(x, footY);
   ctx.scale(mirror ? -px : px, px);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sp.img, col * sh.cw, row * sh.ch, sh.cw, sh.ch, -sh.cw / 2, -sh.baseline, sh.cw, sh.ch);
+  ctx.drawImage(img, col * cw, row * ch, cw, ch, -cw / 2, -base, cw, ch);
   ctx.restore();
 }
 // A row spread evenly across its phase, played once, then holding its last frame. p is how far
 // through the phase we are, 0 to 1; at p >= 1 the row sits on its final frame.
-function cutinFrame(chassis, p) {
-  const sh = sheetFor(chassis);
-  return Math.max(0, Math.min(sh.cols - 1, Math.floor(Math.max(0, p) * sh.cols)));
-}
+// Which outcome maps to which row of the hit sheet. The game already knows the difference
+// between armour holding and a Critical Injury; now there is art for both.
+const CUT_HIT_FOR = { armour: 'armour', crit: 'crit', dropped: 'dropped', hit: 'hit' };
 function cutinRows() {
   const c = cutin, ph = CUTIN_PHASE[c.phase] || 'hold';
   const firing = ph === 'fire';
   const reacting = ph === 'react' || ph === 'hold';
-  // the attacker fires, then holds the last frame of the shot
-  const aRow = ph === 'brace' ? ANIM_ROW.front.idle : ANIM_ROW.front.fire;
-  const aP = firing ? c.t / Math.max(0.01, tune.cutin_fire_s) : (reacting ? 1 : 0);
-  // the defender braces, then takes it
-  let dRow = ANIM_ROW.front.idle, dP = 0;
-  if (reacting && !CUTIN_NO_REACTION[c.kind]) {
-    dRow = c.kind === 'dropped' ? ANIM_ROW.front.down : ANIM_ROW.front.hit;
-    dP = ph === 'react' ? c.t / Math.max(0.01, tune.cutin_react_s) : 1;
-  }
-  return { aRow, aP, dRow, dP, ph };
+
+  // the attacker holds an aiming stance, then plays the shot once and sits on its last frame
+  const aWant = ph === 'brace' ? 'stance' : (c.mode || 'fire');
+  const a = {
+    chassis: c.a.chassis,
+    cut: cutSheetRow(c.a.chassis, 'attack', aWant),
+    fieldRow: ph === 'brace' ? ANIM_ROW.front.idle : ANIM_ROW.front.fire,
+    p: ph === 'brace' ? (c.t / Math.max(0.01, tune.cutin_brace_s)) % 1 : (firing ? c.t / Math.max(0.01, tune.cutin_fire_s) : 1),
+  };
+  // the defender braces, then takes whatever actually landed
+  const reacts = reacting && !CUTIN_NO_REACTION[c.kind];
+  const dWant = reacts ? (CUT_HIT_FOR[c.kind] || 'hit') : 'brace';
+  const d = {
+    chassis: c.d.chassis,
+    cut: cutSheetRow(c.d.chassis, 'hit', dWant),
+    fieldRow: !reacts ? ANIM_ROW.front.idle : (c.kind === 'dropped' ? ANIM_ROW.front.down : ANIM_ROW.front.hit),
+    p: !reacts ? (c.t / Math.max(0.01, 0.9)) % 1                       // brace loops
+      : (ph === 'react' ? c.t / Math.max(0.01, tune.cutin_react_s) : 1),
+  };
+  return { a, d, ph };
 }
 // The damage, over the one who took it, while the cut-in holds it on screen. The board throws
 // the same number once the cut-in lets go - this is the one you actually watch.
-function drawCutinDamage(x, footY, r) {
+function drawCutinDamage(x, footY, r, figTop) {
   const c = cutin;
   if (r.ph !== 'react' && r.ph !== 'hold') return;
   const durs = cutinDurations();
@@ -3760,7 +4307,7 @@ function drawCutinDamage(x, footY, r) {
   const p = Math.min(1, c.t / Math.max(0.01, durs[i]));
   // it climbs through the react phase, then hangs while you read the roll
   const climb = r.ph === 'react' ? p : 1;
-  const y = footY - 352 - tune.cutin_damage_rise * climb;
+  const y = Math.max(figTop + 86, footY - 352) - tune.cutin_damage_rise * climb;
   const big = c.toHP > 0;
   const label = big ? String(c.toHP)
     : c.kind === 'armour' ? 'SP HELD'
@@ -3793,8 +4340,13 @@ function drawCutin() {
   const c = cutin;
   if (!c) return;
   const r = cutinRows();
-  const px = Math.max(1, Math.round(tune.cutin_scale));
   const mid = Math.round(W / 2), footY = H - 130;
+  // The cut-in cell is taller than the board's, so a fixed scale ran the figure off the top.
+  // Fit it to the space between the banner and the header, and never go past cutin_scale.
+  const baseline = r.a.cut || r.d.cut ? tune.cutin_baseline : sheetFor(c.a.chassis).baseline;
+  const fit = (footY - tune.cutin_head_room) / Math.max(1, baseline);
+  const px = Math.max(1, Math.round(Math.min(tune.cutin_scale, fit) * 2) / 2);
+  const figTop = footY - baseline * px;
 
   ctx.save();
   ctx.fillStyle = '#07080b';          // opaque: the board is gone while this plays
@@ -3820,22 +4372,24 @@ function drawCutin() {
   ctx.strokeStyle = COL.panelEdge; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(mid, 0); ctx.lineTo(mid, H); ctx.stroke();
 
-  drawCutinFigure(c.a.chassis, r.aRow, cutinFrame(c.a.chassis, r.aP), mid / 2, footY, px, false);
-  drawCutinFigure(c.d.chassis, r.dRow, cutinFrame(c.d.chassis, r.dP), mid + mid / 2, footY, px, true);
-  drawCutinDamage(mid + mid / 2, footY, r);
+  drawCutinFigure(r.a, mid / 2, footY, px, false);
+  drawCutinFigure(r.d, mid + mid / 2, footY, px, true);
+  drawCutinDamage(mid + mid / 2, footY, r, figTop);
 
-  // who they are, and what is left of them
-  const head = (u, x, align) => {
-    text(u.name, x, 54, 24, COL.ink, align, 'bold');
-    text(`${WEAPONS[u.weapon] ? u.weapon : 'unarmed'}   SP ${u.spBody}/${u.spBodyMax} body   MOVE ${effStat(u, 'MOVE')}`, x, 78, 13, COL.dim, align);
-    const bw = 280, bx = align === 'left' ? x : x - bw;
-    bar(bx, 92, bw, 9, Math.max(0, u.hp) / u.maxHp, u.hp < u.maxHp / 2 ? COL.scarlet : '#4fd08a');
-    text(`${Math.max(0, u.hp)} / ${u.maxHp} HP`, align === 'left' ? bx : bx + bw, 118, 13, COL.ink, align);
+  // Who they are, and what is left of them. A plate goes behind it: the figure is drawn to
+  // fill the panel and its shoulder reaches up into this band on a tall sheet.
+  const head = (u, x, align, role) => {
+    const bw = 300, bx = align === 'left' ? x : x - bw;
+    ctx.fillStyle = 'rgba(7,8,11,0.74)';
+    ctx.fillRect(bx - 10, 22, bw + 20, 80);
+    text(u.name, x, 46, 22, COL.ink, align, 'bold');
+    text(`${WEAPONS[u.weapon] ? u.weapon : 'unarmed'}   SP ${u.spBody}/${u.spBodyMax}   MOVE ${effStat(u, 'MOVE')}`, x, 66, 12, COL.dim, align);
+    bar(bx, 74, bw, 8, Math.max(0, u.hp) / u.maxHp, u.hp < u.maxHp / 2 ? COL.scarlet : '#4fd08a');
+    text(`${Math.max(0, u.hp)} / ${u.maxHp} HP`, align === 'left' ? bx : bx + bw, 97, 12, COL.ink, align);
+    text(role, align === 'left' ? bx + bw : bx, 97, 10, COL.faint, align === 'left' ? 'right' : 'left');
   };
-  head(c.a, 36, 'left');
-  head(c.d, W - 36, 'right');
-  text('ATTACKER', 36, 136, 11, COL.faint, 'left');
-  text('UNDER FIRE', W - 36, 136, 11, COL.faint, 'right');
+  head(c.a, 36, 'left', 'ATTACKER');
+  head(c.d, W - 36, 'right', 'UNDER FIRE');
 
   // the roll, written out, because the whole point of this game is that nothing is hidden
   const show = c.phase >= 2;
@@ -3975,7 +4529,13 @@ function startAudio() {
   if (audio.ac.state === 'suspended') audio.ac.resume();
 }
 function setMuted(m) { muted = m; if (audio) audio.out.gain.value = m ? 0 : tune.volume; }
-addEventListener('tune', () => { setMuted(muted); boardKey = ''; });
+addEventListener('tune', () => {
+  setMuted(muted);
+  applyLights();
+  for (const k of Object.keys(_terrCanvas)) delete _terrCanvas[k];
+  for (const k of Object.keys(_propMat)) delete _propMat[k];
+  retextureBoard();
+});
 function tone(freq, dur, type = 'square', vol = 0.3) {
   if (!audio || muted) return;
   const t = audio.ac.currentTime, o = audio.ac.createOscillator(), g = audio.ac.createGain();
@@ -4026,6 +4586,7 @@ function playUpdate(dt) {
   state.t += dt;
   // the cut-in holds the whole board still while it replays the shot
   if (cutin) { updateCutin(dt); hit.clear(); mouse.clicked = false; return; }
+  if (deathBeat) { updateDeathBeat(dt); hit.clear(); mouse.clicked = false; return; }
   updateFloaters(dt);
   cameraKeys(); animateCamera(dt);
   for (const u of state.units) {
@@ -4111,7 +4672,12 @@ function playUpdate(dt) {
     }
   }
   if (pressed('KeyC')) { state.inspect = unitAt(state, state.cursor.x, state.cursor.y) || null; }
-  if (pressed('KeyV')) { if (state.sel) state.phase = 'facing'; }
+  // V ends the turn of whoever is up, selected or not. The hint bar promises it plainly, and
+  // a key that only works once you have clicked yourself reads as a key that does not work.
+  if (pressed('KeyV')) {
+    const vu = state.sel || activeUnit();
+    if (vu) { state.sel = vu; state.phase = 'facing'; }
+  }
   if (pressed('KeyF')) {
     const fu = state.sel || activeUnit();
     if (fu && fu.acted) sayActionSpent(fu);
@@ -4307,6 +4873,7 @@ function playDraw() {
   if (state.stage === 'prep') { prepDraw(); return; }
   drawFiringLine();
   drawRangeLabels();
+  drawUnitBars();
   drawFloaters();
   drawHUD();
 }
@@ -4450,7 +5017,8 @@ function drawHUD() {
   text(`camera ${['S', 'W', 'N', 'E'][camTurn]}  tilt ${Math.round(camTilt)}deg  zoom ${Math.round((1 - camZoom) * 100)}%   ${state.room.name}`,
     W - 462, H - 16, 11, COL.faint, 'right');
 
-  drawCutin();   // last: it covers the board while it replays the shot
+  drawDeathBeat();   // over the board, under the cut-in
+  drawCutin();       // last: it covers the board while it replays the shot
 }
 
 // Who is being aimed at right now: the highlighted target in the menu, else the inspected foe.
@@ -5473,11 +6041,117 @@ function creatorDraw() {
 
 let ed = null;  // { room, brush, prop, startSide }
 function openEditor(room) {
-  ed = { room: JSON.parse(JSON.stringify(room)), brush: 'plain', propIndex: 0, startSide: 0, painting: false };
+  ed = { room: JSON.parse(JSON.stringify(room)), brush: 'plain', propIndex: 0, startSide: 0, painting: false, tgroup: 0 };
   state.room = ed.room;
   boardKey = '';
   scene = 'editor';
 }
+// ============================================================================================
+// 13.5 THE PICKER - one modal list, shared by the room, terrain and prop choosers
+// ============================================================================================
+// The catalogues outgrew what a number row or a cycle key can reach: 29 terrains, 124 props,
+// and however many rooms sit in the folder. Rather than three bespoke menus, any scene throws
+// up this one list. While it is open it owns the input - the scene underneath is not updated
+// at all, so one arrow press cannot both move the list and move the board cursor.
+let picker = null;
+const PICK_ROWS = 14;
+const PICK_BOX = { x: 300, y: 84, w: 680, h: 548 };
+function openPicker(title, hint, items, index, onPick) {
+  picker = { title, hint, items, i: Math.max(0, Math.min(items.length - 1, index | 0)), scroll: 0, onPick };
+}
+function pickerRowAt(mx, my) {
+  if (!picker) return -1;
+  const b = PICK_BOX;
+  if (mx < b.x || mx > b.x + b.w || my < b.y || my > b.y + b.h) return -2;   // -2 is "outside"
+  const k = Math.floor((my - (b.y + 56)) / 32);
+  if (k < 0 || k >= PICK_ROWS) return -1;
+  const i = picker.scroll + k;
+  return i < picker.items.length ? i : -1;
+}
+// True when the picker handled this frame, which means the scene must not.
+function pickerUpdate() {
+  if (!picker) return false;
+  const n = picker.items.length;
+  if (n === 0 || pressed('Escape')) { picker = null; mouse.clicked = false; return true; }
+  if (pressed('ArrowUp')) picker.i = (picker.i - 1 + n) % n;
+  if (pressed('ArrowDown')) picker.i = (picker.i + 1) % n;
+  if (pressed('ArrowLeft') || pressed('PageUp')) picker.i = Math.max(0, picker.i - PICK_ROWS);
+  if (pressed('ArrowRight') || pressed('PageDown')) picker.i = Math.min(n - 1, picker.i + PICK_ROWS);
+  if (pressed('Home')) picker.i = 0;
+  if (pressed('End')) picker.i = n - 1;
+  picker.scroll = Math.max(0, Math.min(Math.max(0, n - PICK_ROWS), picker.scroll));
+  if (picker.i < picker.scroll) picker.scroll = picker.i;
+  if (picker.i >= picker.scroll + PICK_ROWS) picker.scroll = picker.i - PICK_ROWS + 1;
+  if (mouse.clicked) {
+    mouse.clicked = false;
+    const hit = pickerRowAt(mouse.x, mouse.y);
+    if (hit === -2) { picker = null; return true; }              // clicking away closes it
+    if (hit >= 0) { if (hit === picker.i) { pickerCommit(); return true; } picker.i = hit; }
+  }
+  if (pressed('Enter') || pressed('Space')) { pickerCommit(); return true; }
+  return true;
+}
+function pickerCommit() {
+  const f = picker.onPick, i = picker.i;
+  picker = null;
+  f(i);
+}
+function pickerDraw() {
+  if (!picker) return;
+  ctx.fillStyle = 'rgba(3,4,7,0.74)'; ctx.fillRect(0, 0, W, H);
+  const b = PICK_BOX, n = picker.items.length;
+  panel(b.x, b.y, b.w, b.h, COL.gold);
+  text(picker.title, b.x + 16, b.y + 26, 18, COL.gold, 'left', 'bold');
+  text(`${picker.i + 1} of ${n}`, b.x + b.w - 16, b.y + 26, 12, COL.faint, 'right');
+  for (let k = 0; k < Math.min(PICK_ROWS, n - picker.scroll); k++) {
+    const i = picker.scroll + k, it = picker.items[i], yy = b.y + 56 + k * 32;
+    if (i === picker.i) { ctx.fillStyle = 'rgba(217,185,106,0.18)'; ctx.fillRect(b.x + 8, yy, b.w - 16, 30); }
+    if (it.colour != null) {
+      ctx.fillStyle = '#' + it.colour.toString(16).padStart(6, '0');
+      ctx.fillRect(b.x + 18, yy + 8, 14, 14);
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(b.x + 18.5, yy + 8.5, 13, 13);
+    }
+    text(it.label, b.x + 42, yy + 21, 14, i === picker.i ? COL.ink : COL.dim, 'left', i === picker.i ? 'bold' : '');
+    if (it.note) text(it.note, b.x + b.w - 22, yy + 21, 11, COL.faint, 'right');
+  }
+  if (n > PICK_ROWS) {                                   // a thumb, so a long list reads as long
+    const track = b.h - 86, th = Math.max(22, track * PICK_ROWS / n);
+    const ty = b.y + 56 + (track - th) * (picker.scroll / Math.max(1, n - PICK_ROWS));
+    ctx.fillStyle = '#2b3340'; ctx.fillRect(b.x + b.w - 12, b.y + 56, 4, track);
+    ctx.fillStyle = COL.gold; ctx.fillRect(b.x + b.w - 12, ty, 4, th);
+  }
+  text(picker.hint || 'Up/Down choose    Left/Right page    ENTER take it    ESC cancel',
+    b.x + 16, b.y + b.h - 14, 12, COL.faint, 'left');
+}
+
+// The three lists the picker is opened with. Each is built fresh: the catalogues are static
+// but the room list is not, and a stale copy would offer a room that has been deleted.
+function terrainItems() {
+  return TERRAIN_KEYS.map(k => {
+    const t = TERRAIN[k], bits = [];
+    if (!t.walk) bits.push('impassable');
+    if (t.block) bits.push(`+${t.block}% block`);
+    if (t.cost > 1) bits.push(`${t.cost} move`);
+    if (t.evade) bits.push(`${t.evade > 0 ? '+' : ''}${t.evade} evade`);
+    return { label: `${groupLabel(TERRAIN_GROUPS, t.group)} - ${t.name}`, note: bits.join('   '), colour: t.colour };
+  });
+}
+function propItems() {
+  return [{ label: 'none - clear the square', note: '', colour: null }].concat(
+    PROP_KEYS.map(k => {
+      const p = PROPS[k], hp = COVER_HP[p.material] ? COVER_HP[p.material][p.thick ? 0 : 1] : 0;
+      return {
+        label: `${groupLabel(PROP_GROUPS, p.group)} - ${p.name}`,
+        note: `${p.material}   ${hp} HP${p.blocksLos ? '   blocks sight' : ''}`,
+        colour: null,
+      };
+    }));
+}
+function groupLabel(groups, id) {
+  const g = groups.find(x => x.id === id);
+  return g ? g.label : id;
+}
+
 function editorUpdate(dt) {
   state.t += dt;
   if (noticeT > 0) noticeT -= dt;
@@ -5491,13 +6165,40 @@ function editorUpdate(dt) {
   const t = tileAt(room, c.x, c.y);
   if (!t) return;
 
-  // terrain brushes on the number row
-  TERRAIN_KEYS.forEach((k, i) => { if (pressed('Digit' + (i + 1))) { ed.brush = k; say(`Brush: ${TERRAIN[k].name}`); } });
+  // Terrain brushes on the number row. 29 kinds do not fit on it, so the row addresses one
+  // group at a time and TAB walks the groups; B opens the whole catalogue as a list.
+  const tg = TERRAIN_GROUPS[ed.tgroup % TERRAIN_GROUPS.length];
+  const tkeys = terrainIn(tg.id);
+  if (pressed('Tab')) {
+    ed.tgroup = (ed.tgroup + (down.has('ShiftLeft') ? TERRAIN_GROUPS.length - 1 : 1)) % TERRAIN_GROUPS.length;
+    say(`Terrain group: ${TERRAIN_GROUPS[ed.tgroup].label}`);
+  }
+  tkeys.forEach((k, i) => { if (i < 9 && pressed('Digit' + (i + 1))) { ed.brush = k; say(`Brush: ${TERRAIN[k].name}`); } });
+  if (pressed('KeyB')) {
+    openPicker('TERRAIN', 'Up/Down choose    Left/Right page    ENTER set the brush    ESC cancel',
+      terrainItems(), TERRAIN_KEYS.indexOf(ed.brush), (i) => {
+        ed.brush = TERRAIN_KEYS[i];
+        ed.tgroup = Math.max(0, TERRAIN_GROUPS.findIndex(g => g.id === TERRAIN[ed.brush].group));
+        say(`Brush: ${TERRAIN[ed.brush].name}`);
+      });
+    return;
+  }
   if (pressed('Enter') || pressed('Space') || mouse.clicked) { t.t = ed.brush; boardKey = ''; tone(300, 0.03, 'square', 0.1); }
   if (pressed('BracketRight')) { t.e = Math.min(6, t.e + 1); boardKey = ''; }
   if (pressed('BracketLeft')) { t.e = Math.max(0, t.e - 1); boardKey = ''; }
+  // 124 props is far past what a cycle key can reach, so O opens the catalogue. The comma
+  // and full stop keys still step one at a time, inside the chosen prop's own group, which is
+  // what you want when you are trying the three variants of a wall against each other.
   if (pressed('KeyO')) {
-    ed.propIndex = (ed.propIndex + 1) % (PROP_KEYS.length + 1);
+    openPicker('PROPS', 'Up/Down choose    Left/Right page    ENTER put it on the brush    ESC cancel',
+      propItems(), ed.propIndex, (i) => {
+        ed.propIndex = i;
+        say(i === 0 ? 'Prop: none' : `Prop: ${PROPS[PROP_KEYS[i - 1]].name}`);
+      });
+    return;
+  }
+  if (pressed('Comma') || pressed('Period')) {
+    ed.propIndex = stepPropInGroup(ed.propIndex, pressed('Period') ? 1 : -1);
     say(ed.propIndex === 0 ? 'Prop: none' : `Prop: ${PROPS[PROP_KEYS[ed.propIndex - 1]].name}`);
   }
   if (pressed('KeyP')) {
@@ -5507,7 +6208,7 @@ function editorUpdate(dt) {
   }
   if (pressed('Delete') || pressed('Backspace')) { t.prop = null; boardKey = ''; }
   if (pressed('KeyA')) { toggleStart(room, 0, c.x, c.y); }
-  if (pressed('KeyB')) { toggleStart(room, 1, c.x, c.y); }
+  if (pressed('KeyK')) { toggleStart(room, 1, c.x, c.y); }
   if (pressed('KeyN')) { ed.room = blankRoom(tune.default_room_w, tune.default_room_h, 'Untitled Room'); state.room = ed.room; boardKey = ''; say('New empty room.'); }
   if (pressed('KeyS')) {
     const fname = room.name.replace(/\W+/g, '-').toLowerCase() + '.room.json';
@@ -5526,6 +6227,16 @@ function editorUpdate(dt) {
     });
   }
   if (pressed('KeyT')) { openSetupWith(ed.room); }
+}
+// Step the prop brush within its own group, wrapping at the group's ends. propIndex is
+// 1-based over PROP_KEYS because 0 means "no prop".
+function stepPropInGroup(propIndex, dir) {
+  if (propIndex === 0) return dir > 0 ? 1 : PROP_KEYS.length;
+  const key = PROP_KEYS[propIndex - 1];
+  const group = propsIn(PROPS[key].group);
+  const at = group.indexOf(key);
+  const next = group[(at + dir + group.length) % group.length];
+  return PROP_KEYS.indexOf(next) + 1;
 }
 function toggleStart(room, side, x, y) {
   const list = room.starts[side] || (room.starts[side] = []);
@@ -5553,8 +6264,11 @@ function editorDraw() {
 
   const x = 10, y = 54, w = 300;
   panel(x, y, w, 330);
+  const grp = TERRAIN_GROUPS[ed.tgroup % TERRAIN_GROUPS.length];
+  const gkeys = terrainIn(grp.id);
   text('BRUSH', x + 12, y + 18, 13, COL.gold, 'left', 'bold');
-  TERRAIN_KEYS.forEach((k, i) => {
+  text(`${grp.label}   (TAB)`, x + w - 12, y + 18, 11, COL.warn, 'right');
+  gkeys.forEach((k, i) => {
     const yy = y + 40 + i * 22, sel = ed.brush === k;
     if (sel) { ctx.fillStyle = 'rgba(255,43,74,0.16)'; ctx.fillRect(x + 6, yy - 11, w - 12, 21); }
     ctx.fillStyle = '#' + TERRAIN[k].colour.toString(16).padStart(6, '0');
@@ -5567,9 +6281,15 @@ function editorDraw() {
     if (TERRAIN[k].cost > 1) bits.push(`${TERRAIN[k].cost} move`);
     text(bits.join(' '), x + w - 12, yy, 11, COL.faint, 'right');
   });
-  const py = y + 40 + TERRAIN_KEYS.length * 22 + 14;
+  // the brush can be in another group - say so rather than show nothing selected
+  if (TERRAIN[ed.brush].group !== grp.id)
+    text(`brush: ${TERRAIN[ed.brush].name} (${groupLabel(TERRAIN_GROUPS, TERRAIN[ed.brush].group)})`,
+      x + 12, y + 40 + gkeys.length * 22 + 4, 11, COL.warn, 'left');
+  const py = y + 40 + gkeys.length * 22 + 30;
   text('PROP', x + 12, py, 13, COL.gold, 'left', 'bold');
   const pk = ed.propIndex === 0 ? null : PROP_KEYS[ed.propIndex - 1];
+  if (pk) text(`${groupLabel(PROP_GROUPS, PROPS[pk].group)}   ${propsIn(PROPS[pk].group).indexOf(pk) + 1} of ${propsIn(PROPS[pk].group).length}`,
+    x + w - 12, py, 11, COL.warn, 'right');
   text(pk ? PROPS[pk].name : 'none', x + 12, py + 20, 13, COL.ink, 'left');
   if (pk) text(`${PROPS[pk].material}  ${COVER_HP[PROPS[pk].material][PROPS[pk].thick ? 0 : 1]} cover HP${PROPS[pk].blocksLos ? '  blocks line of sight' : ''}`,
     x + 12, py + 38, 11, COL.faint, 'left');
@@ -5586,8 +6306,9 @@ function editorDraw() {
   }
 
   keyBar([
-    'Arrows/click move the cursor    1-6 terrain brush    ENTER or click paint    [ ] raise / lower elevation',
-    'O cycle the prop    P place or clear it    DELETE clear the square    A / B set a start square for that side',
+    'Arrows/click move the cursor    1-9 terrain brush in this group    TAB next group    B the whole terrain list',
+    'ENTER or click paint    [ ] raise / lower elevation    O the prop list    , . step the prop    P place or clear it',
+    'DELETE clear the square    A / K set a side A / side B start square',
     'S save as a .room.json file and keep it in Rooms    L open a room file    N new empty room    T take it into Start Practice',
     'Q / E rotate 90    R tilt    + / - zoom    ESC back to Rooms',
   ]);
@@ -5620,6 +6341,24 @@ function setupUpdate(dt) {
   if (pressed('Digit1')) { su.mode = 'meat'; say('Meatspace room: the tactical grid.'); }
   if (pressed('Digit2')) { su.mode = 'net'; say('Netrunning room: a NET Architecture instead of a grid.'); }
   if (pressed('Tab')) su.pane = (su.pane + 1) % 2;
+  // Pick the room from inside Start Practice. Before this the only route to another plate was
+  // ESC to the menu, into Rooms, select, T - four screens to answer "not this one, the alley".
+  if (pressed('KeyL')) {
+    const list = allRooms();
+    const here = Math.max(0, list.findIndex(e => e.name === su.room.name));
+    openPicker('ROOM', 'Up/Down choose    ENTER take it into this practice    ESC keep the one you have',
+      list.map(e => ({
+        label: e.name,
+        note: e.builtIn ? 'built in' : `${(e.room.w || 0)} x ${(e.room.h || 0)}   ` +
+              `${((e.room.starts && e.room.starts[0]) || []).length} / ${((e.room.starts && e.room.starts[1]) || []).length} starts`,
+      })), here, (i) => {
+        const r = pickRoom(i);
+        su.room = r; state.room = r; state.units = []; nextUnitId = 1; boardKey = '';
+        state.cursor = { x: Math.floor(r.w / 2), y: Math.floor(r.h / 2) };
+        say(`${r.name} - ${r.w} x ${r.h}. Everyone was cleared; A fills from its start squares.`);
+      });
+    return;
+  }
   if (pressed('KeyS')) { su.side = su.side === 0 ? 1 : 0; say(`Placing for side ${su.side === 0 ? 'A (scarlet)' : 'B (cobalt)'}.`); }
 
   if (su.mode === 'net') {
@@ -5657,7 +6396,15 @@ function setupUpdate(dt) {
   }
   // add and remove items before the practice starts
   if (pressed('KeyO')) {
-    su.propIndex = (su.propIndex + 1) % (PROP_KEYS.length + 1);
+    openPicker('ITEMS', 'Up/Down choose    Left/Right page    ENTER put it on the brush    ESC cancel',
+      propItems(), su.propIndex, (i) => {
+        su.propIndex = i;
+        say(i === 0 ? 'Item: none' : `Item: ${PROPS[PROP_KEYS[i - 1]].name}`);
+      });
+    return;
+  }
+  if (pressed('Comma') || pressed('Period')) {
+    su.propIndex = stepPropInGroup(su.propIndex, pressed('Period') ? 1 : -1);
     say(su.propIndex === 0 ? 'Item: none' : `Item: ${PROPS[PROP_KEYS[su.propIndex - 1]].name}`);
   }
   if (pressed('KeyP')) {
@@ -5712,7 +6459,10 @@ function setupDraw() {
   };
   mt('meat', '1  MEATSPACE ROOM', 240);
   mt('net', '2  NETRUNNING ROOM', 470);
-  text('choose the room type before you go in', W - 16, 22, 12, COL.faint, 'right');
+  if (su.mode === 'meat') {
+    text(`${su.room.name}   ${su.room.w} x ${su.room.h}`, W - 16, 16, 13, COL.gold, 'right', 'bold');
+    text('L to pick another room', W - 16, 33, 11, COL.faint, 'right');
+  } else text('choose the room type before you go in', W - 16, 22, 12, COL.faint, 'right');
 
   // the roster pane
   const x = 10, y = 54, w = 300;
@@ -5768,16 +6518,19 @@ function setupDraw() {
     panel(x, 364, 600, 92);
     text(`CURSOR ${c.x},${c.y}`, x + 12, 382, 13, COL.gold, 'left', 'bold');
     if (t) text(`${TERRAIN[t.t].name}  elevation ${t.e}  ${t.prop ? PROPS[t.prop.kind].name + ' ' + t.prop.hp + ' HP' : 'no item'}`, x + 12, 402, 12, COL.ink, 'left');
-    const ip = su.propIndex === 0 ? 'none' : PROPS[PROP_KEYS[su.propIndex - 1]].name;
-    text(`Item on the brush: ${ip}   (O cycles, P adds or removes it)`, x + 12, 424, 12, COL.faint, 'left');
+    const ipk = su.propIndex === 0 ? null : PROP_KEYS[su.propIndex - 1];
+    text(`Item on the brush: ${ipk ? PROPS[ipk].name : 'none'}` +
+      (ipk ? `   (${groupLabel(PROP_GROUPS, PROPS[ipk].group)})` : '') +
+      '   O opens the list, , . step, P adds or removes it', x + 12, 424, 12, COL.faint, 'left');
   }
 
   keyBar(su.mode === 'net'
     ? ['Up/Down pick the netrunner    ENTER jack in    1 / 2 switch the room type    ESC back to the menu',
        'A netrunning room is a NET Architecture, not a grid: no board, no squares.']
     : ['Arrows/click move the cursor    ENTER place or remove an operative    DELETE remove    C clear everyone',
-       '[ ] pick from the roster    S swap the side you are placing for    O / P add or remove an item    A fill from the start squares',
-       'E open this room in the editor    G BEGIN THE PRACTICE    1 / 2 room type    Q / E rotate    R tilt    + / - zoom    ESC back']);
+       'L CHOOSE THE ROOM    [ ] pick from the roster    S swap the side you are placing for    A fill from the start squares',
+       'O the item list    , . step it    P add or remove it    E open this room in the editor',
+       'G BEGIN THE PRACTICE    1 / 2 room type    Q / E rotate    R tilt    + / - zoom    ESC back']);
 }
 
 // ============================================================================================
@@ -6224,46 +6977,69 @@ function figuresDraw() {
     ['hit', 'front', 'hit'], ['down', 'front', 'down'], ['prone', 'front', 'prone'],
   ];
   const fr = Math.floor(state.t * 4);
+  // row pitch comes from how many chassis there are: three fitted at 72, six do not
+  const rowH = Math.max(42, Math.min(72, Math.floor(360 / Math.max(1, CHASSIS.length))));
+  const cellScale = Math.min(1, rowH / 72);
   CHASSIS.forEach((c, i) => {
     const sh = sheetFor(c.id);
-    const y = 150 + i * 72;
-    text(c.label, 40, y - 34, 12, COL.ink, 'left', 'bold');
-    text(`${sh.cols} x ${sh.rows} cells of ${sh.cw}x${sh.ch}`, 40, y - 20, 10, COL.faint, 'left');
+    const y = 134 + i * rowH;
+    text(c.label, 40, y - rowH * 0.42, 11, COL.ink, 'left', 'bold');
+    text(`${sh.cols} x ${sh.rows} of ${sh.cw}x${sh.ch}`, 40, y - rowH * 0.42 + 12, 9, COL.faint, 'left');
     POSES.forEach(([label, view, name], j) => {
       const row = ANIM_ROW[view][name], has = row < sh.rows;
-      const x = 200 + j * 62;
-      drawSpriteCell(c.id, has ? row : ANIM_ROW[view].idle, fr % sh.cols, x, y, 1.0, false);
-      if (i === CHASSIS.length - 1) text(label, x, y + 16, 9, COL.faint);
-      if (!has) text('n/a', x, y - 24, 9, COL.warn);
+      const x = 200 + j * Math.round(62 * cellScale);
+      drawSpriteCell(c.id, has ? row : ANIM_ROW[view].idle, fr % sh.cols, x, y, cellScale, false);
+      if (i === CHASSIS.length - 1) text(label, x, y + 14, 9, COL.faint);
+      if (!has) text('n/a', x, y - rowH * 0.34, 9, COL.warn);
     });
   });
+  const iceTop = 134 + CHASSIS.length * rowH + 16;
   const px = 740;
-  text('TERRAIN AND COVER', px, 86, 13, COL.gold, 'left', 'bold');
-  TERRAIN_KEYS.forEach((k, i) => {
+  // This board is a diagnostic: "did my art load, and at what size". Once the catalogues ran
+  // to 29 terrains and 124 props, drawing every one of them filled the page with empty cells
+  // for art that has not been drawn yet. So it shows what HAS a texture loaded and counts the
+  // rest - the missing ones are a number to work through, not 100 blank squares.
+  const tLoaded = TERRAIN_KEYS.filter(k => terrainSkins[k] && terrainSkins[k].ok);
+  const tMissing = TERRAIN_KEYS.length - tLoaded.length;
+  text(`TERRAIN - ${tLoaded.length} textured, ${tMissing} awaiting art`, px, 86, 13, COL.gold, 'left', 'bold');
+  tLoaded.forEach((k, i) => {
     const x = px + (i % 3) * 110, y = 112 + Math.floor(i / 3) * 56;
     ctx.fillStyle = '#' + TERRAIN[k].colour.toString(16).padStart(6, '0');
     ctx.fillRect(x, y, 34, 24);
     ctx.strokeStyle = '#000'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, 33, 23);
-    text(TERRAIN[k].name, x, y + 36, 11, COL.dim, 'left');
+    const side = terrainSkins[k + ':side'] && terrainSkins[k + ':side'].ok;
+    text(TERRAIN[k].name + (side ? ' +side' : ''), x, y + 36, 10, side ? COL.dim : COL.faint, 'left');
   });
-  text('PROP SKINS - face, side, top, wrecked', px, 222, 12, COL.gold, 'left', 'bold');
-  PROP_KEYS.forEach((k, i) => {
-    const x = px + (i % 2) * 260, y = 240 + Math.floor(i / 2) * 84;
+  const tRows = Math.ceil(tLoaded.length / 3);
+  const pTop = 112 + tRows * 56 + 10;
+  const pLoaded = PROP_KEYS.filter(k => propSkins[k] && propSkins[k].ok);
+  text(`PROP SKINS - face, side, top, wrecked  (${pLoaded.length} drawn, ${PROP_KEYS.length - pLoaded.length} awaiting art)`,
+    px, pTop, 12, COL.gold, 'left', 'bold');
+  // two columns, and the row pitch follows the count: six props fitted at 84, twenty-four do not
+  const prRows = Math.ceil(pLoaded.length / 2);
+  const prH = Math.max(30, Math.min(84, Math.floor((H - pTop - 30) / Math.max(1, prRows))));
+  const prCell = Math.max(14, Math.min(40, prH - 14));
+  pLoaded.forEach((k, i) => {
+    const x = px + (i % 2) * 266, y = pTop + 16 + Math.floor(i / 2) * prH;
     const p = PROPS[k];
-    ['face', 'side', 'top', 'wrecked'].forEach((cell, j) => drawPropCell(k, cell, x + j * 44, y, 40));
-    text(`${p.name}  ${Math.round(p.h * tune.tile_metres * 10) / 10}m`, x, y + 54, 10, COL.dim, 'left');
-    text(`${p.material}, ${COVER_HP[p.material][p.thick ? 0 : 1]} HP${p.blocksLos ? ', blocks sight' : ''}`, x, y + 66, 9, COL.faint, 'left');
+    ['face', 'side', 'top', 'wrecked'].forEach((cell, j) => drawPropCell(k, cell, x + j * (prCell + 2), y, prCell));
+    const tx = x + 4 * (prCell + 2) + 6;
+    text(`${p.name}  ${Math.round(p.h * tune.tile_metres * 10) / 10}m`, tx, y + prCell * 0.46, 9, COL.dim, 'left');
+    text(`${COVER_HP[p.material][p.thick ? 0 : 1]} HP${p.blocksLos ? ', blocks sight' : ''}${p.variants ? `, ${p.variants} skins` : ''}`,
+      tx, y + prCell * 0.46 + 11, 8, COL.faint, 'left');
   });
 
-  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, 400, 13, COL.green, 'left', 'bold');
+  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, iceTop, 13, COL.green, 'left', 'bold');
   const names = Object.keys(BLACK_ICE);
+  const iceRows = Math.ceil(names.length / 6);
+  const iceH = Math.max(86, Math.min(128, Math.floor((H - 40 - (iceTop + 44)) / Math.max(1, iceRows))));
   names.forEach((nme, i) => {
-    const cx = 92 + (i % 6) * 112, cy = 470 + Math.floor(i / 6) * 128;
-    drawICE(nme, cx, cy, 1.25, COL.green);
+    const cx = 92 + (i % 6) * 112, cy = iceTop + 46 + Math.floor(i / 6) * iceH;
+    drawICE(nme, cx, cy, Math.min(1.25, iceH / 128 * 1.25), COL.green);
     const st = BLACK_ICE[nme];
-    text(nme, cx, cy + 44, 13, COL.ink, 'center', 'bold');
-    text(`PER${st.per} SPD${st.spd}`, cx, cy + 60, 10, COL.faint);
-    text(`ATK${st.atk} DEF${st.def} REZ${st.rez}`, cx, cy + 73, 10, COL.faint);
+    text(nme, cx, cy + iceH * 0.3, 12, COL.ink, 'center', 'bold');
+    text(`PER${st.per} SPD${st.spd}`, cx, cy + iceH * 0.3 + 14, 9, COL.faint);
+    text(`ATK${st.atk} DEF${st.def} REZ${st.rez}`, cx, cy + iceH * 0.3 + 25, 9, COL.faint);
   });
   text('Esc / Enter - back to the opening menu', W / 2, H - 16, 13, COL.dim);
 }
@@ -6309,7 +7085,7 @@ function step() {
   editBlink += STEP;
   if (edit) { hit.clear(); mouse.clicked = false; return; }   // the text box is modal
   if (pressed('KeyM')) { setMuted(!muted); hit.delete('KeyM'); say(muted ? 'Muted.' : 'Sound on.'); }
-  scenes[scene].update(STEP);
+  if (!pickerUpdate()) scenes[scene].update(STEP);
   hit.clear();
   mouse.clicked = false;
 }
@@ -6321,7 +7097,7 @@ function tick() {
   ALPHA = acc / STEP;
   drawFrame();
 }
-function drawFrame() { scenes[scene].draw(); drawEditBox(); }
+function drawFrame() { scenes[scene].draw(); pickerDraw(); drawEditBox(); }
 function frame() { tick(); requestAnimationFrame(frame); }
 function timer() { if (document.visibilityState === 'visible' && clock.now() - last > 0.1) tick(); }
 

@@ -1,528 +1,408 @@
-# Sprite guide — field sheets, the combat cut-in, and prop skins
+# Sprite guide v2 — tiles, field sheets, cut-ins and props
 
 > PROTOTYPE - NOT FOR PRODUCTION
-> For `prototypes/chrome-anima-training-room`. Written 2026-12-27, revised the same day after you
-> pointed out that standing, walking and being knocked out were missing. Nothing in the game reads
-> the new sheets yet: drop the files in, say so, and the build follows.
+> For `prototypes/chrome-anima-training-room`. Written 2026-12-30, replacing the 2026-12-27 guide.
 
-Three sheets per chassis, and one small file per prop:
+**This replaces guide v1.** v1 got two things badly wrong and the board shows it: it asked for
+art far larger than the screen ever displays, and it never said what a *tile* is, so the
+textures came back as pictures of floors rather than things that repeat. Both are fixed here.
 
-| | File | What it is | New? |
-|---|---|---|---|
-| **1** | `<id>-field.png` | standing, walking, firing, **hit, down, prone** — the figure on the board | an upgrade; you have rows 0–5 of it already |
-| **2** | `<id>-attack.png` | the attacker's half of the combat cut-in | new |
-| **3** | `<id>-hit.png` | the defender's half, **including being knocked out** | new |
-| **4** | `prop-<kind>.png` | a cyberpunk skin on a cover piece | new |
-
-`<id>` is the chassis id as the game spells it: `ironclad`, `maltine`, `shane`.
+Everything below is measured from the running game, not guessed. Where a number looks oddly
+specific, it is because it came off a screenshot.
 
 ---
 
 ## 0. The short version
 
-| Sheet | Cell | Anchor | File size | Columns × rows |
-|---|---|---|---|---|
-| field | **160 × 128** | x=80, baseline y=120 | 160·C × 128·R | derived from the file |
-| attack | **160 × 200** | x=80, baseline y=190 | 160·C × 200·R | derived from the file |
-| hit | **160 × 200** | x=80, baseline y=190 | 160·C × 200·R | derived from the file |
-| prop skin | 64 × 64 | — | 128 × 128 | fixed 2 × 2 |
+Six rules. If you only read one section, read this one.
 
-**The game measures every sheet and works out the columns and rows itself.** There is no frame
-count to keep in step, and you can append a row later without me touching code. Four frames a row
-is the recommendation; 2 to 8 all work.
-
-**What to draw first.** The cut-in cannot exist without new art, so start there:
-
-- `<id>-attack.png` at 640 × 200 — one row of four, firing.
-- `<id>-hit.png` at 640 × 600 — three rows of four: **brace**, **hit**, **dropped**.
-
-Sixteen cells per chassis and the split camera works end to end, knockouts included.
-
-**The field sheet is an upgrade, not a requirement.** Your existing `igor-ironclad-1.png` and the
-other two already *are* field sheets — section 2.2 explains why — so the board keeps working
-untouched. Redraw them only when you want the extra states and twice the resolution.
+1. **Dark ground, bright people.** Floors sit at luminance 30–45, walls 22–36, props 55–85,
+   characters 100–140. Right now the floor is *brighter* than the operatives, which is why
+   everything reads as grey soup.
+2. **Draw small.** A character is 24–55 pixels tall on screen. The old sheets were 128. Art
+   bigger than the screen does not add detail — it gets thrown away, unevenly, and turns to mud.
+3. **A tile is not a picture.** No border, no frame, no shadow along the top, nothing centred.
+   The left edge must flow into the right edge, and the top into the bottom.
+4. **One material per tile.** A brick tile is only bricks. Graffiti, vents, stains and posters
+   are *separate files* used sparingly on top of the plain one.
+5. **No feature larger than a third of the tile.** Anything bigger becomes a visible polka dot
+   when it repeats.
+6. **Never bake light into a tile.** No highlight, no gradient, no "lit from the left". The
+   engine lights it. A baked highlight repeats and reads as a pattern of lamps.
 
 ---
 
-## 1. Where the files go
+## 1. The measurements this guide is built on
 
-```
-prototypes/chrome-anima-training-room/assets/
-  field/    ironclad-field.png     160·C × 128·R   standing, walking, down
-            maltine-field.png
-            shane-field.png
-  cutin/    ironclad-attack.png    160·C × 200·R
-            ironclad-hit.png
-            maltine-attack.png
-            maltine-hit.png
-            shane-attack.png
-            shane-hit.png
-  props/    prop-crate.png         128 × 128
-            prop-barrier.png
-            prop-pillar.png
-            prop-server.png
-            prop-glass.png
-            prop-barrel.png
-  legacy/   igor-ironclad-1.png    320 × 384       your three current sheets, kept as the fallback
-            ivo-maltine-1.png
-            paul-shane-1.png
-  sprites.js        baked, regenerated — never edit by hand
-  provenance.yaml   one entry per file — I write these
-```
+The game renders at **640 × 360** internally and upscales to the window. That small buffer is
+the whole point of the PS1 look, and it is also the budget you are drawing for.
 
-File names are lower case, no spaces, no version number. A name that does not match a chassis id
-is not found, and that chassis falls back with a notice on screen (section 5).
+| | 32 × 32 room (the courtyard) | 14-wide room (the alley) |
+|---|---|---|
+| one grid square on screen | **12.6 px** | **28.7 px** |
+| a standing character | **24 px** | **55 px** |
 
-**You can also just hand me the loose files.** Drop them in `references/` with a line in
-`references/notes.md` saying which is which, same as the first time, and I will file and rename
-them. The layout above is where they end up, not a hoop to jump through.
+One grid square is **2 metres**. So at the alley's zoom you have roughly **14 pixels per metre**
+and a person is about 55 pixels tall. That is the resolution of the game. Everything below
+follows from it.
+
+> **Why "better resolution" would make it worse.** The old field cell was 128 px tall and lands
+> on 24–55 px. That is a 2.3× to 5.4× reduction, done by nearest-neighbour sampling, which keeps
+> every third pixel row and discards the rest. Fine detail does not get smaller — it gets
+> *deleted at random*, and what survives is noise. Drawing near the display size is how you
+> choose which pixels live.
 
 ---
 
-## 2. The field sheet — standing, walking, and going down
+## 2. The value ladder
 
-This is the sprite you look at for all but two seconds of a fight. It is a texture on a billboard
-in the 3D room, so it is drawn small and it is drawn *constantly*.
+This is the most important table in the guide. "Median luminance" is the middle brightness of
+the opaque pixels, on the usual 0–255 scale. I can measure any file you send in a few seconds.
 
-### 2.1 The cell
+| Layer | Median luminance | Why |
+|---|---|---|
+| **Wall faces** (vertical) | **22–36** | the darkest thing; an alley should read as a trench |
+| **Floor tops** | **30–45** | dark, and above all *quiet* |
+| **Props** | **55–85** | clearly above the floor, clearly below people |
+| **Characters** | **100–140** | the brightest thing on the board, always |
+| character highlights | up to **200–230** | chrome, muzzle flash, visor glow — small areas only |
+| neon / water / signage | saturated, any value | the only places colour is allowed to shout |
+
+For reference, here is what you sent last time:
+
+| | median | |
+|---|---|---|
+| bridge floor | 75 | too bright |
+| wall | 68 | far too bright, and it is a *wall* |
+| plain floor | 61 | too bright |
+| props | 48–89 | roughly right |
+| **characters** | **42** | **darker than the ground** |
+| drbo | 17 | nearly invisible |
+
+The ladder is inverted top to bottom. Fixing that one thing will do more for the look than any
+amount of extra detail.
+
+**Draw the final look.** The engine's texture gain is now 1.0 and the lights are normalised, so
+what you see in Gemini is what appears in the game. Do not pre-brighten or pre-darken anything
+to compensate.
+
+---
+
+## 3. Colour: six terrains that look like six things
+
+Every texture you sent sits in the same blue-grey — red 35–63, green 45–85, blue 56–116. Plain,
+wall and rubble are within four luminance points of one another. On screen they are one
+surface.
+
+Give each kind its own base colour and keep it there:
+
+| Kind | File | Base | Character |
+|---|---|---|---|
+| plain | `plain.png` | `#262a31` | cool neutral concrete, faintly blue, almost featureless |
+| rubble | `rubble.png` | `#2d2924` | **warm** grey-brown, broken, the only earthy one |
+| marble | `marble.png` | `#30353e` | pale cool stone — the brightest floor, a piazza |
+| wall | `wall.png` | `#1d2025` | darkest and flattest; it exists to be a backdrop |
+| bridge | `bridge.png` | `#322c24` | warm steel and rust, a walkway you can hear |
+| water | `water.png` | `#0f2638` | deep cyan; the **only** strongly saturated floor |
+
+Hold the base colour across at least 70% of the tile. Variation lives in the remaining 30% and
+stays within about ±15 luminance of the base. That constraint is what makes a floor read as
+*clean* rather than noisy — and "clean" was the word you used.
+
+---
+
+## 4. How to draw a tile that actually tiles
+
+This is point three of your note, and it is the one with the most rules.
+
+### 4.1 The hard rules
+
+- **Size: 64 × 64 px**, covering exactly one grid square — **2 metres**. So 32 pixels per metre.
+- **Seamless both ways.** The rightmost column must continue into the leftmost column, and the
+  bottom row into the top row, as if the image were printed on a cylinder in both directions.
+- **No border. No frame. No vignette. No dark edge.** This is the single most common failure.
+  Every texture you sent has a darker rim, which is why the board looks like it is made of
+  bathroom tiles.
+- **Nothing centred.** A box, vent, drain or tag placed in the middle of the tile becomes a
+  regular grid of boxes the moment it repeats. If you want one, it goes in a *separate accent
+  file* (section 4.3).
+- **No baked lighting.** No gradient, no top-left highlight, no drop shadow under anything. The
+  engine lights the surface and will add its own shadow.
+- **Feature size: between 4 px and 21 px** — never larger than a third of the tile. Below 4 px
+  a feature vanishes on screen; above 21 px it reads as a repeating motif.
+- **Draw the material at true scale.** At 32 px per metre: a house brick is 20 cm long, so
+  **6–7 px wide and 3 px tall**. A paving slab at 50 cm is **16 px**. A floorboard at 15 cm is
+  **5 px**. Getting this wrong is what made the floor look like a mosaic — your tiles contained
+  2 × 2 groups of slabs, so every 2-metre square showed four of them.
+
+### 4.2 The test before you send
+
+Paste the tile into a 3 × 3 grid in any image editor and look at it from arm's length.
+
+- See a grid? The edges do not match, or there is a border.
+- See diagonal stripes or a houndstooth? There is a large low-frequency blob in the tile. This
+  is exactly what `plain.png` does today.
+- See the same spot repeating? Something is centred or too large.
+- Can you tell where one tile ends? It is not seamless yet.
+
+A good tile looks like an *uninterrupted surface* with no rhythm in it at all.
+
+Send me the file and I will measure the edge mismatch directly. A seamless tile scores under 5.
+Your marble scored **44** and your water **38**; plain, wall and bridge were fine at 2–6.
+
+### 4.3 Clean bases and sparse accents — your 50-metre wall
+
+This is exactly the system you described, and it is now how the game works.
+
+A **base tile** is the material and nothing else. `brickwall.png` is bricks. Not bricks with a
+tag, not bricks with a vent, not bricks with an arch of shadow across the top — *bricks*.
+
+An **accent tile** is one variation on that base, drawn as its own file, sharing the base's
+colour and brick alignment so it sits in the run without a jolt:
 
 ```
-          160 px
-  +-------------------+  y=0
-  |                   |
-  |        ###        |
-  |       #####       |
-  |        ###        |     128 px
-  |      --###--      |
-  |       #/ \#       |
-  |       /   \       |
-  +--------- ● -------+  y=120   ← baseline: the ground under the feet
-  |                   |  y=128
-  +-------------------+
-            ↑
-          x=80  anchor: the figure's centre, left to right
+brickwall.png          the clean wall                        used ~85% of the time
+brickwall-v2.png       a graffiti tag across it
+brickwall-v3.png       a vent, a drainpipe, a boarded window
 ```
 
-- **Anchor x = 80**, **baseline y = 120.** Body centred on the anchor, not the weapon.
-- The cell is **wider than it is tall on purpose** — a rifle held across the body, a swung blade
-  and a sprawled body all need width. A standing figure uses maybe 60 of the 160.
-- The figure stands about **95–115 px** of the 128. The 8 px under the baseline is for dust, a
-  shadow of your own if you want one, the hem of a coat.
+The engine now places the clean base most of the time and sprinkles the accents at roughly
+**15%**, tunable with `prop_accent_chance`. Over a 25-square wall you get a clean brick run
+with three or four tagged blocks — which is what you asked for.
 
-### 2.2 Your current sheets are already rows 0–5 of this
+> **What went wrong before:** the three brickwall variants were each a complete composition with
+> something centred in it, and the engine picked between them with equal probability. So a wall
+> was one third clean, one third box, one third vent — a different picture every 2 metres. The
+> graffiti was also painted *into* the brick, so clean brick with sparse tags was impossible.
 
-The three sheets you gave me are 320 × 384: four columns of 80 × 64, six rows, baseline at y=60.
-**Double every one of those numbers and you get this spec exactly** — 640 × 768, cells 160 × 128,
-baseline 120. The row order is unchanged too.
+Accents to draw, in the order they are worth having: **graffiti tag**, **damp stain / water
+streak**, **cracks and a missing brick**, **bolted vent or grate**, **torn poster**,
+**scorch mark**.
 
-So there are three honest ways to do the field sheet, and the cheap one is real:
+### 4.4 Walls need a side as well as a top
 
-1. **Do nothing.** The board keeps using the 320 × 384 sheets. Prone, down and dead keep looking
-   wrong (section 2.4), but nothing breaks.
-2. **Upscale 2× and append.** Nearest-neighbour your existing sheet to 640 × 768, then paint rows
-   6, 7 and 8 under it. You get the new states at today's detail level.
-3. **Redraw at 160 × 128.** Twice the pixels on the board, and the new states.
+The engine builds raised terrain as boxes. Until now it painted the *floor* texture on the
+vertical faces, stretched to the full height — which is why the buildings in the alley read as
+sloped ground rather than walls.
 
-### 2.3 The rows
+You can now supply a second file per terrain kind:
 
-Front and back views, as now; the game mirrors the front view for the two side facings, so there
-are only ever two views to draw.
+```
+assets/terrain/wall.png           the TOP    (what you walk on / the roof)
+assets/terrain/wall-side.png      the SIDE   (the vertical face, optional)
+```
+
+- Same 64 × 64, same rules, but it must tile **left-to-right and top-to-bottom**, because tall
+  walls stack it vertically — one copy per metre of height.
+- Draw it **darker than the top** (the 22–36 band). A vertical face catches less light.
+- Course lines run **horizontally**. This is what sells height.
+- If you do not supply one, the engine tiles the top texture down the face instead of
+  stretching it. Better than today, but a real side texture is much better.
+
+Worth having sides for: `wall` (buildings), `bridge` (the catwalk's underside), `plain` and
+`marble` (the cut edge where ground steps up).
+
+---
+
+## 5. Field sheets — the board figures
+
+**The cell changes from 160 × 128 to 80 × 80.** This is the resize that matters, and it is the
+change that will make the operatives readable.
+
+### 5.1 The cell
+
+| | v1 (old) | **v2 (draw this)** |
+|---|---|---|
+| cell | 160 × 128 | **80 × 80** |
+| figure height | ~110 px | **56–64 px** |
+| baseline (soles) | 120 | **72** |
+| columns | 4 | **4** |
+| full 9-row sheet | 640 × 1152 | **320 × 720** |
+
+- **Baseline at y = 72** inside each cell: the soles sit on that line, and the 8 px below it are
+  for a trailing foot.
+- **56–64 px of figure**, leaving roughly 10 px of headroom for a raised weapon or an antenna.
+- **80 px of width** is generous on purpose — a levelled rifle needs it.
+- Transparent background. No ground shadow baked in; the engine draws one.
+
+At this size a head is about 8 px and an eye is one pixel. Do not fight that — it is the look.
+Readability comes from **silhouette and value**, not features: a distinct outline, a clear
+weapon shape, and a bright figure against a dark floor.
+
+### 5.2 The rows — unchanged from v1
+
+Nine rows, four columns, front and back views. The game mirrors the front view for the two side
+facings, so you only ever draw two views.
 
 | Row | What | Required | If you leave it out |
 |---|---|---|---|
-| **0** | **front idle** — standing, facing the camera. Loops. | **required** | — |
-| **1** | **front walk** — the walk cycle | **required** | row 0, held |
+| **0** | **front idle** — standing, facing camera. Loops. | **required** | — |
+| **1** | **front walk** | **required** | row 0, held |
 | 2 | front fire | recommended | row 0 |
-| **3** | **back idle** — standing, seen from behind | **required** | row 0 (their face on the wrong side: legible, wrong) |
+| **3** | **back idle** | **required** | row 0 (face on the wrong side) |
 | **4** | **back walk** | **required** | row 3, held |
 | 5 | back fire | recommended | row 3 |
-| 6 | **hit** — flinch where they stand, either view | optional | row 0 / 3 under the white flash the game already draws |
-| 7 | **down** — knocked out or dead, on the ground | optional | row 0 / 3 tinted maroon and tipped over |
-| 8 | **prone** — lying flat on purpose, can still get up | optional | row 7 |
+| 6 | **hit** — flinch in place, either view | optional | row 0 / 3 under the white flash |
+| 7 | **down** — knocked out or dead, on the ground | optional | row 0 / 3 tinted maroon, tipped over |
+| 8 | **prone** — lying flat deliberately, can still get up | optional | row 7 |
 
-Rows 0–5 are the layout you already drew. **6, 7 and 8 are the new ones**, and they are the
-answer to the hole you spotted.
+Rows 7 and 8 need no front/back pair — a body on the floor reads the same from either side.
 
-Rows 7 and 8 need **no front/back pair**. A body on the floor reads the same from either side at
-this size, so one row covers both views and the game stops mirroring.
+A 4-row sheet (320 × 320) is valid and gives idle and walk both ways. Six rows is 320 × 480.
+Nine rows is 320 × 720.
 
-A four-row file (640 × 512) is valid and gives you idle and walk in both views. A six-row file
-(640 × 768) matches what you have. Nine rows is 640 × 1152.
+**Down, out and dead share row 7.** The game separates them itself: down is the body, dead is
+the same body fading, and a Mortally Wounded operative gets the body plus the scarlet wound
+ring. Draw it as a loop that can sit on screen for minutes — a slow breath, a sparking
+cyberarm, or a dead still frame. All three read fine; a frantic loop does not.
 
-### 2.4 Why rows 6–8 matter: what the board does today
+### 5.3 Brightness, specifically
 
-These are real defects, not polish. The state exists in the rules and in the cover system; the
-sprite simply does not know about it.
+Median **100–140**, which is roughly *twice* what you sent. Practically:
 
-| State | Where it comes from | What the board shows **today** | With the row |
-|---|---|---|---|
-| took damage | any hit that gets through SP | a white flash over the standing sprite | row 6 |
-| **Prone** | thrown out of a grapple, Sleep ammo, knocked down | **stands bolt upright** — and the cover system is meanwhile treating them as 0.5 m tall, so people shoot *over* a figure that is drawn standing | row 8 |
-| **Unconscious / out** | choked out, stunned to 1 HP, Sleep ammo | **stands bolt upright**, tinted dark red | row 7 |
-| **Dead** | a failed death save | **stands bolt upright** and fades away over about a second and a half | row 7, then fades |
-
-The prone one is the worst of the three: the game is making a correct ruling that the picture
-flatly contradicts.
-
-### 2.5 Down, out and dead share one row
-
-Do not draw three. The game separates them itself — **down** is the body as you drew it,
-**dead** is the same body fading out, and a **Mortally Wounded** operative who is still taking
-death saves gets the body plus the scarlet wound ring it already draws. One good "on the ground"
-row covers all of it.
-
-Draw it as a **loop that can sit there for several minutes of real time**: a fight often ends with
-two bodies on the floor and the survivors still manoeuvring. A slow breath, a sparking cyberarm, a
-twitch — or a dead still frame. All three read fine; a frantic loop does not.
+- Mid-tones on cloth and armour around `#6b7280`, not `#2b2f36`.
+- Keep a **1–2 px bright rim** on the lit side — at 56 px tall this is most of what separates a
+  figure from the floor.
+- Reserve 200+ values for chrome, visors, muzzle flash and cyberlimb glow, in small areas.
+- Drbo is the extreme case at median 17 — essentially a silhouette. It needs the most work.
 
 ---
 
-## 3. The combat cut-in
+## 6. Cut-in sheets — **no change**
 
-### 3.1 What it looks like on screen
+The cut-in is the one place the art is *magnified* (about 2.5×), so the big cells are correct
+and these sheets are fine as they are. Keep drawing them exactly as v1 specified.
 
-The HUD is **1280 × 720**. When a shot resolves it splits down the middle:
+- **160 × 200 cells, 4 columns.** Figure fills the cell; feet at y = 190.
+- Everything faces **right**; the game mirrors the defender.
+- `<id>-attack.png` — 4 rows: **fire, melee, autofire, stance** (640 × 800).
+- `<id>-hit.png` — 6 rows: **brace, hit, armour held, critical, dropped, out** (640 × 1200).
+  You have been shipping 5 rows; the sixth (`out`) is still optional and falls back to
+  `dropped`.
 
-```
-+--------------------------------+--------------------------------+
-|                                |                                |
-|   ATTACKER                     |                      DEFENDER   |
-|   640 × 720                    |                    640 × 720    |
-|                                |                                |
-|   attack cell 160×200          |   hit cell 160×200             |
-|   at ×3 = 480 × 600            |   at ×3 = 480 × 600            |
-|   AS YOU DREW IT               |   MIRRORED                     |
-|                                |                                |
-+--------------------------------+--------------------------------+
-|  Maltine II   14 + 1d10(9) = 23  vs DV 20   ·   3d6 = 11 − SP13 |
-+--------------------------------+--------------------------------+
-```
-
-**Each cell shows at 3×: 160 × 200 of art becomes 480 × 600 real pixels.** One drawn pixel is a
-3 × 3 block — about twice the chunk of the field sprites, which is the point of a cut-in.
-
-### 3.2 Draw everything facing RIGHT
-
-Both figures, in both cut-in sheets. The attacker is drawn as you made it; **the defender is
-flipped horizontally by the game**, so the two always end up facing each other and you draw one
-facing direction instead of two.
-
-The catch: nothing in a cut-in cell may carry *information* that breaks when mirrored — text, a
-letter on a shoulder, a holster that has to stay on one hip. Asymmetry in the silhouette is good.
-
-### 3.3 The cell
-
-```
-      160 px
-  +-----------+  y=0
-  |     #     |
-  |    ###    |
-  |   #####   |     200 px
-  |    ###    |
-  |   #/ \#   |
-  |   /   \   |
-  +--- ● -----+  y=190   ← baseline
-  +-----------+  y=200
-        ↑
-      x=80
-```
-
-- **Anchor x = 80**, **baseline y = 190.** The 10 px below takes a shell casing, a spent mag, dust.
-- The figure fills about **150–175 px** of the 200. Smaller and it floats; taller and the banner
-  crops the head.
-- **A frame may break the baseline** — recoil lifting the heels, a lunge, a body hitting the
-  floor. The anchor is where the pose is measured from, not a cage.
-
-### 3.4 `<id>-attack.png`
-
-| Row | What | Required | If you leave it out |
-|---|---|---|---|
-| **0** | **fire** — the shot or the main strike. Recoil, muzzle flash, the lot. | **required** | — |
-| 1 | melee — blade, fist, Wolvers, rifle butt | optional | row 0 |
-| 2 | autofire — a burst, built to loop tight | optional | row 0 at double speed |
-| 3 | **stance** — a held aiming pose that loops while the forecast is up and while the defender braces | recommended | row 0 frame 0, held still |
-
-A one-row file is 640 × 200 and is a complete attack sheet.
-
-**Row 3 is the standing half of the cut-in** and it is worth the four cells: without it the
-attacker is a frozen frame for the half-second the defender spends bracing. It is the only looping
-row in the file.
-
-**Timing.** 7 frames a second by default, so four frames is a bit over half a second. Draw row 0
-as *one shot*, not a loop: wind-up, discharge, recovery. Row 2 is the exception — that one loops.
-
-### 3.5 `<id>-hit.png` — including the knockout
-
-| Row | What | Required | If you leave it out |
-|---|---|---|---|
-| **0** | **brace** — standing, weapon up, the half-second before it lands. **Loops.** | **required** | — |
-| **1** | **hit** — damage got through the armour. Flinch, stagger, blood. | **required** | row 0 |
-| 2 | **armour held** — it connected, SP ate all of it. Sparks off the plate, no wound. | recommended | row 1 |
-| 3 | **critical** — a Critical Injury landed, +5 straight to HP past the armour | recommended | row 1 |
-| **4** | **dropped** — the hit that takes them out. Knees, fall, **ending flat on the ground.** | **required for knockouts** | row 1, held and tinted |
-| 5 | **out** — the body on the ground, a slow loop | optional | row 4's last frame, held |
-
-A three-row file (640 × 600 — brace, hit, dropped) is the minimum that covers a whole firefight
-from first shot to last body.
-
-**Row 4 is the one you said was missing, and it has a hard rule: the last frame has to work as a
-still.** When an operative goes down the cut-in ends on that frame and the board takes over, so
-frame 3 of a 4-frame drop is the pose that holds. Do not end the row mid-fall.
-
-**Row 5 is optional because row 4's last frame already covers it.** Draw it only if you want the
-body to keep moving — chrome arcing, a slow breath — under the "unconscious for a minute" that
-RED hands out for a choke or Sleep ammo.
-
-**Rows 2 and 3 are the two worth drawing next**, because the game already knows the difference and
-has no way to show it. **Armour held** happens constantly — SP 11 to 13 against 2d6 means most
-shots bounce. **Critical** is RED's loudest moment and currently reads as a number in a log.
-
-### 3.6 Which row plays when
-
-The mapping from what actually happens at the table to what you drew. This is also the list of
-every case the cut-in has to cover, so it is the list to check your rows against.
-
-| What happened | attacker row | defender row |
-|---|---|---|
-| the shot misses | fire | brace, held through |
-| hits, SP absorbs all of it | fire | armour held → hit |
-| hits, damage to HP, still standing | fire | hit |
-| two or more damage dice show 6 → Critical Injury | fire | critical → hit |
-| HP drops below 1 → Mortally Wounded | fire | **dropped** |
-| a death save fails → Dead | fire | **dropped**, then the board fades them |
-| choked, stunned or Sleep ammo → Unconscious at 1 HP | fire | **dropped** → out |
-| autofire burst | autofire → fire | hit, once for the burst |
-| melee or a cyberlimb weapon | melee → fire | hit |
-| thrown out of a grapple | melee → fire | dropped, and the board shows **prone** after |
-| the weapon jams on a natural 1 (Poor quality) | fire frame 0, held | brace |
-
-Two things to read off that table: **fire** and **brace** carry the whole thing on their own, and
-**dropped** is the single row that turns a knockout from a log line into a moment.
-
-### 3.7 What the cut-in will not do
-
-Said now so you do not draw for it:
-
-- **No weapon-specific art.** The fire row plays for a Malorian and for a flamethrower alike.
-  Draw a generic sidearm or rifle for that chassis, or keep it a silhouette with a muzzle.
-- **No cyberware shown.** Three cyberarms look like none. The chassis is the whole identity.
-- **No facing, elevation or cover in the panel.** The cut-in is a close-up; the board behind it
-  keeps all of that.
-- **No background.** The game draws a dark gradient and the team colour behind your figure.
+These are the sheets that look best in the game today. Whatever you did on them, keep doing.
 
 ---
 
-## 4. Rules for every sheet
+## 7. Prop skins
 
-**Format.** PNG, RGBA 32-bit, not interlaced. PNG-8 with a palette is fine and much smaller — use
-it where the art allows.
+Unchanged in layout, changed in philosophy.
 
-**Hard-edged transparency.** Everything is drawn nearest-neighbour with smoothing off, because
-that is what makes the PS1 look. A feathered, anti-aliased edge turns into a ring of grey
-half-pixels. Alpha should be **0 or 255 on the silhouette**. Partial alpha *inside* the figure — a
-visor, muzzle smoke, a neon glow — is fine and will look right.
-
-**No background.** Not black, not a colour key, not a checkerboard. Transparent.
-
-**No baked shadow.** The game draws the floor and the shadow under the figure.
-
-**No baked frame, border, panel or caption.** The HUD draws all of that around the art.
-
-**One cell, one pose. Nothing crosses a cell boundary.** A rifle, a blade arc or a muzzle flash
-may run to the edge of its own cell; it must not bleed into the next.
-
-**Every row in a file has the same number of frames.** Blank cells at the end of a short row are
-fine — a 2-frame idle in a 4-column sheet just leaves two empty.
-
-**No emoji, and nothing traceable to Vandal Hearts, Cyberpunk 2077 or R. Talsorian.** That is an
-Avoid line in the brief: the rules come from your spec, the art has to be yours.
-
-**The palette**, if you want the art to sit inside the HUD rather than on top of it:
+**File: 128 × 128, four 64 × 64 cells, RGBA.**
 
 ```
-background   #07080b      panel edge   #2b3340
-ink          #e6ebf2      dim          #8d99a9      faint   #5a6572
-scarlet      #ff2b4a      cobalt       #2b6bff
-green        #39ff88      gold         #d9b96a      warn    #ffb020
-concrete     #4a4e56
++----------------+----------------+
+|  FACE          |  SIDE          |   top-left  = face (the wide front)
+|  (0,0)         |  (64,0)        |   top-right = side (the narrow end)
++----------------+----------------+
+|  TOP           |  WRECKED       |   bottom-left  = top (seen from above)
+|  (0,64)        |  (64,64)       |   bottom-right = destroyed
++----------------+----------------+
 ```
 
-Scarlet and cobalt are the two team colours and the two point lights in the room — a red rim from
-one side and a blue rim from the other is the house look. A sheet that ignores it still works.
+- Props sit in the **55–85** band — above the floor, below the characters.
+- **Wall-type props** (`brickwall`, `graffitiwall`, `corrugated`, `secwall`, `bulkhead`,
+  `chainlink`) are the ones that repeat in runs. Their **face cell must tile left-to-right**
+  with itself, and follow every rule in section 4: no top shadow, no icicle fringe, no centred
+  motif. They are the files that most need redrawing.
+- **Object props** (dumpster, barrel, crate, AC unit, vending machine) are single objects and do
+  *not* need to tile. Draw them as objects. These came out well.
+- `wrecked` is the same object destroyed — the engine squashes it and swaps the cell.
 
 ---
 
-## 5. When a sheet or a row is missing
+> **The list of what to draw now lives in `asset-requests.md`** - 100 props and 50 textures
+> for a control room, a night club and an abandoned factory, every one already registered in
+> the game and placeable today. This guide stays the *how*; that file is the *what*.
 
-Nothing goes blank and nothing crashes. Every fallback is in the tables above, and **the game says
-on screen which one it took**:
+## 8. What to send, in priority order
 
-```
-no cut-in sheet for maltine — board sheet in use
-shane-hit.png has 2 rows — "dropped" falling back to "hit"
-```
+The board is mostly floor and wall, so fixing those two changes the most for the least drawing.
 
-A fallback that keeps quiet is worse than no fallback, because you cannot tell a missing row from
-a row you drew badly. So it will not keep quiet.
-
----
-
-## 6. Prop skins
-
-### 6.1 What a prop is
-
-Props are the cover pieces you place in the room editor. They are real 3D shapes, not billboards,
-because the cover system casts rays at their true height — so a skin is a **texture on the shape**,
-not a picture of the prop.
-
-Their real dimensions, in world units where **1 unit = 2 metres**:
-
-| Kind | Shape | W × H × D | Height | Material / cover HP | Blocks line of sight |
-|---|---|---|---|---|---|
-| `crate` | box | 0.72 × 0.55 × 0.72 | 1.1 m | Wood, 5 HP | no |
-| `barrier` | box | 0.92 × 0.60 × 0.42 | 1.2 m | Concrete, 10 HP | no |
-| `pillar` | cylinder r 0.30 | 1.80 tall | 3.6 m | Stone, 40 HP | **yes** |
-| `server` | box | 0.70 × 1.30 × 0.50 | 2.6 m | Steel, 25 HP | **yes** |
-| `glass` | box | 0.90 × 1.20 × 0.14 | 2.4 m | Bulletproof Glass, 15 HP | no |
-| `barrel` | cylinder r 0.30 | 0.70 tall | 1.4 m | Steel, 25 HP | no |
-
-The shapes are not changing. A skin dresses the shape it is given.
-
-### 6.2 The file
-
-**`assets/props/prop-<kind>.png`, 128 × 128, four 64 × 64 cells:**
-
-```
-  +---------+---------+
-  |  FACE   |  SIDE   |   FACE  the wide face (a box's front and back;
-  |         |         |         a cylinder's whole wrap, all the way round)
-  +---------+---------+   SIDE  the narrow face (a box's left and right;
-  |   TOP   | WRECKED |         on a cylinder, ignored)
-  |         |         |   TOP   seen from above — the camera tilts, you see these
-  +---------+---------+ WRECKED the face again, shot to pieces
-       128 × 128
-```
-
-**A 64 × 64 single-cell file also works** — that one cell covers every face, the top and the
-wreck, with the game darkening the wreck. Start there if you want six props in the room tonight.
-
-**The game stretches each cell onto the shape.** A crate is nearly square and comes through
-honest; a server rack is 0.7 wide by 1.3 tall, so its face is squashed to half width. Either
-ignore it, or pre-distort — draw the server's face stretched *wide* so it lands right. The ratio
-for each kind is W ÷ H from the table.
-
-**The WRECKED cell** shows when cover HP reaches 0. Right now the prop simply vanishes, which is
-the weakest moment in the room. Burst, holed, scorched, collapsed — whatever says "that is not
-cover any more" at a glance.
-
-**`prop-glass` keeps its alpha.** The glass screen is drawn transparent and stays transparent; the
-alpha in its face cell is the control. Crazing, an etched corporate logo, a dead HUD overlay —
-those read beautifully through a transparent panel.
-
-### 6.3 What the cyberpunk versions could be
-
-Not instructions — just what each slot wants, since the names are generic:
-
-| Kind | Reads as | Could be |
-|---|---|---|
-| `crate` | low, soft, knock-it-over cover | a stencilled corp shipping crate, stacked ration cases |
-| `barrier` | waist-high, hard, deliberate | a crash barrier in hazard chevrons, a riot block |
-| `pillar` | floor to ceiling, unbreakable | a cable-wrapped column, a neon-ringed support |
-| `server` | tall, blocks sight, worth money | a rack of blinking LEDs, a cooling tower, an ICE node |
-| `glass` | tall, see-through, shatters | a cracked ad panel, a sliding partition, a holo-booth wall |
-| `barrel` | low, round, obviously volatile | a fuel drum, a coolant cylinder, a chem canister |
-
-### 6.4 New prop kinds
-
-Cheap and welcome. A new kind needs four things and nothing else: a name, which RED cover material
-it is made of (that sets its HP), how tall in metres, and whether it blocks line of sight. Send
-`prop-<newkind>.png` with those four and it joins the editor's brush list.
-
-### 6.5 Terrain, if you want it later
-
-The six floor types — plain, rubble, water, wall, bridge, marble — are drawn by code: a flat
-colour under a Bayer dither. They can take skins the same way: **`assets/terrain/<kind>.png`,
-64 × 64, and it must tile seamlessly** in both directions, because one image repeats across the
-whole floor. Separate job, not part of what you asked for; here so you know the door is open.
+1. **The six floor tops** — `plain`, `rubble`, `marble`, `wall`, `bridge`, `water`, to section 4.
+   Biggest single improvement.
+2. **`wall-side.png`** — makes the alley's buildings read as buildings.
+3. **The wall-type prop faces** — clean bases, tiling left-to-right.
+4. **Field sheets at 80 × 80**, brightness first. Start with one chassis so we can check it on
+   the board before you redo all six.
+5. Accent tiles — graffiti, stains, cracks, vents.
 
 ---
 
-## 7. What goes in `config.js`
+## 9. Prompting Gemini
 
-Every number here is a live tuning value, read on the fly and reachable from the tweak panel,
-same as the rest of the game.
+Two things it gets wrong by default: it frames and vignettes everything, and it drifts bright.
+Say so explicitly.
 
-| Name | Default | What it does |
-|---|---|---|
-| `field_cell_w` | 160 | field-sheet cell width |
-| `field_cell_h` | 128 | field-sheet cell height |
-| `field_baseline` | 120 | where the feet sit in a field cell |
-| `field_down_tilt` | 1 | 1 tips a downed figure over when it has no row 7; 0 leaves it upright |
-| `cutin_enabled` | 1 | 0 switches the split off and the game plays as it does today |
-| `cutin_cell_w` | 160 | cut-in cell width |
-| `cutin_cell_h` | 200 | cut-in cell height |
-| `cutin_baseline` | 190 | where the feet sit in a cut-in cell |
-| `cutin_scale` | 3 | screen pixels per drawn pixel; 2 and 4 also look right |
-| `cutin_fps` | 7 | frames a second, matching the board sprites |
-| `cutin_brace_s` | 0.5 | how long brace and stance run before the shot |
-| `cutin_hold_s` | 1.1 | how long the panel stays after the dice land |
-| `cutin_drop_s` | 1.6 | how long the dropped row holds when someone goes down — longer than a normal hit |
-| `cutin_min_damage` | 0 | skip the cut-in below this much damage, so grazes stop interrupting |
-| `cutin_split_angle` | 0 | 0 is a straight vertical split; above 0 slants it |
-| `prop_skins` | 1 | 0 goes back to the flat coloured shapes |
+**For a floor tile:**
 
-**The six cell values are the escape hatch.** If 160 × 128 or 160 × 200 turns out wrong once you
-are drawing — too cramped, too much air, the wrong aspect for your figures — tell me the size you
-want and those move. Nothing else changes, because columns and rows are measured from the file.
+> A seamless tileable 64x64 pixel art texture of wet cracked concrete, PS1 era, top-down view.
+> Dark and muted: base colour #262a31, overall brightness low, median around 40 of 255. The
+> pattern must tile seamlessly on all four edges with no visible seam. NO border, NO frame, NO
+> vignette, NO dark edges, NO drop shadow, NO lighting gradient, NO highlight. Flat even
+> lighting across the whole image. No single feature larger than 20 pixels. No object in the
+> centre. Fine even detail only. Scale: the image covers 2 metres of ground.
 
-Any key skips a running cut-in; `cutin_enabled 0` turns it off for good.
+**For a wall side:**
 
----
+> A seamless tileable 64x64 pixel art texture of a dirty brick wall seen straight on, PS1 era.
+> Bricks are 6 pixels wide and 3 pixels tall in horizontal courses. Base colour #1d2025, very
+> dark, median brightness around 30 of 255. Tiles seamlessly left-to-right and top-to-bottom.
+> NO border, NO frame, NO vignette, NO shadow at the top edge, NO graffiti, NO vents, NO pipes,
+> NO windows, NO objects of any kind — plain brick only. Flat even lighting.
 
-## 8. When the files are ready
+**For a graffiti accent:**
 
-Hand them over and say they are there. Then:
+> The same dirty brick wall texture as before, with a single cyberpunk graffiti tag in magenta
+> and cyan spray paint across it. Keep the identical brick colour, brick size and course
+> alignment as the plain version. Still tiles left-to-right. NO border, NO frame, NO shadow at
+> the top edge.
 
-1. I file and rename them into `assets/` as section 1 lays out, and move your three current
-   sheets into `legacy/` where they stay as the fallback.
-2. I re-bake `assets/sprites.js`. The game runs from a double-click on `index.html`, and a page
-   opened from a file cannot load a PNG off disk into a WebGL texture — so every sheet is baked
-   into a base64 data URL. **The PNGs stay the editable source**; `sprites.js` is generated and
-   must never be hand-edited. Any sheet you change has to be re-baked: one command, one second.
-3. I add an entry per file to `assets/provenance.yaml`. Tell me if any came out of an image
-   generator and which one — that goes in the record.
-4. I build it, run it, and screenshot it for you.
+**For a field sheet:**
 
-**Partial deliveries are better than waiting.** One chassis' attack and hit sheets are enough for
-me to build the whole split camera and show it working; the other two fall back to their board
-sheets with the notice from section 5. One `prop-crate.png` proves the prop pipeline. One
-`<id>-field.png` with rows 7 and 8 fixes prone and down for that chassis alone.
+> A 320x720 pixel art sprite sheet, 4 columns by 9 rows, each cell 80x80 pixels, transparent
+> background. A cyberpunk mercenary, 60 pixels tall, feet resting on y=72 within each cell.
+> PS1 era low-resolution pixel art. The character is BRIGHTLY lit against darkness — mid-tones
+> around #6b7280, bright rim light on one side, chrome highlights near white. Readable
+> silhouette. No ground shadow, no background, no frame, no text, no labels.
 
-### Size budget
-
-`sprites.js` is 230 KB today for the three board sheets, and base64 adds a third on top of
-whatever a file weighs. Aim for **under 150 KB per cut-in sheet** and **under 250 KB per field
-sheet** on disk. At these sizes with flat cyberpunk colour that is easy; it gets tight if the art
-is painterly with gradients everywhere. If a sheet comes in much heavier I will say so and suggest
-a PNG-8 palette pass, which usually costs nothing visible at this chunk size.
+The phrase that matters most is **"NO border, NO frame, NO vignette"**. Without it you get a
+framed picture of a texture, which is what happened last time.
 
 ---
 
-## 9. Checklist before you send
+## 10. Checklist before you send
 
-- [ ] PNG, RGBA, transparent background, no baked shadow, no baked frame
-- [ ] Silhouette edges hard — alpha 0 or 255, no feathering
-- [ ] Cut-in figures all face **right**; nothing in a cut-in cell reads wrong mirrored
-- [ ] Field cells 160 × 128, figure centred on x=80, feet on y=120
-- [ ] Cut-in cells 160 × 200, figure centred on x=80, feet on y=190
-- [ ] File width an exact multiple of the cell width; height an exact multiple of the cell height
-- [ ] Every row in a file has the same number of frames
-- [ ] Field rows in order: front idle, front walk, front fire, back idle, back walk, back fire,
-      then hit, down, prone
-- [ ] Hit-sheet rows in order: brace, hit, armour held, critical, **dropped**, out
-- [ ] **The last frame of `dropped` works as a still** — it is the pose that holds
-- [ ] `brace`, `stance`, `out` and both idles **loop**; `fire`, `hit` and `dropped` do not
-- [ ] Prop skins 128 × 128, or 64 × 64 for the quick version
-- [ ] Named `<id>-field.png`, `<id>-attack.png`, `<id>-hit.png`, `prop-<kind>.png`, with the ids
-      spelled `ironclad`, `maltine`, `shane`
-- [ ] You can tell me where each file came from, for the provenance record
+- [ ] Correct pixel dimensions (64 × 64 tiles, 80 × 80 field cells, 160 × 200 cut-in cells)
+- [ ] No border, frame, vignette or dark edge anywhere
+- [ ] 3 × 3 preview shows no grid, no stripes, no repeating spot
+- [ ] Nothing centred in a tile; nothing larger than a third of it
+- [ ] No baked lighting, gradient or drop shadow
+- [ ] Floors 30–45, walls 22–36, props 55–85, characters 100–140
+- [ ] Each terrain is a visibly different colour from the other five
+- [ ] Base tiles are the plain material only; variations are separate files
+- [ ] Transparent background on sheets and props; opaque on terrain
+- [ ] No watermark — check the bottom of every cell
+
+Send them into `references/` as before and I will measure brightness and edge seams on every
+file, tell you which ones fail and by how much, then bake and wire them up.
+
+---
+
+## 11. What changed in the engine for this
+
+So the guide is honest about what is on the other side:
+
+1. **Mipmaps on terrain textures**, with nearest-neighbour magnification. Point-sampling a
+   64 px texture into 12 screen pixels was generating most of the static. Sprites and props get
+   smoothed minification without mipmaps, because they are atlases and mipmaps would bleed
+   between cells.
+2. **Terrain sides are their own surface.** Tiles are grouped by kind *and* elevation, so a
+   vertical face tiles its texture once per metre of height instead of stretching one copy over
+   the whole wall. `<kind>-side.png` is used when present.
+3. **Weighted prop variants** — the clean base at ~85%, accents sprinkled, via
+   `prop_accent_chance`.
+4. **Taller elevation.** A step was 0.45 world units, so a three-level building stood 2.7 m —
+   shorter than two people. Raised so buildings read as buildings.
+5. **`terrain_skin_gain` back to 1.0** and the lights normalised, so the art is not silently
+   brightened and what you draw is what you get.

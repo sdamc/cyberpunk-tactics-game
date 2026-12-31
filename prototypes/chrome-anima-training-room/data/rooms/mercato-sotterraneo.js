@@ -32,7 +32,10 @@ GAME_LIBRARY.room({
     }
 
     // market stalls: crates and barriers in pairs, mirrored across the channel
-    const stalls = [[5, 5], [10, 4], [16, 5], [21, 4], [8, 8], [19, 8]];
+    // The stall at x=21 used to sit on a deployment square on both walkways, so each side
+    // silently started a man down - the engine skips a blocked start. Moved clear of the
+    // x = 6, 9, 12, 15, 18, 21 deployment columns. Found by tools/checkroom.js.
+    const stalls = [[5, 5], [10, 4], [16, 5], [22, 4], [8, 8], [19, 8]];
     for (const [x, y] of stalls) {
       m.prop(x, y, 'crate');
       m.prop(x + 1, y, 'barrier');

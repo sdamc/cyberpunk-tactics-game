@@ -54,6 +54,16 @@ GAME_LIBRARY.room({
     // pillars holding the overpass up, inside the plate
     for (const [x, y] of [[9, 12], [18, 15]]) m.prop(x, y, 'pillar');
 
+    // ---- the same market as a Subdomain of the Meta ---------------------------------
+    // One Node in each side's corner and two over the water, so the bridges are worth as
+    // much in here as they are in a firefight.
+    m.node(4, 9, 'file', 8);                          // side B's corner
+    m.node(23, 9, 'control', 8, 'Synapse Jolt');
+    m.node(4, 18, 'control', 8);
+    m.node(23, 18, 'file', 8);                        // side A's corner
+    m.node(9, 12, 'core', 12);                        // on the water line: nobody owns it cheaply
+    m.node(18, 15, 'gate', 10, 'Filter Shredder');
+
     // deployment: A along the south walkway, B along the north
     for (let x = 6; x <= 21; x += 3) {
       m.start(0, x, 23);

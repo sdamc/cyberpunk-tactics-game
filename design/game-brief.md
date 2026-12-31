@@ -296,3 +296,91 @@ No difficulty curve — the trouble is whatever you place on the board. A practi
 > walkways since the room was written. The engine skips a blocked start without complaint, so
 > every practice there had quietly been five a side instead of six. Nobody would have seen it;
 > the setup screen says "6 / 6 starts" either way.
+
+## Iteration 17 - the Meta
+
+The netrunning room rebuilt to `.claude/docs/chrome-anima-netrunning.md`. A separate room
+with no tie to the tactical board: the netrunners are at their desks, and where their bodies
+are is not this game's business.
+
+**The door.** ROP authenticates on a live human brain wave, so Humanity is the gatekeeper and
+not Interface. HUM 30+ is Verified Human; 20-29 is Dissociative Drift, -2 on every Interface
+check and +2 for patrols to spot you; under 20 ROP refuses the signature. The lockout is OFF
+by default (`net_humanity_gate`) because this is a sandbox - the -2 still lands either way,
+and the band is always on screen. Every point of Humanity burned on chrome walks a netrunner
+toward the door, which is what makes the cyberware shop a real decision for them.
+
+**The opposition.** No AI can hold an ROP signature, so Black ICE and the three Demons are
+gone from the game. What is left is two things. People: SysAdmins on shift, built as ordinary
+operatives on the roster, so the only thing that makes one a SysAdmin is which side you put
+them on. And five illegal Neural Traps - Synapse Jolt, Filter Shredder, Cortex Burn,
+Neuro-Spike, Lock-Cage - which are hardware, not hunters: they take no turn, roll no
+initiative, and fire exactly once, when a failed Scanner sweep or a booby-trapped File or Gate
+trips them. An Unsafe Jack Out sets off every armed one behind you at once.
+
+**The deck.** Bought on a new DECK tab of the operative and kept with them. Quality buys
+Option Slots (Poor 5, Standard 7, Excellent 9, plus a Cyberarm Cyberdeck or a Bodyweight Suit),
+and Amplifiers and Hardware share them. Seven Attackers were added - Hellbolt, Vrizzbolt,
+Nervescrub, Poison Flatline, Superglue, Sword, Banhammer - each one-shot, as RED has them.
+Seven pieces of Hardware were added, including the two that Traps name by hand: Insulated
+Wiring stops Cortex Burn dead, and a KRASH Barrier stops Neuro-Spike throwing you out.
+
+**The Load Balancer.** 1,000eb and two slots. It tethers up to three passengers into the Node
+under one signature, and at the moment an effect lands the host chooses who wears it: keep it,
+split it evenly across the tether, or dump all of it onto one body.
+
+**Receive-only.** Nothing can be uploaded, so there is no password to crack and no virus to
+inject. Backdoor is mental deconstruction of the ROP boundary; Virus is sustained pressure on
+the Core Node over several NET Actions at a harder DV, and it rewires the Node for good.
+
+**Lethal.** Brain damage goes straight to HP, past worn armour, so only the deck's Defenders
+stand in the way. Past 0 a runner is Mortally Wounded, rolls a Death Save at the start of every
+turn, and dies in the Node - a user-side hardware failure with no weapon at the scene. Critical
+Injuries roll on the Head table, because the pulse goes into the cortex. All of that is the
+board's own trauma code, reused rather than rewritten.
+
+**After play:** "be mindfull that now we'll possibly have to make drastic changes"
+
+> They were drastic, and the drastic part was subtraction. Deleting Black ICE and the Demons
+> took out more code than the Load Balancer put back, and the room got better for it: the
+> opposition is now something you build with the tools already in the game instead of a table
+> of monsters, which is the same move the room editor made for terrain.
+>
+> The one place the spec and RED genuinely disagree is Boost. "+2 INT" cannot do anything,
+> because an Interface check is Interface + 1d10 with no STAT anywhere in it. Moved to
+> Backdoor and Virus on the owner's instruction, which is what "analytical checks around
+> deconstruction" has to mean if it means anything.
+
+## Iteration 18 - the Meta as a 3D board
+
+The Meta is a rendered VR space, so it is played on the same board as a firefight: the same
+rooms, the same props, the same textures. The separate netrunning scene is gone, and with it
+the 3d6 stack of floors and its branches. What makes a room a Subdomain is that somebody has
+told its props what they are.
+
+- **Nodes are marked in the room editor.** Put the cursor on a prop, press `I` and pick a role
+  and a difficulty - File, Security Gate, Control Node or the Core, at DV6/8/10/12. Press `U`
+  to wire one of the five Neural Traps into it, hidden until a Scanner or Pathfinder finds it.
+  The mark rides on the prop and saves with the room.
+- **A Meta practice on an unmarked room refuses to start** and says which key marks one. There
+  is no auto-assign: a room is a Subdomain because you made it one.
+- **The ruleset, not the room, is what changes.** No weapons, no armour, no SP, and BODY and
+  DEX never come up. Every check is `Interface + 1d10`.
+- **A pulse** rolls against an invented range table - DV13 / 15 / 17 / 20 / 25 across the
+  weapon bands - and against the harder of that DV and the target's own Interface roll, the way
+  RED lets a defender substitute an active defence for the Range DV. The bands never widen with
+  Rank: Rank is already in the roll.
+- **Cover is Meatspace's, whole.** A prop blocks the line, and a pulse that clips one is eaten
+  by the prop's cover HP. Wreck the casing and the Node goes with it - except the Core, which is
+  the architecture rather than a box in the room.
+- **A turn is one Move Action plus all of your NET Actions**, by Interface Rank, instead of the
+  single Action a body gets. An avatar moves `3 + ceil(Interface Rank / 2)` squares: it runs on
+  its link, not its legs.
+- Vicolo Abbandonato is marked up as 8 Nodes - the gutted unit is the architecture, with three
+  strays out in the alley - and Mercato Sotterraneo as 6, one in each side's corner and two over
+  the water. `tools/checkroom.js` now reports and validates them.
+
+**After play:** the thing that makes it work is that nothing about the room changes. The same
+server rack is cover when you are shooting at it and a File when you are reading it, and the
+glyph over it is the only tell. A Solo in there is almost helpless - Interface 1 against a Pulse
+DV of 20 at forty metres - which is the point, and the log says so plainly rather than hiding it.

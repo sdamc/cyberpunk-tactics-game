@@ -135,6 +135,19 @@ GAME_LIBRARY.room({
     m.prop(12, 18, 'ups');
     m.prop(11, 16, 'barrel');
 
+    // ---- the same room as a Subdomain of the Meta -----------------------------------
+    // Nothing here is a second set of props: these are the props above, told what they are.
+    // The gutted unit is the architecture, and three strays out in the alley mean a runner
+    // has to come down the corridor rather than camp the one corner.
+    m.node(11, 15, 'core', 12, 'Cortex Burn');       // the mainframe: the architecture itself
+    m.node(10, 16, 'gate', 10, 'Filter Shredder');   // the forced shutter, still a boundary
+    m.node(12, 16, 'file', 8);                       // the server that was not carried out
+    m.node(11, 18, 'control', 8, 'Synapse Jolt');    // the console: cameras, doors, the shutter
+    m.node(12, 18, 'file', 6);                       // the UPS logs - cheap, and nobody wiped them
+    m.node(9, 11, 'file', 6);                        // the kiosk's till records
+    m.node(10, 10, 'control', 6);                    // the vending machine, on the same loop
+    m.node(8, 9, 'file', 8);                         // the coolant riser's telemetry
+
     // ---- where the two sides come in ---------------------------------------------------
     // A from the south end, B from the north: the only two ways into a corridor.
     for (const [x, y] of [[5, 20], [7, 20], [8, 19], [6, 21], [8, 21], [5, 18]]) m.start(0, x, y);

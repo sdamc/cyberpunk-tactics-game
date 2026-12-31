@@ -27,7 +27,7 @@
 <script src="assets/sprites.js?v=72b0a9b319"></script>
 <script src="assets/cutins.js?v=6e9b3ab81d"></script>
 <script src="assets/skins.js?v=862626a009"></script>
-<script src="config.js?v=bdf35527e5"></script>
+<script src="config.js?v=1e0653aac6"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
      One line per file - a file:// page cannot list a folder, so this IS the index. -->
@@ -1012,6 +1012,72 @@ function autofireDV(weaponName, metres) {
   return table[b];
 }
 
+// 4.3 MARTIAL ARTS. "You can't use Martial Arts Attacks unless you have at least one point
+// in the Skill" - and no Special Move without a point in that move's Form. Every Form may
+// use the Shared Move, Recovery. Resolution is DEX + that Form's Skill + 1d10 vs the
+// defender's DEX + Evasion + 1d10, or a DV for some Special Moves.
+const FORMS = {
+  'None':      { blurb: 'no Form trained - Martial Arts Attacks are not available' },
+  'Aikido':    { blurb: 'sweeping locks and disarms: turn their own power against them',
+                 moves: ['disarm', 'irongrip'] },
+  'Karate':    { blurb: 'hard strikes made to break bone and armour',
+                 moves: ['armorbreak', 'bonebreak'] },
+  'Judo':      { blurb: 'grabs, throws and escapes',
+                 moves: ['counterthrow', 'grabescape'] },
+  'Taekwondo': { blurb: 'high kicks and pressure points, to break through a defence',
+                 moves: ['pressure', 'flyingkick'] },
+};
+const FORM_NAMES = Object.keys(FORMS);
+// Each move: the DV it beats, what it needs, and what it does. `shared` is Recovery, which
+// every Form may use.
+const MARTIAL_MOVES = {
+  recovery:    { form: '*',         dv: 13, label: 'Recovery',
+                 note: 'beat DV13 as you Get Up and the Get Up costs no Action' },
+  disarm:      { form: 'Aikido',    dv: 15, label: 'Disarming Combination', free: true,
+                 note: 'one object held in their hands is yours or on the floor' },
+  irongrip:    { form: 'Aikido',    dv: 15, label: 'Iron Grip',
+                 note: 'a further -2 on every attempt to escape, and no Ranged Attacks while held' },
+  armorbreak:  { form: 'Karate',    dv: 15, label: 'Armor Breaking Combination', free: true,
+                 note: 'all their worn armour is ablated by 2 more' },
+  bonebreak:   { form: 'Karate',    dv: null, label: 'Bone Breaking Strike',
+                 note: 'instead of 2 Attacks: Broken Ribs on top of the damage, or Cracked Skull at -8' },
+  counterthrow:{ form: 'Judo',      dv: 15, label: 'Counter Throw',
+                 note: 'an unavoidable Throw; no Grapple needed' },
+  grabescape:  { form: 'Judo',      dv: 15, label: 'Grab Escape', free: true,
+                 note: 'out of the Grapple, and they take a Broken Arm' },
+  pressure:    { form: 'Taekwondo', dv: null, label: 'Pressure Point Strike',
+                 note: 'instead of 2 Attacks: Spinal Injury on top of the damage, or Brain Injury at -8' },
+  flyingkick:  { form: 'Taekwondo', dv: null, label: 'Flying Kick',
+                 note: 'instead of 2 Attacks: the Action and all remaining movement, and they go Prone' },
+};
+function formOf(u) { return (u.op && u.op.form) || u.form || 'None'; }
+// "You can't use Martial Arts Attacks unless you have at least one point in the Skill."
+function canMartial(u) {
+  return skillLevel(u, 'Martial Arts') >= 1 && FORMS[formOf(u)] && formOf(u) !== 'None';
+}
+// A Martial Arts Special Move Resolution: DEX + that Form's Skill + 1d10.
+function martialCheck(u, mods) {
+  return skillCheck(effStat(u, 'DEX'), skillLevel(u, 'Martial Arts'), actionMods(u, 'melee') + (mods || 0));
+}
+function hasMove(u, key) {
+  const m = MARTIAL_MOVES[key];
+  if (!m || !canMartial(u)) return false;
+  return m.form === '*' || m.form === formOf(u);
+}
+// 4.3 Who this unit has landed what on, this Turn. Five of the nine moves read it.
+function hitLog(u, kind) { return (u.hitThisTurn && u.hitThisTurn[kind]) || []; }
+function noteHit(u, kind, targetId) {
+  if (!u.hitThisTurn) u.hitThisTurn = { brawl: [], melee: [], martial: [] };
+  const a = u.hitThisTurn[kind];
+  if (a && a.indexOf(targetId) < 0) a.push(targetId);
+}
+// Both combinations want the SAME target hit by two different kinds this Turn.
+function comboTargets(u, kindA, kindB) {
+  const a = hitLog(u, kindA);
+  return hitLog(u, kindB).filter(id => a.indexOf(id) >= 0)
+    .map(id => state.units.find(x => x.id === id)).filter(x => x && !x.dead && !x.removed);
+}
+
 // 4.3 Brawling / Martial Arts damage scales with BODY
 function brawlDice(body, cyberarm) {
   if (body >= 11) return 4;
@@ -1019,6 +1085,27 @@ function brawlDice(body, cyberarm) {
   if (body >= 5 || cyberarm) return 2;
   return 1;
 }
+
+// 4.1 Rate of Fire. "2 ROF Attacks... can be 'split' across a Move Action. You can move,
+// shoot, move, shoot, move." Two hard caps come with it: never more than two Attack Checks
+// in one Action, and never two 1 ROF weapons in the same Action. Both fall out of counting
+// checks and ending the Action the moment a 1 ROF source is used.
+const ATTACK_IDS = ['single', 'aimed-head', 'aimed-leg', 'autofire', 'shells', 'blast',
+                    'melee', 'bayonet', 'brawl', 'martial', 'ub-gl', 'ub-shot'];
+// An underbarrel or a bayonet fires as its own weapon class off the same frame.
+const ALT_WEAPON = { 'ub-gl': 'Grenade Launcher', 'ub-shot': 'Shotgun', 'bayonet': 'Light Melee' };
+function attackROF(u, id) {
+  // "At a maximum of 1 ROF you can aim a single Ranged or Melee Attack by taking your
+  // entire Action and a -8" - an Aimed Shot is never split.
+  if (id === 'aimed-head' || id === 'aimed-leg') return 1;
+  // Autofire, Suppressive Fire, a Shotgun Shell and any explosive each cost the whole Action.
+  if (id === 'autofire' || id === 'suppress' || id === 'shells' || id === 'blast') return 1;
+  if (id === 'ub-gl' || id === 'ub-shot') return 1;
+  if (id === 'brawl' || id === 'martial') return 2;           // 4.3 both are 2 ROF
+  const w = WEAPONS[ALT_WEAPON[id] || u.weapon];
+  return (w && w.rof === 2) ? 2 : 1;                          // Very Heavy Melee is rof 1
+}
+function rofLeft(u) { return 2 - (u.attackChecks || 0); }
 
 // 5.2 A Critical Injury fires when two or more damage dice come up 6.
 function countSixes(dice) { return dice.filter(x => x === 6).length; }
@@ -1077,21 +1164,34 @@ function applyDamage(u, dice, opts = {}) {
     out.headMultiplier = mult;
     out.through = through = through * mult;
   }
-  // 5.2 Critical Injury on two or more sixes.
+  // 5.2 Critical Injury on two or more sixes...
   const sixes = countSixes(critDice);
   out.sixes = sixes;
-  if (sixes >= 2 && !opts.noCrit) {
+  // 5.1 ...and, separately, "Mortally Wounded Characters suffer a Critical Injury whenever
+  // they are damaged by a Melee or Ranged Attack. In addition, their Death Save Penalty
+  // increases by 1." Two independent triggers, so an attack can fire both.
+  const wasMortal = u.hp < 1;
+  const mortalCrit = !!opts.fromAttack && wasMortal && through >= 1 && !opts.noCrit;
+  const triggers = [];
+  if (sixes >= 2 && !opts.noCrit) triggers.push('sixes');
+  if (mortalCrit) triggers.push('mortal');
+  if (triggers.length) {
     out.crit = true;
-    const inj = rollCritInjury(loc, u.injuries);
-    if (inj) {
-      u.injuries.push(inj);
-      out.injuries.push(inj);
-      if (inj.deathPenalty) u.deathPenalty += inj.deathPenalty;
-      if (inj.dropItem) u.droppedWeapon = true;
-      if (inj.loseAction) u.loseNextAction = true;
+    out.critWhy = triggers.slice();
+    for (const why of triggers) {
+      const inj = rollCritInjury(loc, u.injuries);
+      if (inj) {
+        inj.why = why;
+        u.injuries.push(inj);
+        out.injuries.push(inj);
+        if (inj.deathPenalty) { u.deathPenalty += inj.deathPenalty; u.baseDeathPenalty += inj.deathPenalty; }
+        if (inj.dropItem) u.droppedWeapon = true;
+        if (inj.loseAction) u.loseNextAction = true;
+      }
+      through += tune.crit_bonus_damage;         // +5 straight to HP, ignoring armour
     }
-    through += tune.crit_bonus_damage;           // +5 straight to HP, ignoring armour
-    out.critBonus = tune.crit_bonus_damage;
+    out.critBonus = tune.crit_bonus_damage * triggers.length;
+    if (mortalCrit) { u.deathPenalty += 1; u.baseDeathPenalty += 1; out.mortalPenalty = true; }
   }
   out.toHP = through;
   const before = u.hp;
@@ -1110,6 +1210,42 @@ function applyDamage(u, dice, opts = {}) {
   out.hpBefore = before; out.hpAfter = u.hp;
   out.state = woundState(u);
   if (u.hp < 1 && !u.mortal) { u.mortal = true; out.becameMortal = true; }
+  return out;
+}
+
+// 4.4 "A shield is a movable source of cover, and while you wield a shield with HP
+// remaining, you are considered to be in cover." Interposing forgoes the dodge entirely,
+// but the shot can still miss, and the shield takes the WHOLE attack to its HP.
+function shieldUp(u) {
+  return !!(u && u.shieldUp && u.shieldHp > 0);
+}
+// 4.4 A Human Shield cannot stop a Melee Attack or an Aimed Shot to your head, and the
+// person being used as one takes the hit as if they had been shot normally.
+function humanShieldFor(u, mode) {
+  if (!u || !u.humanShield || u.humanShield.dead || u.humanShield.removed) return null;
+  if (mode === 'melee' || mode === 'brawl' || mode === 'martial' || mode === 'aimed-head') return null;
+  return u.humanShield;
+}
+// 4.4 "Steel cover cannot be damaged by Martial Arts or Brawling attacks except those made
+// by Characters with a Cyberarm or BODY 10 or higher."
+function canHurtCover(u, prop, mode) {
+  if (mode !== 'brawl' && mode !== 'martial') return true;
+  const p = PROPS[prop.kind];
+  if (!p || p.material !== 'Steel') return true;
+  return effStat(u, 'BODY') >= 10 || !!(u.fx && u.fx.cyberarm);
+}
+
+// 4.4 Who is behind a piece of cover this unit could shoot apart. A wall is not cover you
+// can break here - only a placed prop with HP left.
+function coverTargets(u) {
+  const out = [];
+  for (const o of state.units) {
+    if (o.dead || o.removed || o.side === u.side) continue;
+    if (metresBetween(u, o) > tune.cover_attack_range_m) continue;
+    const los = lineOfSight(state, u, o);
+    if (los.clear || !los.prop || los.prop.hp <= 0) continue;
+    out.push(o);
+  }
   return out;
 }
 
@@ -1149,6 +1285,7 @@ function blankOperative(name) {
     weapon: 'Medium Pistol', sidearm: 'Fists', armor: 'Light Armorjack', ammo: 'Basic',
     weaponQuality: 'Standard', attach: [], armorHead: 'Light Armorjack', shield: 'None', kit: 'None',
     speedware: 'None',
+    form: 'None',        // 4.3 the Martial Arts Form trained, if any. See FORMS.
     chrome: {},          // 8.2: what is installed, by installation point. See CHROME_CATS.
     // 5. the cyberdeck: quality, amplifiers and hardware, bought once and used every run
     deck: { quality: 'None', programs: [], hardware: [] },
@@ -1433,10 +1570,14 @@ function opHumanity(op) {
 // contribute nothing, which is the whole point of the pairing rule.
 function chromeFx(op) {
   const fx = { init: 0, speed: null, bodyAdd: 0, bodySet: 0, subSP: 0, aimed: 0, longRange: 0,
+               cyberarm: 0,
                noDark: 0, painEditor: 0, plugs: 0, grip: 0, deckSlot: 0, hardened: 0,
                antibodies: 0, gasImmune: 0, antiDazzle: 0, levelDamper: 0, runBonus: 0,
                gmbl: 0, skillChip: 0, sockets: 0, weapons: [], skill: {}, tattoo: 0, grooming: 0 };
   for (const { cat, item } of chromeAll(op)) {
+    // 4.3 Brawling: "with a Cyberarm, your damage is always at least 2d6". The arm itself
+    // carries no fx block, so this test sits above the skip.
+    if (cat.cat === 'arm' && item.n === 'Cyberarm') fx.cyberarm = 1;
     const f = item.fx; if (!f) continue;
     if (item.pair && !pairedLive(op, cat, item)) continue;   // bought once: not working yet
     if (f.speed) { fx.speed = f.speed; fx.init = SPEEDWARE[f.speed] ? SPEEDWARE[f.speed].init : 0; }
@@ -1710,15 +1851,26 @@ function makeUnit(op, side, gx, gy, facing) {
     weapon: op.weapon, sidearm: op.sidearm, ammo: op.ammo,
     atFx, attach: attachOn(op).slice(), quality: weaponQualityOf(op, op.weapon),
     shieldName: op.shield || 'None', shieldHp: shield.hp, shieldHpMax: shield.hp,
+    shieldUp: false,              // 4.4 an Action equips it; while it is up you are in cover
+    humanShield: null,            // 4.4 the grappled unit being worn
+    chokeRounds: 0, chokeOn: null,// 4.3 three successive Rounds and they go out regardless
+    held: null,                   // 4.1 a Hold Action waiting on its slot in the queue
+    ranThisTurn: false,           // 4.1 the Run Action: a second Move bought with the Action
     jammed: false, reloadLeft: 0,
     mag: weaponMag(op),
     luckPool: op.stats.LUCK,
     humanity: hum.cur,
-    injuries: [], deathPenalty: 0, mortal: false, dead: false, down: false,
+    // 5.1 Two numbers, not one. deathPenalty climbs with every Death Save rolled;
+    // baseDeathPenalty is what the nastiest Critical Injuries raise permanently, and what
+    // Stabilization resets the running total back to.
+    injuries: [], deathPenalty: 0, baseDeathPenalty: 0, mortal: false, dead: false, down: false,
     movedSquares: 0, actedThisTurn: false, movedThisTurn: false,
     grappling: null, grappledBy: null, prone: false,
     droppedWeapon: false, loseNextAction: false,
     chassis: op.chassis,
+    form: op.form || 'None',
+    hitThisTurn: { brawl: [], melee: [], martial: [] },
+    dodgedAllMelee: true, ironGripOn: [], noRanged: false,
     speedware: fx.speed || null,
     speedwareOn: false,
     aware: { deflect: 0, fumble: 0, init: 0, precision: 0, spot: 0 },
@@ -1770,6 +1922,7 @@ function migrateOperative(op) {
   if (op.armorHead === undefined) op.armorHead = ARMOR[op.armor] ? op.armor : 'None';
   if (op.shield === undefined) op.shield = 'None';
   if (op.kit === undefined) op.kit = 'None';
+  if (op.form === undefined || !FORMS[op.form]) op.form = 'None';
   if (!ARMOR[op.armor]) op.armor = 'None';
   if (!ARMOR[op.armorHead]) op.armorHead = 'None';
   if (!SHIELDS[op.shield]) op.shield = 'None';
@@ -1802,9 +1955,10 @@ function commitRoster(keep) {
 function rosterFull() { return roster.length >= tune.roster_max; }
 // Three ready operatives so a practice can start without building one first.
 function defaultRoster() {
-  const mk = (name, role, chassis, statList, skillList, weapon, armor) => {
+  const mk = (name, role, chassis, statList, skillList, weapon, armor, form) => {
     const op = blankOperative(name);
     op.role = role; op.chassis = chassis; op.weapon = weapon; op.armor = armor;
+    if (form) op.form = form;
     STATS.forEach((s, i) => op.stats[s] = statList[i]);
     for (const k in skillList) op.skills[k] = skillList[k];
     return op;
@@ -1833,7 +1987,7 @@ function defaultRoster() {
          'Stealth': 6, 'Perception': 4, 'Concentration': 3, 'First Aid': 2, 'Education': 2,
          'Conversation': 2, 'Human Perception': 2, 'Persuasion': 2,
          'Language (Streetslang)': 2, 'Local Expert (Your Home)': 2, 'Autofire': 3 },
-       'Heavy SMG', 'Light Armorjack'),
+       'Heavy SMG', 'Light Armorjack', 'Aikido'),
     mk('Shane', 'Solo', 'shane',
        [7,  8,  6,  5,   7,   7,   4,   6,   5,   4],
        { 'Shoulder Arms': 6, 'Handgun': 4, 'Evasion': 4, 'Perception': 6, 'Stealth': 5,
@@ -2166,6 +2320,41 @@ function squaresBetween(a, b) { return Math.abs(a.gx - b.gx) + Math.abs(a.gy - b
 
 // 3. Orthogonal movement only (the Vandal Hearts reference), MOVE squares, split allowed,
 //    elevation steps over climb_steps block the step, enemies block, allies are passed through.
+// 4.2 Where a suppressed unit has to run. Cover is binary and relative to a shooter, so
+// "cover" here means a walkable square the burst's origin has no line of sight into. Returns
+// the nearest one with its step cost, or null when the room offers none.
+function nearestCover(u) {
+  const g = state, room = g.room, from = u.suppressedFrom;
+  if (!room || !from) return null;
+  const key = (x, y) => y * room.w + x;
+  const seen = new Set([key(u.gx, u.gy)]);
+  const q = [{ x: u.gx, y: u.gy, c: 0 }];
+  let best = null;
+  while (q.length) {
+    const cur = q.shift();
+    if (cur.c > 0 && !lineOfSight(g, from, { gx: cur.x, gy: cur.y, prone: false }).clear) {
+      if (!best || cur.c < best.cost) best = { x: cur.x, y: cur.y, cost: cur.c };
+      break;                                   // breadth-first: the first one found is nearest
+    }
+    if (cur.c > 40) continue;                  // the room is not that big; stop walking
+    for (let dir = 0; dir < 4; dir++) {
+      const nx = cur.x + DIRS[dir][0], ny = cur.y + DIRS[dir][1];
+      const t = tileAt(room, nx, ny);
+      if (!t || !TERRAIN[t.t].walk) continue;
+      const fromT = tileAt(room, cur.x, cur.y);
+      if (Math.abs(t.e - fromT.e) > tune.climb_steps) continue;
+      if (propFillsSquare(t)) continue;
+      const occ = unitAt(g, nx, ny);
+      if (occ && occ.side !== u.side) continue;
+      const k = key(nx, ny);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      q.push({ x: nx, y: ny, c: cur.c + (TERRAIN[t.t].cost || 1) });
+    }
+  }
+  return best;
+}
+
 function reachable(g, u) {
   const room = g.room;
   const budget = effStat(u, 'MOVE') - u.movedSquares;
@@ -2196,6 +2385,15 @@ function reachable(g, u) {
       out.set(k, { x: nx, y: ny, cost, from: key(cur.x, cur.y) });
       q.push({ x: nx, y: ny, c: cost });
     }
+  }
+  // 4.2 A suppressed unit does not choose where to go: the Move Action is spent reaching
+  // cover, "or as close to cover as possible". Everything else comes off the reach map.
+  if (u.mustReachCover && u.movedSquares === 0) {
+    const goal = u.mustReachCover;
+    let bestD = Infinity;
+    for (const c of out.values()) bestD = Math.min(bestD, Math.abs(c.x - goal.x) + Math.abs(c.y - goal.y));
+    for (const [k, c] of Array.from(out.entries()))
+      if (Math.abs(c.x - goal.x) + Math.abs(c.y - goal.y) > bestD) out.delete(k);
   }
   // a unit may not finish its move on an occupied square
   for (const [k, v] of Array.from(out)) {
@@ -2400,49 +2598,70 @@ function elevationBonus(g, attacker, target) {
 // The shape of an attack before any die is thrown: who rolls what, against what. resolveAttack
 // rolls this, and the forecast panel reads the same object, so the preview cannot drift from
 // the result. Returns null when the attack is not possible at all.
+// 4.2 "A Defender with a REF 8 or higher can choose to attempt to dodge a Ranged Attack
+// instead of using the range table." The book repeats the option for Autofire and for
+// Shotgun Shells, so all three ask the same question here.
+function mayDodge(def) {
+  return !!def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
+}
 function attackProfile(g, att, def, mode, opts = {}) {
   const w = WEAPONS[att.weapon];
   const metres = def ? metresBetween(att, def) : 0;
   if (att.droppedWeapon && mode !== 'brawl') return null;
   const prec = precisionBonus(att);                   // 3.1 Solo: Precision Attack
-  if (mode === 'melee' || mode === 'brawl') {
-    const skillName = mode === 'brawl' ? 'Brawling' : w.skill;
+  if (mode === 'melee' || mode === 'brawl' || mode === 'martial') {
+    const skillName = mode === 'brawl' ? 'Brawling' : mode === 'martial' ? 'Martial Arts' : w.skill;
+    // 4.3 Martial Arts damage is the BODY table, as Brawling - but with no Cyberarm floor,
+    // which the book gives to Brawling alone. It does ignore half the SP, which Brawling
+    // does not.
+    const dice = mode === 'brawl' ? brawlDice(effStat(att, 'BODY'), !!(att.fx && att.fx.cyberarm))
+               : mode === 'martial' ? brawlDice(effStat(att, 'BODY'), false)
+               : w.dice;
     return {
       kind: 'opposed', metres, skillName,
       stat: 'DEX', statVal: effStat(att, 'DEX'), skillVal: skillLevel(att, skillName),
       mods: actionMods(att, 'melee') + prec + chromeAtkMods(att, mode, metres) + (opts.mods || 0), prec,
       defStat: effStat(def, 'DEX'), defSkill: skillLevel(def, 'Evasion'),
       defMods: actionMods(def, 'melee'), defLabel: 'DEX + Evasion',
-      dice: mode === 'brawl' ? brawlDice(effStat(att, 'BODY'), false) : w.dice,
-      halfSP: mode === 'melee',
+      dice,
+      halfSP: mode === 'melee' || mode === 'martial',
     };
   }
   if (mode === 'autofire') {
     const dv = autofireDV(att.weapon, metres);
     if (dv == null) return null;
-    return { kind: 'dv', dv, metres, skillName: 'Autofire', stat: 'REF',
+    const base = { metres, skillName: 'Autofire', stat: 'REF',
              statVal: effStat(att, 'REF'), skillVal: skillLevel(att, 'Autofire'),
              mods: actionMods(att, 'ranged') + prec + (opts.mods || 0), prec,
-             dvLabel: `Autofire DV ${dv} at ${Math.round(metres * 10) / 10}m`, dice: 2, autofire: true };
+             dice: 2, autofire: true, rangeDV: dv };
+    if (mayDodge(def) && opts.dodge !== false) {
+      return Object.assign(base, { kind: 'opposed', dv,
+        defStat: effStat(def, 'DEX'), defSkill: skillLevel(def, 'Evasion'), defMods: actionMods(def),
+        defLabel: `DEX + Evasion (REF ${effStat(def, 'REF')}, may dodge Autofire)` });
+    }
+    return Object.assign(base, { kind: 'dv', dv, dvLabel: `Autofire DV ${dv} at ${Math.round(metres * 10) / 10}m` });
   }
   if (mode === 'shells') {
+    // The spread is rolled against a flat DV13; each target dodges for itself in the
+    // damage loop, so the forecast shows the DV the shot itself has to beat.
     return { kind: 'dv', dv: 13, metres, skillName: 'Shoulder Arms', stat: 'REF',
              statVal: effStat(att, 'REF'), skillVal: skillLevel(att, 'Shoulder Arms'),
              mods: actionMods(att, 'ranged') + prec + (opts.mods || 0), prec,
-             dvLabel: `DV 13, everything within ${tune.shotgun_shell_range_m}m in front`, dice: w.dice };
+             dvLabel: `DV 13, everything within ${tune.shotgun_shell_range_m}m in front you can see`, dice: w.dice };
   }
   const dv = rangeDV(att.weapon, metres);
   if (dv == null) return null;
   let mods = actionMods(att, 'ranged') + prec + chromeAtkMods(att, mode, metres) + (opts.mods || 0);
   if (mode === 'aimed-head' || mode === 'aimed-leg') mods -= 8;      // 4.1 Aimed Shot
-  const canDodge = def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
+  // 4.4 "If you choose to [interpose], you cannot dodge the attack at all."
+  const canDodge = mayDodge(def) && !shieldUp(def);
   const base = { metres, skillName: w.skill, stat: 'REF', statVal: effStat(att, 'REF'),
                  skillVal: skillLevel(att, w.skill), mods, prec, dice: w.dice,
                  aimedHead: mode === 'aimed-head', rangeDV: dv };
   if (canDodge && opts.dodge !== false) {
     return Object.assign(base, { kind: 'opposed',
       defStat: effStat(def, 'DEX'), defSkill: skillLevel(def, 'Evasion'),
-      defMods: actionMods(def, 'melee'), defLabel: `DEX + Evasion (REF ${effStat(def, 'REF')}, may dodge)` });
+      defMods: actionMods(def), defLabel: `DEX + Evasion (REF ${effStat(def, 'REF')}, may dodge)` });
   }
   return Object.assign(base, { kind: 'dv', dv, dvLabel: `Range DV ${dv} at ${Math.round(metres * 10) / 10}m` });
 }
@@ -2519,6 +2738,17 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     log.failed = true; return log;
   }
 
+  // 4.4 A Human Shield is interposed before anything else: the attack is redirected whole
+  // onto the person being worn, who cannot dodge while they are equipped.
+  const hs = def ? humanShieldFor(def, mode) : null;
+  if (hs) {
+    log.lines.push(`${def.name} swings ${hs.name} into the line. The shot goes into them instead.`);
+    const red = resolveAttack(g, att, hs, mode, Object.assign({}, opts, { dodge: false, viaHuman: true }));
+    red.lines.unshift(`${hs.name} is being worn as a Human Shield and cannot dodge.`);
+    red.humanShield = true;
+    return red;
+  }
+
   // --- the attack check ---------------------------------------------------------------
   let check, dv = null, hit = false, dodged = false;
   const luck = opts.luck || 0;
@@ -2526,8 +2756,8 @@ function resolveAttack(g, att, def, mode, opts = {}) {
 
   const prof = attackProfile(g, att, def, mode, opts);
   log.profile = prof;
-  if (mode === 'melee' || mode === 'brawl') {
-    const skillName = mode === 'brawl' ? 'Brawling' : w.skill;
+  if (mode === 'melee' || mode === 'brawl' || mode === 'martial') {
+    const skillName = mode === 'brawl' ? 'Brawling' : mode === 'martial' ? 'Martial Arts' : w.skill;
     const mods = prof.mods;
     check = skillCheck(effStat(att, 'DEX'), skillLevel(att, skillName), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
     const defCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def, 'melee'));
@@ -2539,8 +2769,19 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     if (dv == null) { log.lines.push('Out of autofire range for this weapon.'); log.failed = true; return log; }
     const mods = prof.mods;
     check = skillCheck(effStat(att, 'REF'), skillLevel(att, 'Autofire'), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
-    hit = beatsDV(check, dv);
-    log.dvLabel = `vs Autofire DV ${dv} at ${log.metres}m`;
+    // 4.2 "Targets with REF 8 or Higher can still choose to attempt to dodge your Autofire."
+    // The dodge roll then stands in for the DV, including for the damage multiplier.
+    if (mayDodge(def) && opts.dodge !== false) {
+      const dodgeCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def));
+      log.defenderCheck = dodgeCheck;
+      log.autofireVs = dodgeCheck.total;
+      hit = opposed(check, dodgeCheck);
+      dodged = !hit;
+      log.dvLabel = `vs ${def.name} dodging the burst: DEX ${effStat(def, 'DEX')} + Evasion ${skillLevel(def, 'Evasion')} + 1d10 = ${dodgeCheck.total} (REF ${effStat(def, 'REF')})`;
+    } else {
+      hit = beatsDV(check, dv);
+      log.dvLabel = `vs Autofire DV ${dv} at ${log.metres}m`;
+    }
   } else if (mode === 'shells') {
     dv = 13;                                            // 4.2 shotgun shells: flat DV13
     const mods = prof.mods;
@@ -2552,8 +2793,9 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     dv = rangeDV(att.weapon, metres);
     if (dv == null) { log.lines.push(`Out of range: ${log.metres}m is beyond this weapon.`); log.failed = true; return log; }
     const mods = prof.mods;   // the Aimed Shot -8 and Precision Attack are already in it
-    // 4.2 a defender with REF 8+ may dodge instead of standing against the range DV
-    const canDodge = def && effStat(def, 'REF') >= tune.dodge_min_ref && !def.injuries.some(i => i.noDodge);
+    // 4.2 a defender with REF 8+ may dodge instead of standing against the range DV, unless
+    // 4.4 they have a shield up, which forgoes the dodge in exchange for soaking the hit
+    const canDodge = mayDodge(def) && !shieldUp(def);
     check = skillCheck(effStat(att, 'REF'), skillLevel(att, w.skill), mods, luck, { noFumble: (att.aware && att.aware.fumble >= 4) });
     if (canDodge && opts.dodge !== false) {
       const dodgeCheck = skillCheck(effStat(def, 'DEX'), skillLevel(def, 'Evasion'), actionMods(def, 'melee'));
@@ -2567,6 +2809,12 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     }
   }
   log.check = check; log.dv = dv; log.hit = hit; log.dodged = dodged;
+  // 4.3 The two Combinations, Grab Escape and Counter Throw all read what landed, and what
+  // was dodged, earlier in this Turn.
+  if (def && (mode === 'melee' || mode === 'brawl' || mode === 'martial')) {
+    if (hit) { noteHit(att, mode === 'martial' ? 'martial' : mode === 'brawl' ? 'brawl' : 'melee', def.id); def.dodgedAllMelee = false; }
+    else if (def.dodgedAllMelee !== false) def.dodgedAllMelee = true;
+  }
   log.lines.push(`${att.name}: ${check.base} + 1d10(${check.nat}${check.bonus ? (check.bonus > 0 ? '+' + check.bonus : String(check.bonus)) : ''})` +
     `${check.mods ? ' ' + (check.mods > 0 ? '+' : '') + check.mods : ''}${check.luck ? ' +LUCK' + check.luck : ''} = ${check.total} ${log.dvLabel}`);
   if (check.crit === 'success') log.lines.push('Critical Success: the natural 10 exploded.');
@@ -2591,6 +2839,18 @@ function resolveAttack(g, att, def, mode, opts = {}) {
       if (total > dv) { hit = true; log.hit = true; log.lines.push('  It corrects and hits.'); }
     }
   }
+  // 4.2 "If you roll under the DV required to hit your intended target, the GM decides where
+  // in that 10m/yard by 10m/yard square centered on your intended target the explosive
+  // actually landed." Here the seeded roll stands in for the GM: it still goes off.
+  if (!hit && mode === 'blast' && def) {
+    const r = tune.explosive_radius_sq;
+    const sx = def.gx + (Math.floor(rng() * (r * 2 + 1)) - r);
+    const sy = def.gy + (Math.floor(rng() * (r * 2 + 1)) - r);
+    log.scattered = [sx, sy];
+    log.lines.push(`Short. The round lands at ${sx},${sy} instead and goes off there.`);
+    hit = true; log.hit = true;
+    opts = Object.assign({}, opts, { tx: sx, ty: sy });
+  }
   if (!hit) {
     log.lines.push(dodged ? `${def.name} dodged.` : 'Miss.');
     logEvent('attack', { att: att.name, def: def && def.name, hit: false });
@@ -2599,7 +2859,9 @@ function resolveAttack(g, att, def, mode, opts = {}) {
 
   // --- ammunition, the weapon's own rules, and the line -----------------------------------
   const ammo = AMMO[att.ammo] || AMMO.Basic;
-  const halfSP = (mode === 'melee');                     // 4.3 melee ignores half the SP
+  // 4.3 Melee weapons and Martial Arts ignore half the defender's SP; Brawling does not.
+  // The Bayonet is covered because it dispatches as mode 'melee' with asWeapon 'Light Melee'.
+  const halfSP = (mode === 'melee' || mode === 'martial');
   const dmgOpts = {
     ap: !!ammo.ap,
     noCrit: !!ammo.noCrit || !!w.noCrit,                 // 4. several exotics never crit
@@ -2611,6 +2873,7 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     location: mode === 'aimed-head' ? 'head' : 'body',
     aimedHead: mode === 'aimed-head',
     flatBonus: def ? elevationBonus(g, att, def) : 0,
+    fromAttack: true,              // 5.1 what makes a Mortally Wounded target crit every time
   };
   // 4. / 3. Weapons and ammunition that deal no damage at all and run a save instead.
   if (w.noDamage || ammo.noDamage || w.emp || w.deafen || w.acid) {
@@ -2651,6 +2914,20 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     logEvent('attack', { att: att.name, def: def.name, hit: true, nodamage: true });
     return log;
   }
+  // 4.4 "The shield takes the entire attack to its HP." Not what gets through armour - the
+  // whole roll. A shield at 0 HP is destroyed but stays in the hand until an Action drops it.
+  if (def && shieldUp(def) && mode !== 'melee' && mode !== 'brawl' && mode !== 'martial') {
+    const dice = roll(w.dice || 1, 6);
+    const raw = sum(dice);
+    const before = def.shieldHp;
+    def.shieldHp = Math.max(0, def.shieldHp - raw);
+    log.lines.push(`${def.name} interposes the ${def.shieldName}: ${dice.join('+')} = ${raw} into the shield, ${before} -> ${def.shieldHp} HP.`);
+    if (def.shieldHp === 0) log.lines.push(`  The ${def.shieldName} is destroyed. It stays in the hand until an Action drops it.`);
+    spawnFloater(def, 'SHIELD', '#6fa8ff', { size: tune.float_size * 0.62, bold: false });
+    log.shielded = true;
+    logEvent('attack', { att: att.name, def: def.name, hit: true, shielded: true });
+    return log;
+  }
   if (dmgOpts.flatBonus) log.lines.push(`High ground: +${dmgOpts.flatBonus} damage before armour.`);
   const spot = spotBonus(att);
   if (spot && !att.spotUsed) {
@@ -2665,10 +2942,21 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     for (const o of g.units) {
       if (o.dead || o.removed || o === att) continue;
       if (metresBetween(att, o) > tune.shotgun_shell_range_m) continue;
+      if (!lineOfSight(g, att, o).clear) continue;      // 4.2 "...that you can see"
       const face = attackFace(att, o);                  // "in front of" the shooter
       const dx = o.gx - att.gx, dy = o.gy - att.gy;
       const f = DIRS[att.facing];
       if (f[0] * dx + f[1] * dy <= 0) continue;
+      // 4.2 "Individual targets with REF 8 or Higher can still choose to attempt to dodge
+      // your Shotgun Shell." Each one rolls for itself against the shot that was fired.
+      if (mayDodge(o)) {
+        const dg = skillCheck(effStat(o, 'DEX'), skillLevel(o, 'Evasion'), actionMods(o));
+        if (dg.total >= check.total) {
+          log.lines.push(`${o.name} dodges the spread: DEX + Evasion + 1d10 = ${dg.total} vs ${check.total}.`);
+          spawnFloater(o, 'DODGE', '#6fa8ff', { size: tune.float_size * 0.6, bold: false });
+          continue;
+        }
+      }
       targets.push(o);
     }
     const dice = roll(3, 6);                             // 4.2 3d6, rolled once for everyone
@@ -2677,21 +2965,46 @@ function resolveAttack(g, att, def, mode, opts = {}) {
   } else if (mode === 'blast') {
     const cx = opts.tx != null ? opts.tx : def.gx, cy = opts.ty != null ? opts.ty : def.gy;
     const dice = roll(w.dice, 6);                        // 4.2 rolled once for the whole area
+    const blastTotal = sum(dice);
     log.sharedDice = dice;
+    const centre = { gx: cx, gy: cy, prone: false };
     for (const o of g.units) {
       if (o.dead || o.removed) continue;
       if (Math.abs(o.gx - cx) > tune.explosive_radius_sq || Math.abs(o.gy - cy) > tune.explosive_radius_sq) continue;
+      // 4.2 "Anyone with REF 8 or higher can choose to individually dodge the blast by
+      // rolling higher than your original Check, placing themselves outside the blast area."
+      if (mayDodge(o)) {
+        const dg = skillCheck(effStat(o, 'DEX'), skillLevel(o, 'Evasion'), actionMods(o));
+        if (dg.total > check.total) {
+          log.lines.push(`${o.name} throws itself clear: DEX + Evasion + 1d10 = ${dg.total} vs the ${check.total} that was rolled.`);
+          spawnFloater(o, 'CLEAR', '#6fa8ff', { size: tune.float_size * 0.6, bold: false });
+          continue;
+        }
+      }
+      // 4.2 "An explosive blast will not damage a target behind cover that its damage would
+      // be insufficient to destroy. However, if the damage from the explosive would be
+      // sufficient to destroy the cover, the individual is no longer behind cover."
+      const los = lineOfSight(g, centre, o);
+      if (!los.clear && los.prop) {
+        const cover = los.prop;
+        const hpWas = cover.hp;
+        damageCover(cover, blastTotal);
+        log.lines.push(`The blast hits the ${cover.kind || 'cover'} in front of ${o.name}: ${blastTotal} vs ${hpWas} HP` +
+          (cover.hp === 0 ? ' - it is blown apart, and the blast carries through.' : ` - it holds (${cover.hp} HP left).`));
+        if (cover.hp > 0) continue;                     // the cover ate the whole blast
+      }
       targets.push(o);
       log.results = (log.results || []).concat([[o, applyDamage(o, dice.slice(), dmgOpts)]]);
     }
     log.centre = [cx, cy];
   } else if (mode === 'autofire') {
-    const margin = check.total - dv;
+    const beat = log.autofireVs != null ? log.autofireVs : dv;
+    const margin = check.total - beat;
     const cap = w.range === 'SMG' ? tune.autofire_max_smg : tune.autofire_max_ar;
     const mult = Math.max(1, Math.min(margin, cap));     // 4.2 2d6 x min(margin, max)
     const base = roll(2, 6);
     log.autofire = { margin, cap, mult, base };
-    log.lines.push(`Autofire: margin ${margin}, capped at ${cap} - 2d6(${base.join('+')}) x ${mult}.`);
+    log.lines.push(`Autofire: beat ${beat} by ${margin}, capped at ${cap} - 2d6(${base.join('+')}) x ${mult}.`);
     const res = applyDamage(def, base, Object.assign({}, dmgOpts, {
       forcedTotal: sum(base) * mult,   // 2d6 x margin
       critDice: base,                  // only the base 2d6 can show the double 6
@@ -2699,8 +3012,8 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     targets.push(def);
     log.results = [[def, res]];
   } else {
-    const diceN = (mode === 'brawl')
-      ? brawlDice(effStat(att, 'BODY'), false)
+    const diceN = (mode === 'brawl') ? brawlDice(effStat(att, 'BODY'), !!(att.fx && att.fx.cyberarm))
+      : (mode === 'martial') ? brawlDice(effStat(att, 'BODY'), false)
       : w.dice;
     const dice = roll(diceN, 6);
     const res = applyDamage(def, dice, dmgOpts);
@@ -2710,8 +3023,6 @@ function resolveAttack(g, att, def, mode, opts = {}) {
 
   // --- report each result ----------------------------------------------------------------
   for (const [o, res] of (log.results || [])) {
-    const blockRoll = rng() * 100;
-    const bc = blockChance(g, o, att);
     let line = `${o.name}: ${res.dice.join('+')} = ${res.rolled}`;
     if (res.flatBonus) line += ` +${res.flatBonus}`;
     line += ` - SP${res.sp}`;
@@ -2720,7 +3031,10 @@ function resolveAttack(g, att, def, mode, opts = {}) {
     if (res.ablated) line += `, armour ablates ${res.ablated}`;
     log.lines.push(line);
     if (res.crit) {
-      log.lines.push(`CRITICAL INJURY (${res.sixes} sixes): +${res.critBonus} straight to HP.`);
+      const why = (res.critWhy || []).map(k => k === 'sixes'
+        ? `${res.sixes} sixes` : 'already Mortally Wounded').join(' and ');
+      log.lines.push(`CRITICAL INJURY (${why}): +${res.critBonus} straight to HP.`);
+      if (res.mortalPenalty) log.lines.push(`  Death Save Penalty +1 (now ${o.deathPenalty}).`);
       for (const inj of res.injuries) log.lines.push(`  ${inj.location === 'head' ? 'Head' : 'Body'} 2d6=${inj.roll}: ${inj.name} - ${inj.effect}`);
     }
     log.lines.push(`  ${o.name} ${res.hpBefore} -> ${res.hpAfter} HP (${stateLabel(res.state)})`);
@@ -4054,6 +4368,34 @@ function startUnitTurn(u) {
   state.side = u.side;
   u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false;
   u.deflectUsed = false; u.spotUsed = false;
+  u.mustReachCover = null;
+  u.attackChecks = 0; u.rofSource = null; u.ranThisTurn = false;
+  u.hitThisTurn = { brawl: [], melee: [], martial: [] };
+  u.usedMove = [];
+  // 4.3 Counter Throw wants every Melee Attack since your LAST Turn dodged. The slate is
+  // clean when your turn comes round; anything that lands before your next one clears it.
+  u.dodgedAllMelee = true;
+  u.held = false;
+  // 4.3 The choke counter only runs while it runs: let the target breathe for a Round and
+  // the three-Round clock starts again.
+  if (u.chokeOn && (!u.grappling || u.grappling.id !== u.chokeOn)) { u.chokeOn = null; u.chokeRounds = 0; }
+  // 4.2 Suppressive Fire: "Anyone that fails must use their next Move Action to get into
+  // cover. If that Move Action would be insufficient to get into cover, they must also use
+  // the Run Action." The Run Action is a second Move Action bought with your Action, so a
+  // unit that cannot reach cover in one Move loses its Action to the sprint as well.
+  if (u.suppressed) {
+    u.suppressed = false;
+    const spot = nearestCover(u);
+    if (!spot) {
+      pushLog(`${u.name} was suppressed and there is no cover to reach - it stays put.`);
+    } else {
+      const far = spot.cost > effStat(u, 'MOVE');
+      pushLog(`${u.name} is SUPPRESSED: its Move Action goes on reaching cover at ${spot.x},${spot.y}` +
+              (far ? ', and the Run Action with it - no Action this turn.' : '.'));
+      u.mustReachCover = spot;
+      if (far) { u.actedThisTurn = true; u.acted = true; }
+    }
+  }
   if (u.loseNextAction) { u.actedThisTurn = true; u.loseNextAction = false; pushLog(`${u.name}: Spinal Injury - no Action this turn.`); }
   // 6.1 The Meta's own upkeep: the NET Actions come back, anything owed comes off them, and
   // a burning deck bills the brain it is wired to before anything else happens.
@@ -4099,6 +4441,21 @@ function skipsTurn(u) {
   return !u || u.dead || u.removed || (u.down && u.hp >= 1);
 }
 // The next name down the initiative list; past the end, a new Round starts at the top.
+// 4.1 Hold Action. "You must choose a specified event to trigger the Action or a specific
+// number in the Initiative Queue when the action occurs." With no AI to interrupt, the
+// useful version of that here is the bottom of this Round's queue: the unit steps out of
+// its slot and acts after everyone else. It cannot be held across Rounds, so when the
+// Round turns over the slot goes back where Initiative put it.
+function holdToBottom(u) {
+  const i = state.order.indexOf(u.id);
+  if (i < 0) { afterAction(u); return; }
+  state.order.splice(i, 1);
+  state.order.push(u.id);
+  if (i <= state.orderIdx) state.orderIdx--;    // everyone after it shuffles up one
+  u.heldFrom = i;
+  advanceInitiative();
+}
+
 function advanceInitiative() {
   if (state.over) return;
   state.sel = null; state.reach = new Map(); state.menu = null; state.phase = 'select';
@@ -4108,6 +4465,15 @@ function advanceInitiative() {
     if (state.orderIdx >= state.order.length) {
       state.orderIdx = 0;
       state.turnNo++;
+      // 4.1 "You cannot Hold across Rounds." The queue goes back to Initiative order.
+      const holders = state.units.filter(x => x.held);
+      if (holders.length) {
+        state.order.sort((a, b) => {
+          const ua = state.units.find(x => x.id === a), ub = state.units.find(x => x.id === b);
+          return (ub ? ub.init : 0) - (ua ? ua.init : 0);
+        });
+        for (const x of holders) { x.held = false; x.heldFrom = null; }
+      }
       pushLog(`--- ROUND ${state.turnNo} ---`);
     }
     guard++;
@@ -4612,7 +4978,12 @@ function availableActions(u) {
       ? `${u.weapon}: needs BODY ${w.needBody} to fire unmounted (this one has ${effStat(u, 'BODY')})`
       : `${u.weapon}: the Smartgun Link needs Interface Plugs or a Subdermal Grip`, targets: [], dead: true });
   }
-  if (w.type === 'ranged' && !bodyShort && !smartShort) {
+  // 4.3 Iron Grip: "until the Grapple is broken, your target cannot make any Ranged Attacks."
+  if (u.noRanged && !u.grappledBy) { u.noRanged = false; u.ironGripOn = []; }
+  if (w.type === 'ranged' && u.noRanged)
+    acts.push({ id: 'irongripped', dead: true, targets: [],
+      label: `Iron Grip: no Ranged Attacks until the Grapple breaks` });
+  if (w.type === 'ranged' && !bodyShort && !smartShort && !u.noRanged) {
     const inRange = visible.filter(o => rangeDV(u.weapon, metresBetween(u, o)) != null);
     if (inRange.length && !w.afOnly) {
       acts.push({ id: 'single', label: `Attack (${w.dice}d6, ROF ${w.rof})`, targets: inRange });
@@ -4639,14 +5010,122 @@ function availableActions(u) {
   // 2.2 A Bayonet turns a shoulder arm into a 1d6 Light Melee Weapon as well.
   if (u.atFx && u.atFx.bayonet && adjacent.length) acts.push({ id: 'bayonet', label: 'Bayonet (1d6 Light Melee, ignores half SP)', targets: adjacent });
   if (adjacent.length) {
-    acts.push({ id: 'brawl', label: `Brawl (${brawlDice(effStat(u, 'BODY'), false)}d6 by BODY)`, targets: adjacent });
+    acts.push({ id: 'brawl', label: `Brawl (${brawlDice(effStat(u, 'BODY'), !!(u.fx && u.fx.cyberarm))}d6 by BODY${u.fx && u.fx.cyberarm && effStat(u, 'BODY') < 5 ? ', Cyberarm floor' : ''})`, targets: adjacent });
     acts.push({ id: 'grab', label: 'Grab / Grapple (opposed DEX + Brawling)', targets: adjacent });
-    if (u.grappling) {
-      acts.push({ id: 'choke', label: `Choke (${effStat(u, 'BODY')} damage straight to HP)`, targets: [u.grappling] });
-      acts.push({ id: 'throw', label: `Throw (${effStat(u, 'BODY')} to HP, target Prone)`, targets: [u.grappling] });
+    // 4.3 Martial Arts: 2 ROF, ignores half the SP, damage off the BODY table.
+    if (canMartial(u)) acts.push({ id: 'martial',
+      label: `Martial Arts - ${formOf(u)} (${brawlDice(effStat(u, 'BODY'), false)}d6 by BODY, ignores half SP)`,
+      targets: adjacent });
+  }
+  // 4.3 The Special Moves. Each appears only once its requirement is met, so the menu is
+  // the rule: if it is not there, you have not earned it this Turn.
+  if (canMartial(u)) {
+    const used = u.usedMove || [];
+    const dvOf = k => MARTIAL_MOVES[k].dv;
+    // Aikido - Disarming Combination: a Brawling AND a Martial Arts hit on the same target.
+    if (hasMove(u, 'disarm') && used.indexOf('disarm') < 0) {
+      const t = comboTargets(u, 'brawl', 'martial').filter(o => !o.droppedWeapon);
+      if (t.length) acts.push({ id: 'mm-disarm', targets: t, free: true,
+        label: `Disarming Combination - DV${dvOf('disarm')}, costs no Action: take or drop what they hold` });
+    }
+    // Aikido - Iron Grip: a target Grabbed and not already gripped.
+    if (hasMove(u, 'irongrip') && used.indexOf('irongrip') < 0 && u.grappling && !(u.ironGripOn || []).includes(u.grappling.id))
+      acts.push({ id: 'mm-irongrip', targets: [u.grappling],
+        label: `Iron Grip - DV${dvOf('irongrip')}: -2 on their escapes, and no Ranged Attacks while held` });
+    // Karate - Armor Breaking Combination: a Melee Weapon AND a Martial Arts hit, same target.
+    if (hasMove(u, 'armorbreak') && used.indexOf('armorbreak') < 0) {
+      const t = comboTargets(u, 'melee', 'martial');
+      if (t.length) acts.push({ id: 'mm-armorbreak', targets: t, free: true,
+        label: `Armor Breaking Combination - DV${dvOf('armorbreak')}, costs no Action: 2 more ablation` });
+    }
+    // Karate - Bone Breaking Strike: WILL 8+. Replaces both attacks.
+    if (hasMove(u, 'bonebreak') && effStat(u, 'WILL') >= 8 && adjacent.length) {
+      acts.push({ id: 'mm-bonebreak', targets: adjacent,
+        label: 'Bone Breaking Strike (instead of 2 Attacks): damage and Broken Ribs' });
+      acts.push({ id: 'mm-bonebreak-head', targets: adjacent,
+        label: 'Bone Breaking Strike at the head (-8, instead of 2 Attacks): Cracked Skull' });
+    }
+    // Judo - Counter Throw: every Melee Attack at you since your last Turn was dodged.
+    if (hasMove(u, 'counterthrow') && used.indexOf('counterthrow') < 0 && u.dodgedAllMelee && adjacent.length)
+      acts.push({ id: 'mm-counterthrow', targets: adjacent,
+        label: `Counter Throw - DV${dvOf('counterthrow')}: an unavoidable Throw, no Grapple needed` });
+    // Judo - Grab Escape: two Melee Attacks landed on the one holding you, this Turn.
+    if (hasMove(u, 'grabescape') && used.indexOf('grabescape') < 0 && u.grappledBy && hitLog(u, 'melee').includes(u.grappledBy.id))
+      acts.push({ id: 'mm-grabescape', targets: [u.grappledBy], free: true,
+        label: `Grab Escape - DV${dvOf('grabescape')}, costs no Action: out of the Grapple, their arm breaks` });
+    // Taekwondo - Pressure Point Strike: WILL 8+. Replaces both attacks.
+    if (hasMove(u, 'pressure') && effStat(u, 'WILL') >= 8 && adjacent.length) {
+      acts.push({ id: 'mm-pressure', targets: adjacent,
+        label: 'Pressure Point Strike (instead of 2 Attacks): damage and a Spinal Injury' });
+      acts.push({ id: 'mm-pressure-head', targets: adjacent,
+        label: 'Pressure Point Strike at the head (-8, instead of 2 Attacks): Brain Injury' });
+    }
+    // Taekwondo - Flying Kick: MOVE 8+, and 4m already covered this Turn.
+    if (hasMove(u, 'flyingkick') && effStat(u, 'MOVE') >= 8
+        && u.movedSquares * tune.tile_metres >= 4) {
+      const near = foes.filter(o => metresBetween(u, o) <= 4 && lineOfSight(state, u, o).clear);
+      if (near.length) acts.push({ id: 'mm-flyingkick', targets: near,
+        label: 'Flying Kick (the Action and all remaining movement): damage, and they go Prone' });
     }
   }
-  if (u.prone) acts.push({ id: 'getup', label: 'Get Up (an Action; Prone blocks moving)', targets: [] });
+  if (u.grappling) {
+    const g = u.grappling;
+    acts.push({ id: 'choke', label: `Choke (${effStat(u, 'BODY')} to HP${u.chokeOn === g.id ? `, round ${u.chokeRounds + 1} of 3` : ''})`, targets: [g] });
+    acts.push({ id: 'throw', label: `Throw (${effStat(u, 'BODY')} to HP, target Prone, ends the Grapple)`, targets: [g] });
+    // 4.4 "If you are already the Attacker in a Grapple, you can use an Action to 'equip'
+    // the defender as a Human Shield if you are not already wielding a shield."
+    if (!u.humanShield && !shieldUp(u))
+      acts.push({ id: 'humanshield', label: `Human Shield - wear ${g.name} (an Action; no help against melee or a head shot)`, targets: [] });
+    // "The Attacker can end the Grapple at any time without using an Action."
+    acts.push({ id: 'release', label: `Let go of ${g.name} (free, costs no Action)`, targets: [], free: true });
+  }
+  if (u.humanShield)
+    acts.push({ id: 'dropshield', label: `Stop using ${u.humanShield.name} as a shield (free - it just ends the Grapple)`, targets: [], free: true });
+  // 4.3 "the Defender, or any other Character, must use this Action to roll a successful
+  // Grab against the Attacker to break the Grapple."
+  {
+    const locked = state.units.filter(o => !o.dead && !o.removed && o.grappling &&
+      (o.grappling === u || squaresBetween(u, o) === 1) && o !== u);
+    if (locked.length) acts.push({ id: 'escape',
+      label: 'Break a Grapple (an Action: opposed DEX + Brawling against the one holding on)',
+      targets: locked });
+  }
+  // 4.4 Equipping and dropping a shield each take an Action.
+  if (u.shieldName && u.shieldName !== 'None' && !u.humanShield) {
+    if (!u.shieldUp) acts.push({ id: 'shield-up',
+      label: `Equip the ${u.shieldName} (an Action; ${u.shieldHp}/${u.shieldHpMax} HP, and it fills a hand)`, targets: [] });
+    else acts.push({ id: 'shield-down',
+      label: `Drop the ${u.shieldName} (an Action)`, targets: [] });
+  }
+  // 4.3 Throw an object: DEX + Athletics + 1d10, up to 25m, on the Grenade Launcher row.
+  // A thrown melee weapon deals its damage but does NOT halve SP.
+  if (WEAPONS[u.weapon] && WEAPONS[u.weapon].type === 'melee' && !u.droppedWeapon) {
+    const thrown = visible.filter(o => metresBetween(u, o) <= tune.throw_range_m &&
+      rangeDV('Grenade Launcher', metresBetween(u, o)) != null);
+    if (thrown.length) acts.push({ id: 'throwobj',
+      label: `Throw the ${u.weapon} (DEX + Athletics, up to ${tune.throw_range_m}m, full SP applies)`, targets: thrown });
+  }
+  // 4.1 Run: "Take an additional Move Action, but only if you have already taken a Move
+  // Action this Turn." It costs the Action.
+  if (u.movedSquares > 0 && !u.ranThisTurn && !u.prone)
+    acts.push({ id: 'run', label: `Run (spend the Action on a second Move Action: +${effStat(u, 'MOVE')} squares)`, targets: [] });
+  // 4.1 Hold Action: wait for a slot further down the Initiative Queue. It cannot be held
+  // across Rounds, so the turn simply comes back round at the bottom.
+  if (!u.held) acts.push({ id: 'hold',
+    label: 'Hold Action (drop to the bottom of this Round\'s queue and act there)', targets: [] });
+  // 4.4 "Anything you might want to take cover behind has HP, and a 2m/yds by 2m/yds
+  // (1 square) section of it can be attacked just like you can." Picking the person who is
+  // hiding is how you say which piece: the shot goes into whatever is between you.
+  {
+    const hiding = coverTargets(u);
+    if (hiding.length) acts.push({ id: 'shootcover',
+      label: 'Attack the cover someone is behind (the damage goes into the prop, not them)',
+      targets: hiding });
+  }
+  if (u.prone) acts.push({ id: 'getup',
+    label: hasMove(u, 'recovery')
+      ? `Get Up (an Action - Recovery: beat DV${MARTIAL_MOVES.recovery.dv} and it costs nothing)`
+      : 'Get Up (an Action; Prone blocks moving)', targets: [] });
   if (u.hp < 1 || foes.some(o => o.hp < 1)) {
     const hurt = state.units.filter(o => !o.dead && !o.removed && o.hp < u.maxHp && squaresBetween(u, o) <= 1);
     if (hurt.length) acts.push({ id: 'stabilize', label: 'Stabilize (TECH + First Aid vs the wound DV)', targets: hurt });
@@ -4660,6 +5139,28 @@ function availableActions(u) {
       : `Reload (${u.mag}/${full})`, targets: [] });
   }
   acts.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
+  // 4.1 Mid-Action, after one check of a 2 ROF source: the Attack Action is not finished,
+  // but nothing else can be done with it. Only another 2 ROF source may take the second
+  // check - which is also what stops two 1 ROF weapons sharing an Action.
+  if (u.acted) {
+    const freeOnly = acts.filter(a => a.free);
+    freeOnly.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
+    return freeOnly;
+  }
+  if (u.attackChecks >= 1) {
+    // Two checks is the ceiling: "you can never make more than two Attack Checks as part
+    // of an Action." After the second, only what costs no Action is left.
+    const second = u.attackChecks >= 2 ? []
+      : acts.filter(a => ATTACK_IDS.indexOf(a.id) >= 0 && attackROF(u, a.id) === 2 && a.targets.length);
+    const out = second.map(a => Object.assign({}, a, { label: a.label + '   [2nd of 2]' }));
+    // anything the book does not charge an Action for is still on the table
+    for (const a of acts) if (a.free) out.push(a);
+    const dropped = acts.filter(a => ATTACK_IDS.indexOf(a.id) >= 0 && attackROF(u, a.id) === 1);
+    if (dropped.length) out.push({ id: 'norof', dead: true,
+      label: `${dropped.length} 1 ROF option${dropped.length === 1 ? '' : 's'} are out - no two 1 ROF attacks in one Action`, targets: [] });
+    out.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
+    return out;
+  }
   return acts;
 }
 
@@ -4675,8 +5176,11 @@ function armorLine(u) {
   }
   const head = u.armorHead && u.armorHead !== u.armor ? `, ${u.armorHead} on the head` : '';
   const pen = u.armorPenalty ? `  penalty ${u.armorPenalty}` : '';
-  const sh = u.shieldName && u.shieldName !== 'None' ? `  ${u.shieldName} ${u.shieldHp}/${u.shieldHpMax} HP` : '';
-  return `SP ${u.spBody}/${u.spBodyMax} body  ${u.spHead}/${u.spHeadMax} head  (${u.armor}${head})${pen}${sh}`;
+  const sh = u.shieldName && u.shieldName !== 'None'
+    ? `  ${u.shieldName} ${u.shieldHp}/${u.shieldHpMax} HP${u.shieldUp ? ' UP' : ''}` : '';
+  const hs = u.humanShield ? `  wearing ${u.humanShield.name}` : '';
+  const fm = canMartial(u) ? `  ${formOf(u)}` : '';
+  return `SP ${u.spBody}/${u.spBodyMax} body  ${u.spHead}/${u.spHeadMax} head  (${u.armor}${head})${pen}${sh}${hs}${fm}`;
 }
 function weaponLine(u) {
   if (isMeta()) {
@@ -4709,7 +5213,18 @@ function doAction(u, act, target) {
   if (act.id === 'wait') { state.phase = 'facing'; state.menu = null; return; }
   if (isMeta()) { if (metaDoAction(u, act, target)) return; }
   const w = WEAPONS[u.weapon];
-  if (act.id === 'getup') { u.prone = false; pushLog(`${u.name} gets up.`); afterAction(u); return; }
+  if (act.id === 'getup') {
+    u.prone = false;
+    // 4.3 Recovery, the Shared Special Move: "Whenever you use the Get Up Action, you can
+    // attempt to beat a DV13... If you succeed, that Get Up Action didn't cost an Action."
+    if (hasMove(u, 'recovery')) {
+      const c = martialCheck(u);
+      const ok = beatsDV(c, MARTIAL_MOVES.recovery.dv);
+      pushLog(`${u.name} rolls up - Recovery: DEX + Martial Arts + 1d10(${c.nat}) = ${c.total} vs DV${MARTIAL_MOVES.recovery.dv} -> ${ok ? 'free' : 'it cost the Action'}`);
+      if (ok) { state.menu = null; state.phase = 'unit'; state.reach = reachable(state, u); return; }
+    } else pushLog(`${u.name} gets up.`);
+    afterAction(u); return;
+  }
   if (act.id === 'cantfire') { say(act.label); state.menu = null; return; }
   if (act.id === 'unjam') { u.jammed = false; pushLog(`${u.name} clears the jam on the ${u.weapon}.`); afterAction(u); return; }
   if (act.id === 'douse') { pushLog(`${u.name} puts the fire out.`); u.onFire = 0; afterAction(u); return; }
@@ -4730,16 +5245,27 @@ function doAction(u, act, target) {
     // 4.2 Suppressive Fire: everyone on foot within 25m, out of cover, in line of sight
     pushLog(`${u.name} lays down SUPPRESSIVE FIRE (10 rounds).`);
     u.mag = Math.max(0, u.mag - tune.autofire_bullets);
+    // One burst, one roll. Everyone caught in it contests that same total.
+    const att = skillCheck(effStat(u, 'REF'), skillLevel(u, 'Autofire'), actionMods(u, 'ranged'));
+    pushLog(`  ${u.name}: REF ${effStat(u, 'REF')} + Autofire ${skillLevel(u, 'Autofire')} + 1d10(${att.nat}) = ${att.total}`);
+    let caught = 0;
     for (const o of state.units) {
-      if (o.dead || o.removed || o.side === u.side) continue;
+      // "Everyone on foot within 25m, out of cover, and in your line of sight" - the book
+      // does not say enemies. Your own people duck too.
+      if (o.dead || o.removed || o === u) continue;
       if (metresBetween(u, o) > tune.suppressive_range_m) continue;
-      if (!lineOfSight(state, u, o).clear) continue;
+      if (!lineOfSight(state, u, o).clear) continue;    // out of cover and in sight
+      caught++;
       const def = skillCheck(effStat(o, 'WILL'), skillLevel(o, 'Concentration'), actionMods(o));
-      const att = skillCheck(effStat(u, 'REF'), skillLevel(u, 'Autofire'), actionMods(u, 'ranged'));
       const held = def.total >= att.total;   // the defender wins ties
-      pushLog(`  ${o.name}: WILL+Concentration ${def.total} vs ${u.name} REF+Autofire ${att.total} -> ${held ? 'holds' : 'must run for cover'}`);
-      if (!held) { o.suppressed = true; o.flash = 0.25; }
+      pushLog(`  ${o.name}${o.side === u.side ? ' (own side)' : ''}: WILL+Concentration ${def.total} vs ${att.total} -> ${held ? 'holds' : 'must run for cover'}`);
+      if (!held) {
+        o.suppressed = true; o.suppressedFrom = { gx: u.gx, gy: u.gy, prone: false };
+        o.flash = 0.25;
+        spawnFloater(o, 'SUPPRESSED', COL.warn, { size: tune.float_size * 0.55, bold: false });
+      }
     }
+    if (!caught) pushLog('  Nobody is in the open inside 25m.');
     afterAction(u); return;
   }
   if (act.id === 'stabilize') {
@@ -4751,7 +5277,15 @@ function doAction(u, act, target) {
     const c = skillCheck(effStat(u, 'TECH'), skill, actionMods(u));
     const ok = beatsDV(c, dv);
     pushLog(`${u.name} stabilizes ${o.name}: TECH ${effStat(u, 'TECH')} + ${skill} + 1d10(${c.nat}) = ${c.total} vs DV${dv} -> ${ok ? 'stabilized' : 'failed'}`);
-    if (ok && o.hp < 1) { o.hp = 1; o.down = false; o.mortal = false; pushLog(`  ${o.name} is back to 1 HP, unconscious for a minute.`); }
+    if (ok && o.hp < 1) {
+      o.hp = 1; o.down = false; o.mortal = false;
+      // 5.1 "...until you are brought back to 1HP by Stabilization, where it resets to your
+      // Base Death Save Penalty."
+      const shed = o.deathPenalty - (o.baseDeathPenalty || 0);
+      o.deathPenalty = o.baseDeathPenalty || 0;
+      pushLog(`  ${o.name} is back to 1 HP, unconscious for a minute.` +
+        (shed > 0 ? ` Death Save Penalty drops ${shed} to its base of ${o.deathPenalty}.` : ''));
+    }
     afterAction(u); return;
   }
   if (act.id === 'grab') {
@@ -4769,9 +5303,28 @@ function doAction(u, act, target) {
     const o = target;
     const before = o.hp;
     o.hp -= dmg;
-    if (act.id === 'choke' && o.hp < 1) { o.hp = 1; pushLog(`${u.name} chokes ${o.name} unconscious at 1 HP.`); }
+    // 4.3 "If damage dealt by a Choke would reduce a target with MORE THAN 1 HP to less
+    // than 0 HP, they are instead left at 1 HP and are Unconscious." At exactly 1 HP there
+    // is no such mercy.
+    if (act.id === 'choke' && before > 1 && o.hp < 1) {
+      o.hp = 1; o.down = true;
+      pushLog(`${u.name} chokes ${o.name} unconscious at 1 HP.`);
+    }
+    if (act.id === 'choke') {
+      // "if you Choke the same target for 3 successive Rounds, they go Unconscious
+      // regardless of their Hit Point total."
+      u.chokeRounds = (u.chokeOn === o.id) ? u.chokeRounds + 1 : 1;
+      u.chokeOn = o.id;
+      if (u.chokeRounds >= 3 && !o.down) {
+        o.down = true;
+        pushLog(`  Three Rounds of it. ${o.name} goes out regardless of HP.`);
+        spawnFloater(o, 'OUT COLD', COL.gold, { size: tune.float_size * 0.6, bold: false });
+      }
+    }
     if (act.id === 'throw') {
       o.prone = true; u.grappling = null; o.grappledBy = null;
+      if (u.humanShield === o) u.humanShield = null;
+      u.chokeRounds = 0; u.chokeOn = null;
       pushLog(`${u.name} throws ${o.name}: ${dmg} straight to HP, ${before} -> ${o.hp}, and Prone.`);
     } else {
       pushLog(`${u.name} chokes ${o.name}: ${dmg} straight to HP, ${before} -> ${o.hp}.`);
@@ -4782,13 +5335,217 @@ function doAction(u, act, target) {
     afterAction(u); return;
   }
 
+  // ---- 4.3 MARTIAL ARTS SPECIAL MOVES ---------------------------------------------------
+  if (act.id.indexOf('mm-') === 0) {
+    const o = target;
+    const headShot = act.id.slice(-5) === '-head';
+    const key = act.id.slice(3).replace('-head', '');
+    const mv = MARTIAL_MOVES[key];
+
+    // The three "instead of making 2 Attacks" moves: one strike, with an injury riding on it.
+    if (key === 'bonebreak' || key === 'pressure' || key === 'flyingkick') {
+      let mods = headShot ? -8 : 0;
+      if (key === 'flyingkick') {
+        // "Use your Action and all your remaining movement this Turn to fling forward."
+        u.movedSquares = effStat(u, 'MOVE');
+      }
+      const log = resolveAttack(state, u, o, 'martial', { mods, luck: state.luckSpend });
+      state.luckSpend = 0;
+      pushLog(`> ${u.name} ${mv.label}${headShot ? ' at the head' : ''} -> ${o.name}`);
+      for (const l of log.lines) pushLog('  ' + l);
+      if (log.hit) {
+        const inj = key === 'bonebreak' ? (headShot ? Object.assign({ roll: 9, location: 'head' }, CRIT_HEAD[9])
+                                                   : Object.assign({ roll: 5, location: 'body' }, CRIT_BODY[5]))
+                  : key === 'pressure'  ? (headShot ? Object.assign({ roll: 3, location: 'head' }, CRIT_HEAD[3])
+                                                   : Object.assign({ roll: 10, location: 'body' }, CRIT_BODY[10]))
+                  : null;
+        if (inj) {
+          if (o.injuries.some(i => i.name === inj.name)) pushLog(`  ${o.name} already has ${inj.name}; no second one.`);
+          else {
+            o.injuries.push(inj);
+            if (inj.deathPenalty) { o.deathPenalty += inj.deathPenalty; o.baseDeathPenalty += inj.deathPenalty; }
+            if (inj.loseAction) o.loseNextAction = true;
+            pushLog(`  ${o.name} suffers ${inj.name} - ${inj.effect}`);
+            spawnFloater(o, inj.name, COL.gold, { size: tune.float_size * 0.55, bold: false, lift: 1.2 });
+          }
+        }
+        if (key === 'flyingkick') {
+          o.prone = true;
+          pushLog(`  ${o.name} is knocked Prone.`);
+        }
+      }
+      startCutin(u, o, log, mv.label, 'martial');
+      checkOver();
+      u.attackChecks = 2;                       // it replaced both attacks
+      afterAction(u, { attack: 'martial' }); return;
+    }
+
+    // The rest beat a flat DV with the Martial Arts Special Move Resolution.
+    const c = martialCheck(u);
+    const ok = beatsDV(c, mv.dv);
+    pushLog(`${u.name} - ${mv.label}: DEX ${effStat(u, 'DEX')} + Martial Arts ${skillLevel(u, 'Martial Arts')} + 1d10(${c.nat}) = ${c.total} vs DV${mv.dv} -> ${ok ? 'it lands' : 'it does not'}`);
+    if (ok) {
+      if (key === 'disarm') {
+        o.droppedWeapon = true;
+        pushLog(`  ${o.name} loses the ${o.weapon}: it is on the floor.`);
+      } else if (key === 'irongrip') {
+        u.ironGripOn = (u.ironGripOn || []).concat([o.id]);
+        o.noRanged = true;
+        pushLog(`  ${o.name} escapes at a further -2 from here, and can make no Ranged Attacks until the Grapple breaks.`);
+      } else if (key === 'armorbreak') {
+        const a = tune.armor_break_ablate;
+        o.spBody = Math.max(0, o.spBody - a);
+        o.spHead = Math.max(0, o.spHead - a);
+        pushLog(`  ${o.name}'s armour is ablated by ${a} more: SP ${o.spBody} body, ${o.spHead} head.`);
+      } else if (key === 'counterthrow' || key === 'grabescape') {
+        if (key === 'counterthrow') {
+          // "You use the Throw Action on one target... This throw cannot be avoided."
+          const dmg = effStat(u, 'BODY');
+          const before = o.hp;
+          o.hp -= dmg; o.prone = true;
+          if (u.grappling === o) { u.grappling = null; o.grappledBy = null; }
+          pushLog(`  ${o.name} goes over: ${dmg} straight to HP, ${before} -> ${o.hp}, and Prone.`);
+          spawnBlood(o, dmg); if (o.hp < 1) o.down = true;
+          checkOver();
+        } else {
+          if (o.grappling === u) { o.grappling = null; u.grappledBy = null; }
+          if (o.ironGripOn) o.ironGripOn = [];
+          const inj = Object.assign({ roll: 6, location: 'body' }, CRIT_BODY[6]);
+          pushLog(`  ${u.name} is out of the Grapple.`);
+          if (!o.injuries.some(i => i.name === inj.name)) {
+            o.injuries.push(inj); o.droppedWeapon = true;
+            pushLog(`  ${o.name} takes a Broken Arm and drops what was in that hand.`);
+          }
+        }
+      }
+      spawnFloater(o, mv.label, COL.gold, { size: tune.float_size * 0.5, bold: false, lift: 1.1 });
+    }
+    u.usedMove = (u.usedMove || []).concat([key]);   // "Once per Turn"
+    if (mv.free) {
+      state.menu = null;
+      if (u.acted) { state.phase = 'facing'; }
+      else { state.phase = 'unit'; state.reach = reachable(state, u); }
+      return;
+    }
+    afterAction(u); return;
+  }
+
+  // 4.3 "The Attacker can end the Grapple at any time without using an Action."
+  if (act.id === 'release' || act.id === 'dropshield') {
+    const o = u.grappling || u.humanShield;
+    if (o) { o.grappledBy = null; o.noRanged = false; pushLog(`${u.name} lets go of ${o.name}.`); }
+    u.grappling = null; u.humanShield = null; u.chokeRounds = 0; u.chokeOn = null; u.ironGripOn = [];
+    state.menu = null; state.phase = 'unit'; state.reach = reachable(state, u);
+    return;                                      // free: the Action is untouched
+  }
+  // 4.3 "the Defender, or any other Character, must use this Action to roll a successful
+  // Grab against the Attacker to break the Grapple, which ends it for everyone involved."
+  if (act.id === 'escape') {
+    const o = target;                            // the one doing the holding
+    const held = o.grappling;
+    // 4.3 Iron Grip: "the target you are grappling makes all future attempts to escape this
+    // Grapple at an additional -2."
+    const grip = (o.ironGripOn && held && o.ironGripOn.indexOf(held.id) >= 0) ? -2 : 0;
+    const a = skillCheck(effStat(u, 'DEX'), skillLevel(u, 'Brawling'), actionMods(u, 'melee') + grip);
+    const b = skillCheck(effStat(o, 'DEX'), skillLevel(o, 'Brawling'), actionMods(o, 'melee'));
+    const win = opposed(a, b);
+    pushLog(`${u.name} tries to break ${o.name}'s grip: ${a.total}${grip ? ` (Iron Grip ${grip})` : ''} vs ${b.total} -> ${win ? 'BROKEN' : 'it holds'}`);
+    if (win) {
+      if (held) { held.grappledBy = null; held.noRanged = false; }
+      o.grappling = null; o.humanShield = null; o.chokeRounds = 0; o.chokeOn = null;
+      if (o.ironGripOn) o.ironGripOn = [];
+    }
+    afterAction(u); return;
+  }
+  // 4.4 Human Shield
+  if (act.id === 'humanshield') {
+    const o = u.grappling;
+    u.humanShield = o;
+    pushLog(`${u.name} hauls ${o.name} up as a Human Shield. ${u.name} counts as in cover; ${o.name} cannot dodge.`);
+    pushLog('  It stops nothing from a melee attack or an Aimed Shot to the head.');
+    afterAction(u); return;
+  }
+  // 4.4 Equipping and dropping a shield each cost an Action.
+  if (act.id === 'shield-up' || act.id === 'shield-down') {
+    u.shieldUp = (act.id === 'shield-up');
+    pushLog(u.shieldUp
+      ? `${u.name} brings the ${u.shieldName} up (${u.shieldHp}/${u.shieldHpMax} HP). It counts as cover, and there is no dodging behind it.`
+      : `${u.name} drops the ${u.shieldName}.`);
+    afterAction(u); return;
+  }
+  // 4.1 Run: an additional Move Action, bought with the Action.
+  if (act.id === 'run') {
+    u.ranThisTurn = true;
+    u.movedSquares = Math.max(0, u.movedSquares - effStat(u, 'MOVE'));
+    pushLog(`${u.name} runs: a second Move Action, ${effStat(u, 'MOVE')} more squares, and the Action is gone.`);
+    u.acted = true;
+    state.menu = null; state.reach = reachable(state, u); state.phase = 'unit';
+    say(`Run: ${effStat(u, 'MOVE') - u.movedSquares} squares left and no Action. V ends the turn.`);
+    return;
+  }
+  // 4.1 Hold Action. It cannot be held across Rounds, so it waits at the bottom of this one.
+  if (act.id === 'hold') {
+    u.held = true;
+    pushLog(`${u.name} holds its Action and drops to the bottom of this Round's queue.`);
+    holdToBottom(u);
+    return;
+  }
+  // 4.4 Shooting the cover apart. "At 0 HP, cover is destroyed. If a cover's HP drops to 0,
+  // excess damage is lost and doesn't harm any targets hiding behind it."
+  if (act.id === 'shootcover') {
+    const los = lineOfSight(state, u, target);
+    const prop = los.prop;
+    if (!prop) { say('Nothing breakable is in the way any more.'); state.menu = null; return; }
+    const wp = WEAPONS[u.weapon];
+    const mode = wp.type === 'melee' ? 'melee' : 'single';
+    if (!canHurtCover(u, prop, mode)) {
+      say(`Steel. Bare hands will not mark it without a Cyberarm or BODY 10.`); state.menu = null; return;
+    }
+    const dice = roll(wp.dice || 1, 6);
+    const raw = sum(dice);
+    const res = damageCover(prop, raw);
+    pushLog(`${u.name} shoots the cover ${target.name} is behind: ${dice.join('+')} = ${raw}, ${res.after}/${prop.maxHp} HP left.`);
+    if (res.destroyed) {
+      pushLog(`  The ${PROPS[prop.kind].name} is destroyed. Excess damage is lost - ${target.name} is untouched, and in the open now.`);
+      boardKey = '';
+    }
+    if (wp.mag) u.mag = Math.max(0, u.mag - 1);
+    afterAction(u, { attack: 'single' }); return;
+  }
+  // 4.3 Throw an object: DEX + Athletics + 1d10 on the Grenade Launcher row, up to 25m.
+  // "Melee weapons deal their stated damage when thrown, but don't halve SP."
+  if (act.id === 'throwobj') {
+    const o = target, m = metresBetween(u, o);
+    const dv = rangeDV('Grenade Launcher', m);
+    const wp = WEAPONS[u.weapon];
+    const c = skillCheck(effStat(u, 'DEX'), skillLevel(u, 'Athletics'), actionMods(u, 'ranged'));
+    let hit = beatsDV(c, dv);
+    let line = `${u.name} throws the ${u.weapon} at ${o.name}: DEX ${effStat(u, 'DEX')} + Athletics ${skillLevel(u, 'Athletics')} + 1d10(${c.nat}) = ${c.total} vs DV${dv} at ${Math.round(m * 10) / 10}m`;
+    // "If you are throwing the object at a person that can dodge bullets, they can choose
+    // to dodge your object as well."
+    if (hit && mayDodge(o) && !shieldUp(o)) {
+      const dg = skillCheck(effStat(o, 'DEX'), skillLevel(o, 'Evasion'), actionMods(o));
+      if (dg.total >= c.total) { hit = false; line += ` - ${o.name} dodges it (${dg.total})`; }
+    }
+    pushLog(line + (hit ? ' -> hit' : ' -> it clatters past'));
+    u.droppedWeapon = true;                       // it is on the floor over there now
+    if (hit) {
+      const dice = roll(wp.dice || 1, 6);
+      const res = applyDamage(o, dice, { fromAttack: true, location: 'body' });  // halfSP: no
+      pushLog(`  ${dice.join('+')} = ${res.rolled} - SP${res.sp} -> ${res.toHP} HP. ${o.name} ${res.hpBefore} -> ${res.hpAfter}.`);
+      if (res.toHP > 0) { spawnBlood(o, res.toHP); spawnFloater(o, res.toHP, COL.scarlet); }
+      if (o.hp < 1) o.down = true;
+      checkOver();
+    }
+    afterAction(u); return;
+  }
+
   // an attack
   u.anim = 'fire'; u.animT = 0;
   tone(act.id === 'autofire' ? 160 : 230, 0.09, 'square', 0.25);
   // 2.2 The underbarrels and the bayonet fire as their own weapon class, off their own ammo.
-  const ALT = { 'ub-gl': 'Grenade Launcher', 'ub-shot': 'Shotgun', 'bayonet': 'Light Melee' };
   const MODE = { 'ub-gl': 'blast', 'ub-shot': 'shells', 'bayonet': 'melee' };
-  const asWeapon = ALT[act.id] || null;
+  const asWeapon = ALT_WEAPON[act.id] || null;
   const mode = MODE[act.id] || act.id;
   if (asWeapon) {
     u.ub = u.ub || {};
@@ -4828,7 +5585,16 @@ function doAction(u, act, target) {
   }
   startCutin(u, target, log, act.label, act.id);
   checkOver();
-  afterAction(u);
+  afterAction(u, { attack: act.id });
+}
+// Does this unit have anything left it may do without an Action?
+function hasFreeAction(u) {
+  return availableActions(u).some(a => a.free);
+}
+// Open the action list, but only show what is still allowed.
+function openActionMenu(u) {
+  state.menu = { kind: 'actions', items: availableActions(u) };
+  state.menuIndex = 0;
 }
 // One Action a turn. Say so plainly - an ignored keypress reads as a broken game.
 function sayActionSpent(u) {
@@ -4837,7 +5603,7 @@ function sayActionSpent(u) {
     ? `${u.name} has spent its Action this turn. ${left} square${left === 1 ? '' : 's'} of movement left - V ends the turn.`
     : `${u.name} has spent its Action and its movement. V ends the turn.`);
 }
-function afterAction(u) {
+function afterAction(u, opts) {
   state.menu = null;
   // 3. In the Meta a turn is one Move Action plus ALL of your NET Actions, by Interface Rank,
   // rather than the single Action a body gets. The turn is over when they run out.
@@ -4858,8 +5624,30 @@ function afterAction(u) {
     } else state.phase = 'facing';
     return;
   }
+  // 4.1 A 2 ROF source gets a second Attack Check inside the same Attack Action, and the
+  // movement may be split around it: move, shoot, move, shoot, move.
+  if (opts && opts.attack) {
+    u.attackChecks = (u.attackChecks || 0) + 1;
+    u.rofSource = opts.attack;
+    const rof = attackROF(u, opts.attack);
+    if (rof === 2 && u.attackChecks < 2 && !u.down && !u.dead && !u.removed) {
+      const mv = effStat(u, 'MOVE') - u.movedSquares;
+      state.reach = reachable(state, u);
+      state.phase = 'unit';
+      say(`ROF 2 - one attack left of two${mv > 0 ? `, ${mv} square${mv === 1 ? '' : 's'} of movement` : ''}. V ends the turn.`);
+      return;
+    }
+  }
   u.acted = true;                       // the Action is spent; the Move Action may not be
   const left = effStat(u, 'MOVE') - u.movedSquares;
+  // 4.3 A combination that costs no Action is still available after the Action is gone:
+  // hold the unit on the board so the player can take it.
+  if (availableActions(u).some(a => a.free && a.id.indexOf('mm-') === 0)) {
+    state.reach = reachable(state, u);
+    state.phase = 'unit';
+    say(`Action spent, but a Special Move is open that costs none. F to take it, V to end the turn.`);
+    return;
+  }
   if (left > 0 && !u.down && !u.dead) {
     state.reach = reachable(state, u);
     state.phase = 'unit';
@@ -5391,8 +6179,8 @@ function playUpdate(dt) {
   }
   if (pressed('KeyF')) {
     const fu = state.sel || activeUnit();
-    if (fu && fu.acted) sayActionSpent(fu);
-    else if (fu) { state.menu = { kind: 'actions', items: availableActions(fu) }; state.menuIndex = 0; }
+    if (fu && fu.acted && !hasFreeAction(fu)) sayActionSpent(fu);
+    else if (fu) openActionMenu(fu);
   }
   if (pressed('KeyL') && state.sel && state.sel.luckPool > 0) {
     state.luckSpend++; state.sel.luckPool--; say(`LUCK spent: +${state.luckSpend} to the next check.`);
@@ -5408,11 +6196,11 @@ function playUpdate(dt) {
       const key = c.y * state.room.w + c.x;
       if (on && on.side !== u.side) {
         state.inspect = on;
-        if (u.acted) sayActionSpent(u);
-        else { state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0; }
+        if (u.acted && !hasFreeAction(u)) sayActionSpent(u);
+        else openActionMenu(u);
       } else if (on === u) {
-        if (u.acted) sayActionSpent(u);
-        else { state.menu = { kind: 'actions', items: availableActions(u) }; state.menuIndex = 0; }
+        if (u.acted && !hasFreeAction(u)) sayActionSpent(u);
+        else openActionMenu(u);
       } else if (state.reach.has(key)) {
         startMove(u, pathTo(state, u, state.reach, c.x, c.y));
       } else if (on) {
@@ -6540,6 +7328,12 @@ function creatorFields() {
       detail: `${SHIELDS[op.shield || 'None'].cost}eb - ${SHIELDS[op.shield || 'None'].note}` },
     { k: 'kit', label: 'Worn kit', value: op.kit || 'None', kind: 'choice', options: Object.keys(WORN_KIT),
       detail: `${WORN_KIT[op.kit || 'None'].cost}eb, no Humanity Loss - ${WORN_KIT[op.kit || 'None'].note}` },
+    // 4.3 "You can't use a Martial Arts Special Move without at least one point in that
+    // move's Form." The Form costs nothing: it is what the Martial Arts Skill was trained in.
+    { k: 'form', label: 'Martial Arts Form', value: op.form || 'None', kind: 'choice', options: FORM_NAMES,
+      detail: `${FORMS[op.form || 'None'].blurb}` +
+        (op.form && op.form !== 'None' && (op.skills['Martial Arts'] || 0) < 1
+          ? '   -- needs at least 1 point in Martial Arts to use' : '') },
   ]);
 }
 

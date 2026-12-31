@@ -47,7 +47,9 @@ window.CONFIG = {
   crit_bonus_damage: { value: 5, min: 0, max: 15, step: 1 },     // HP straight through armour on a Critical Injury
   ablate_normal: { value: 1, min: 0, max: 4, step: 1 },          // SP lost when damage penetrates
   ablate_ap: { value: 2, min: 0, max: 4, step: 1 },              // SP lost, armour-piercing ammo
-  ap_damage_halved: { value: 1, min: 0, max: 1, step: 1 },       // 1 = AP ammo halves damage after SP (RED)
+  // NOT a RED rule. The equipment list gives Armor-Piercing one effect: it ablates 2 SP
+  // instead of 1. Left here as a switch so a table can house-rule it back on.
+  ap_damage_halved: { value: 0, min: 0, max: 1, step: 1 },       // 1 = AP ammo halves damage after SP
   luck_per_point: { value: 1, min: 0, max: 3, step: 1 },         // bonus to a check per LUCK point spent
   seriously_wounded_penalty: { value: -2, min: -6, max: 0, step: 1 },
   mortally_wounded_penalty: { value: -4, min: -8, max: 0, step: 1 },
@@ -58,6 +60,9 @@ window.CONFIG = {
   suppressive_range_m: { value: 25, min: 5, max: 60, step: 5 },
   shotgun_shell_range_m: { value: 6, min: 2, max: 20, step: 1 },
   explosive_radius_sq: { value: 2, min: 1, max: 5, step: 1 },    // squares from centre; RED's 5x5 is radius 2
+  armor_break_ablate: { value: 2, min: 0, max: 6, step: 1 },     // 4.3 Karate Armor Breaking Combination
+  throw_range_m: { value: 25, min: 5, max: 50, step: 1 },        // 4.3 a thrown object reaches 25m
+  cover_attack_range_m: { value: 50, min: 5, max: 200, step: 5 },// how far off you may shoot at cover
   dodge_min_ref: { value: 8, min: 2, max: 10, step: 1 },         // REF needed to dodge a ranged attack
 
   // ---- Character creation pools ----------------------------------------------------

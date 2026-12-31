@@ -74,10 +74,21 @@ window.CONFIG = {
   roster_max: { value: 100, min: 3, max: 200, step: 1 },         // how many operatives the roster holds
   roster_page: { value: 12, min: 3, max: 24, step: 3 },          // cards shown at once on the Operatives screen
 
-  // ---- Netrunning ------------------------------------------------------------------
-  net_floor_dice: { value: 3, min: 1, max: 6, step: 1 },         // 3d6 floors
-  net_branch_threshold: { value: 7, min: 2, max: 11, step: 1 },  // 1d10 of this or more adds a branch
-  net_zap_damage_dice: { value: 1, min: 1, max: 4, step: 1 },    // Zap: 1d6
+  // ---- The Meta (netrunning) -------------------------------------------------------
+  net_zap_damage_dice: { value: 1, min: 1, max: 4, step: 1 },    // Zap: 1d6 into the cortex
+  // 2.2 The ROP Humanity Threshold. 0 keeps the sandbox open: a runner under HUM 20 is
+  // flagged and takes the -2, but is never refused at the door. 1 enforces the lockout.
+  net_humanity_gate: { value: 0, min: 0, max: 1, step: 1 },
+  // 6.2 Traps are wired into Nodes by hand in the room editor, not rolled for.
+  net_fire_damage: { value: 2, min: 0, max: 6, step: 1 },        // a burning deck, HP a turn
+  net_tether_max: { value: 3, min: 0, max: 3, step: 1 },         // 5.2 Load Balancer passengers
+  // 4.2 Rewiring the Core Node: sustained pressure over several NET Actions, at a harder DV
+  net_virus_actions: { value: 3, min: 1, max: 6, step: 1 },
+  net_virus_dv_bonus: { value: 4, min: 0, max: 10, step: 1 },
+  // The Meta is played on the board now: an avatar moves on its link, not its legs.
+  net_move_base: { value: 3, min: 1, max: 10, step: 1 },          // squares, + half Interface Rank
+  net_scan_radius: { value: 6, min: 1, max: 20, step: 1 },        // how far a Scanner sweep reads
+  net_scan_dv: { value: 13, min: 6, max: 24, step: 1 },           // 1.1 Everyday
 
   // ---- The look --------------------------------------------------------------------
   cam_tilt_deg: { value: 42, min: 15, max: 80, step: 1 },        // Vandal Hearts angled view

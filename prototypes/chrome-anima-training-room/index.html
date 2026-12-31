@@ -27,13 +27,13 @@
 <script src="assets/sprites.js?v=72b0a9b319"></script>
 <script src="assets/cutins.js?v=6e9b3ab81d"></script>
 <script src="assets/skins.js?v=862626a009"></script>
-<script src="config.js?v=f62f1d4499"></script>
+<script src="config.js?v=bdf35527e5"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
      One line per file - a file:// page cannot list a folder, so this IS the index. -->
 <script src="data/library.js?v=cbb9a568cc"></script>
-<script src="data/rooms/mercato-sotterraneo.js?v=d777d5bfd2"></script>
-<script src="data/rooms/vicolo-abbandonato.js?v=7f6f4de58a"></script>
+<script src="data/rooms/mercato-sotterraneo.js?v=78a6462134"></script>
+<script src="data/rooms/vicolo-abbandonato.js?v=2d52143e0d"></script>
 <script src="data/operatives/vespa-kerenzik.js?v=c41b212539"></script>
 <script>
 'use strict';
@@ -669,44 +669,196 @@ const terrainIn = (g) => TERRAIN_KEYS.filter(k => TERRAIN[k].group === g);
 const propsIn = (g) => PROP_KEYS.filter(k => PROPS[k].group === g);
 
 
-// 6.2 Black ICE. [PER, SPD, ATK, DEF, REZ]
-const BLACK_ICE = {
-  Asp:        { per: 6, spd: 4, atk: 2, def: 2, rez: 15, kind: 'ap', effect: 'Destroys a random Program on the deck' },
-  Giant:      { per: 2, spd: 2, atk: 8, def: 4, rez: 25, kind: 'ap', brain: 3, effect: '3d6 brain damage and a forced Unsafe Jack Out' },
-  Hellhound:  { per: 6, spd: 6, atk: 6, def: 2, rez: 20, kind: 'ap', brain: 2, effect: '2d6 brain damage; sets the deck on fire for 2 HP a turn' },
-  Kraken:     { per: 4, spd: 6, atk: 8, def: 2, rez: 30, kind: 'ap', brain: 3, effect: '3d6 brain damage; blocks travel and safe Jack Out for 1 turn' },
-  Liche:      { per: 2, spd: 8, atk: 6, def: 2, rez: 25, kind: 'ap', effect: '-1d6 INT, REF and DEX for one hour' },
-  Raven:      { per: 2, spd: 6, atk: 4, def: 4, rez: 15, kind: 'ap', brain: 1, effect: 'Derezzes a random Defender, then 1d6 brain damage' },
-  Scorpion:   { per: 2, spd: 2, atk: 6, def: 2, rez: 15, kind: 'ap', effect: '-1d6 MOVE for one hour' },
-  Skunk:      { per: 2, spd: 2, atk: 4, def: 4, rez: 10, kind: 'ap', effect: '-2 to Slide' },
-  Wisp:       { per: 2, spd: 4, atk: 4, def: 4, rez: 15, kind: 'ap', brain: 1, effect: '1d6 brain damage and -1 NET Action next turn' },
-  Dragon:     { per: 6, spd: 4, atk: 6, def: 6, rez: 30, kind: 'prog', progDice: 6, effect: '6d6 against a Program; destroyed if derezzed' },
-  Killer:     { per: 2, spd: 8, atk: 4, def: 6, rez: 20, kind: 'prog', progDice: 4, effect: '4d6 against a Program; destroyed if derezzed' },
-  Sabertooth: { per: 2, spd: 8, atk: 6, def: 6, rez: 25, kind: 'prog', progDice: 6, effect: '6d6 against a Program; destroyed if derezzed' },
+// ============================================================================================
+// 6. THE META - VerTech's Receive Only Protocol
+//    Spec: .claude/docs/chrome-anima-netrunning.md. The resolution math is Cyberpunk RED's
+//    and does not change: Interface + 1d10 against a DV, ties fail. What changes is the cast.
+//    ROP authenticates on a living human brain wave, so no AI, bot or autonomous construct
+//    can be inserted into the Meta. Black ICE and Demons cannot exist there and are gone.
+//    Corporate security is two things instead: living SysAdmins, who are operatives off your
+//    own roster built to the ordinary character rules, and illegal hardware Neural Traps
+//    wired into the Node.
+// ============================================================================================
+
+// 1. The Meta's Domains. ROP reads what you want and routes you to the matching one.
+const META_DOMAINS = [
+  { id: 'Entertainment', sub: ['Streamer Stage', 'Braindance Vault', 'Arena Lobby'] },
+  { id: 'Adult',         sub: ['Private Club', 'Members Floor', 'Back Room'] },
+  { id: 'News',          sub: ['Wire Desk', 'Source Locker', 'Retraction Archive'] },
+  { id: 'Finance',       sub: ['Transaction Ledger', 'Escrow Vault', 'Board Room'] },
+  { id: 'Sports',        sub: ['Fixtures Feed', 'Book Floor', 'Owners Box'] },
+];
+
+// 2.2 The Humanity Threshold. ROP measures the same psychological brackets RED uses for
+// cyberpsychosis, so chrome is what locks a netrunner out. In this sandbox the LOCKOUT is
+// off by default (config: net_humanity_gate), because the room is for practice and the owner
+// asked that it be ignorable. Dissociative Drift is a modifier rather than a gate, so its -2
+// applies either way, and the band is always shown.
+const ROP_BANDS = [
+  { min: 30, status: 'Verified Human',      mod: 0,  detect: 0, locked: false,
+    note: 'full, unrestricted ROP authentication' },
+  { min: 20, status: 'Dissociative Drift',  mod: -2, detect: 2, locked: false,
+    note: 'ROP struggles to parse fragmented brain waves: -2 on every Interface check, and patrols get +2 to spot the anomaly' },
+  { min: -999, status: 'Non-Human Rejection', mod: -2, detect: 2, locked: true,
+    note: 'too dissociated to route. ROP refuses the signature until Humanity Loss Therapy brings HUM back to 20' },
+];
+function ropBand(hum) { return ROP_BANDS.find(b => hum >= b.min) || ROP_BANDS[ROP_BANDS.length - 1]; }
+
+// 6.2 Illegal Neural Traps. Hardware, not programs: they do not roam, take no turns and roll
+// no initiative. A Trap fires ONCE, when it is tripped - a failed Scanner sweep, a
+// booby-trapped File or Gate, or an Unsafe Jack Out - and is spent afterwards. The stat
+// blocks are RED's Anti-Personnel Black ICE, which is what the spec directs.
+// [PER, SPD, ATK, DEF, REZ]
+const NEURAL_TRAPS = {
+  'Synapse Jolt': { red: 'Wisp', per: 2, spd: 4, atk: 4, def: 4, rez: 15, brain: 1, fx: 'netaction',
+    effect: '1d6 brain damage, and one NET Action fewer next turn (never below 2)' },
+  'Filter Shredder': { red: 'Raven', per: 2, spd: 6, atk: 4, def: 4, rez: 15, brain: 1, fx: 'derez',
+    effect: 'derezzes one active Defender, then 1d6 brain damage' },
+  'Cortex Burn': { red: 'Hellhound', per: 6, spd: 6, atk: 6, def: 2, rez: 20, brain: 2, fx: 'fire',
+    effect: '2d6 brain damage, and the deck burns at 2 HP a turn until a Meat Action puts it out - unless Insulated Wiring is fitted' },
+  'Neuro-Spike': { red: 'Giant', per: 2, spd: 2, atk: 8, def: 4, rez: 25, brain: 3, fx: 'eject',
+    effect: '3d6 brain damage and an immediate forced Unsafe Jack Out - blocked only by a KRASH Barrier' },
+  'Lock-Cage': { red: 'Kraken', per: 4, spd: 6, atk: 8, def: 2, rez: 30, brain: 3, fx: 'cage',
+    effect: '3d6 brain damage; safe Jack Out and deeper travel are blocked until the end of your next turn' },
 };
-// 6.2 Demons
-const DEMONS = {
-  Imp:    { rez: 15, interface: 3, actions: 2, cn: 14, cost: 1000 },
-  Efreet: { rez: 25, interface: 4, actions: 3, cn: 14, cost: 5000 },
-  Balron: { rez: 30, interface: 7, actions: 4, cn: 14, cost: 10000 },
-};
-// 6.2 Programs
+const TRAP_KEYS = Object.keys(NEURAL_TRAPS);
+
+// 5.1 Neural Amplifiers and Wave-Filters: RED's Programs, reflavoured. Every one keeps its
+// exact REZ, its 1 slot and its price; only what it represents changes. Zap is not here - it
+// is an Interface ability every netrunner has, and costs nothing.
 const PROGRAMS = {
-  Eraser:            { slot: 1, rez: 7, cost: 20,  kind: 'booster', bonus: ['Cloak', 2] },
-  'See Ya':          { slot: 1, rez: 7, cost: 20,  kind: 'booster', bonus: ['Pathfinder', 2] },
-  'Speedy Gonzalvez':{ slot: 1, rez: 7, cost: 100, kind: 'booster', bonus: ['Speed', 2] },
-  Worm:              { slot: 1, rez: 7, cost: 50,  kind: 'booster', bonus: ['Backdoor', 2] },
-  Armor:             { slot: 1, rez: 7, cost: 50,  kind: 'defender', note: '-4 brain damage' },
-  Flak:              { slot: 1, rez: 7, cost: 50,  kind: 'defender', note: 'non-Black-ICE attacker ATK to 0' },
-  Shield:            { slot: 1, rez: 7, cost: 20,  kind: 'defender', note: 'stops the first brain damage, then derezzes' },
+  // Boosters - cognitive amplifiers, always on
+  Eraser:             { slot: 1, rez: 7, cost: 20,  kind: 'booster', bonus: ['Cloak', 2],      note: 'brain-wave tuner: +2 to Cloak' },
+  'See Ya':           { slot: 1, rez: 7, cost: 20,  kind: 'booster', bonus: ['Pathfinder', 2], note: '+2 to Pathfinder' },
+  'Speedy Gonzalvez': { slot: 1, rez: 7, cost: 100, kind: 'booster', bonus: ['Speed', 2],      note: '+2 to Speed: the roll that decides whether a Trap gets its hit in first' },
+  Worm:               { slot: 1, rez: 7, cost: 50,  kind: 'booster', bonus: ['Backdoor', 2],   note: '+2 to Backdoor' },
+  // Defenders - synaptic shields, always on until they derez
+  Armor:  { slot: 1, rez: 7, cost: 50, kind: 'defender', soak: 4,
+    note: 'surge suppressor: takes 4 off every brain hit' },
+  Flak:   { slot: 1, rez: 7, cost: 50, kind: 'defender', flak: 1,
+    note: "drops a human SysAdmin's Attacker pulse to ATK 0. Does nothing against a Neural Trap" },
+  Shield: { slot: 1, rez: 7, cost: 20, kind: 'defender', eatsFirst: 1,
+    note: 'eats the first brain hit outright, then derezzes' },
+  // Attackers - directed wave-pulses. One use each: the amplifier deactivates after it fires.
+  Hellbolt:         { slot: 1, rez: 7, cost: 100, kind: 'attacker', brain: 2, fx: 'fire',
+    note: '2d6 brain damage and sets the target deck and clothing alight' },
+  Vrizzbolt:        { slot: 1, rez: 7, cost: 50,  kind: 'attacker', brain: 1, fx: 'netaction',
+    note: '1d6 brain damage and one NET Action fewer on their next turn' },
+  Nervescrub:       { slot: 1, rez: 7, cost: 100, kind: 'attacker', brain: 0, fx: 'scrub',
+    note: '-1d6 to INT, REF and DEX for an hour. No brain damage' },
+  'Poison Flatline':{ slot: 1, rez: 7, cost: 100, kind: 'attacker', brain: 0, fx: 'burnprog',
+    note: 'destroys one amplifier on the target deck outright' },
+  Superglue:        { slot: 1, rez: 7, cost: 100, kind: 'attacker', brain: 0, fx: 'glue',
+    note: 'blocks deeper travel and safe Jack Out for 1d6 rounds' },
+  // Anti-Program Attackers. The spec names Sword and Banhammer but gives no price, so these
+  // are RED's own: both Premium, 100eb.
+  Sword:      { slot: 1, rez: 7, cost: 100, kind: 'attacker', brain: 0, fx: 'burnprog', progDice: 2,
+    note: "2d6 against one of the target's amplifiers. Price is RED's: the spec does not give one" },
+  Banhammer:  { slot: 1, rez: 7, cost: 100, kind: 'attacker', brain: 0, fx: 'burnprog', progDice: 3,
+    note: "3d6 against one of the target's amplifiers. Price is RED's: the spec does not give one" },
 };
+const PROGRAM_KEYS = Object.keys(PROGRAMS);
+
+// 5. Cyberdeck quality: Option Slots and price. A Bodyweight Suit or a Cyberarm Cyberdeck
+// adds one slot on top, which the chrome already grants through fx.deckSlot.
+const DECK_QUALITY = {
+  Poor:      { slots: 5, cost: 100 },
+  Standard:  { slots: 7, cost: 500 },
+  Excellent: { slots: 9, cost: 1000 },
+};
+const DECK_QUALITY_KEYS = Object.keys(DECK_QUALITY);
+
+// 5.2 Cyberdeck Hardware. Shares the deck's Option Slots with the amplifiers.
+const DECK_HARDWARE = {
+  'Backup Drive':       { slots: 2, cost: 100,
+    note: 'an amplifier destroyed in a run is restored the moment the run ends' },
+  'DNA Lock':           { slots: 2, cost: 100,
+    note: 'biometric lock: DV17 Electronics/Security Tech to use this deck without you' },
+  'Hardened Circuitry': { slots: 1, cost: 100,
+    note: 'the deck cannot be EMPed or disabled' },
+  'Insulated Wiring':   { slots: 1, cost: 100,
+    note: 'the deck cannot catch fire. Stops Cortex Burn and Hellbolt dead' },
+  'KRASH Barrier':      { slots: 2, cost: 100,
+    note: 'you cannot be forced out of the Meta. Blocks Neuro-Spike' },
+  'Range Upgrade':      { slots: 1, cost: 100,
+    note: 'ROP signal penetration: holds the link through corporate jamming, metro concrete and Faraday shielding' },
+  'Load Balancer':      { slots: 2, cost: 1000, needs: ['Standard', 'Excellent'],
+    note: 'spreads ROP bandwidth across tethered passengers: carry up to 3 into the Node, and redirect what lands on you onto them' },
+};
+const DECK_HARDWARE_KEYS = Object.keys(DECK_HARDWARE);
+
+// 4. Chemical enhancers. The spec gives Boost "+2 INT", but an Interface check is
+// Interface + 1d10 with no STAT in it at all, so +2 INT would buy nothing at the table. By
+// the owner's decision the bonus lands instead on the two Deconstruction checks the spec
+// names - Backdoor and Virus - which is what "analytical checks around deconstruction" means
+// in practice.
+const STREET_DRUGS = {
+  Boost: { cost: 50, hours: 24, deconstruct: 2, dv: 17,
+    effect: '+2 to Deconstruction: Backdoor and Virus',
+    risk: 'DV17 or -2 INT whenever off Boost, until it is cured' },
+  'Black Lace': { cost: 50, hours: 24, ignoreSerious: true, humDice: 2, dv: 17,
+    effect: 'ignore the Seriously Wounded -2 for the whole run',
+    risk: 'DV17. 2d6 temporary Humanity Loss the moment it is taken, which can drop you under the ROP threshold mid-run. Given back after 24h on a success; permanent plus a -2 REF addiction on a failure' },
+  Synthcoke: { cost: 20, hours: 4, ref: 1, dv: 15,
+    effect: '+1 REF in meatspace, juggling the goggles',
+    risk: 'DV15 or an addiction penalty whenever off it' },
+};
+const DRUG_KEYS = Object.keys(STREET_DRUGS);
+
 // 6.1 NET Actions per turn by Interface Rank
 function netActions(rank) { return rank >= 10 ? 5 : rank >= 7 ? 4 : rank >= 4 ? 3 : 2; }
-// 6.3 Lobby table, 1d6
-const NET_LOBBY = [
-  { kind: 'File', dv: 6 }, { kind: 'Password', dv: 6 }, { kind: 'Password', dv: 8 },
-  { kind: 'ICE', ice: 'Skunk' }, { kind: 'ICE', ice: 'Wisp' }, { kind: 'ICE', ice: 'Killer' },
-];
+
+// ---- The Meta on the board -------------------------------------------------------------
+// The Meta is a rendered VR space, so it is the same rooms, the same props and the same
+// textures as Meatspace. What changes is the ruleset: no weapons, no armour, no bodies.
+//
+// 4.2 Range. Cyberpunk RED's netrunning has no distances at all - these DVs are INVENTED for
+// a board that does have them, and they are one table for everybody. Interface Rank is
+// already in every roll (Interface + 1d10), so it is deliberately NOT also widening the
+// bands: a high-Rank netrunner reaches further because they roll better, not twice over.
+// Bands are the weapon table's: 0-6, 7-12, 13-25, 26-50, 51-100m. null is out of reach.
+const PULSE_DV = [13, 15, 17, 20, 25, null, null, null];
+function pulseDV(metres) {
+  const b = rangeBand(metres);
+  if (b < 0) return null;
+  return PULSE_DV[b];
+}
+// 3. An avatar moves on its link, not its legs: BODY, DEX and MOVE mean nothing in here.
+// 3 + half Interface Rank keeps it inside the range the rooms are already built around.
+function netMoveSquares(u) {
+  return tune.net_move_base + Math.ceil((u.iface || 1) / 2);
+}
+
+// 3. What a prop can be in the Meta. The prop keeps its art, its cover HP and its silhouette;
+// the role is marked on top of it in the room editor and saved with the room. Only the Core
+// survives its casing being wrecked - everything else is lost with the prop.
+const NODE_ROLES = {
+  file:    { label: 'File',         glyph: 'F', colour: '#d9b96a', verb: 'eyedee',
+             note: 'read it with Eye-Dee: is it genuine, and what is it worth' },
+  gate:    { label: 'Security Gate', glyph: 'G', colour: '#ff2b4a', verb: 'backdoor',
+             note: 'deconstruct the ROP boundary with Backdoor' },
+  control: { label: 'Control Node', glyph: 'C', colour: '#2b6bff', verb: 'control',
+             note: 'seize the cameras, doors and turrets hung off it' },
+  core:    { label: 'Core Node',    glyph: 'X', colour: '#39ff88', verb: 'virus',
+             note: 'rewire its own logic with sustained pressure. Cannot be destroyed' },
+};
+const NODE_ROLE_KEYS = Object.keys(NODE_ROLES);
+function nodeOn(tile) {
+  return (tile && tile.prop && tile.prop.node && NODE_ROLES[tile.prop.node.role]) ? tile.prop.node : null;
+}
+function nodeTiles(room) {
+  const out = [];
+  for (let y = 0; y < room.h; y++) for (let x = 0; x < room.w; x++) {
+    const n = nodeOn(room.tiles[y][x]);
+    if (n) out.push({ x, y, node: n, tile: room.tiles[y][x] });
+  }
+  return out;
+}
+// A room is only a Subdomain once somebody has marked what the props are.
+function roomIsMarked(room) { return nodeTiles(room).length > 0; }
+// 6.3 Lobby table, 1d6. RED's rolls 4-6 were Skunk, Wisp and Killer; Skunk and Killer cannot
+// exist in the Meta, so the three lightest Neural Traps stand in, in the same ascending
+// order of threat. ASSUMED - the spec does not rewrite the lobby table.
 // 6.3 Difficulty tiers. The spec names the four tiers and their DVs but not the 3d6 mapping:
 // the bands below are ASSUMED (reported as a guess), the DVs are the spec's.
 const NET_TIERS = [
@@ -814,6 +966,14 @@ function chromeAtkMods(u, mode, metres) {
 // Armour penalties hit REF, DEX and MOVE (min 0); injuries hit MOVE.
 function effStat(u, name) {
   let v = u.stats[name];
+  // In the Meta the avatar runs on the link: MOVE comes off Interface Rank, and worn armour
+  // is not there to slow anything down. Injuries and the wound states still apply below.
+  if (name === 'MOVE' && state && state.mode === 'net') {
+    let m = netMoveSquares(u);
+    for (const inj of u.injuries) if (inj.move) m += inj.move;
+    if (woundState(u) === 'mortal') m += tune.mortally_wounded_move;
+    return Math.max(1, m);
+  }
   // 5.1 The highest Armor Penalty among every piece worn, applied once.
   const pen = u.armorPenalty != null ? u.armorPenalty : (ARMOR[u.armor] || ARMOR.None).penalty;
   if (name === 'REF' || name === 'DEX' || name === 'MOVE') v = Math.max(0, v + pen);
@@ -990,6 +1150,9 @@ function blankOperative(name) {
     weaponQuality: 'Standard', attach: [], armorHead: 'Light Armorjack', shield: 'None', kit: 'None',
     speedware: 'None',
     chrome: {},          // 8.2: what is installed, by installation point. See CHROME_CATS.
+    // 5. the cyberdeck: quality, amplifiers and hardware, bought once and used every run
+    deck: { quality: 'None', programs: [], hardware: [] },
+    drugs: [],           // 4. which street drugs this operative doses before a run
     skillChip: null,     // the skill a Skill Chip is loaded with, when one is fitted
     chassis: 'ironclad',
     spent: { stat: 0, skill: 0, eb: 0 },
@@ -1423,6 +1586,54 @@ function armorHeadOf(op) {
   if (ARMOR[op.armor] && ARMOR[op.armor].where === 'suit') return op.armor;
   return op.armorHead && ARMOR[op.armorHead] ? op.armorHead : 'None';
 }
+// 5. THE CYBERDECK, carried on the operative so it is bought once and used in every run.
+// Amplifiers (PROGRAMS) and Hardware (DECK_HARDWARE) share the deck's Option Slots. Two
+// things add a slot on top of the quality: a Cyberarm Cyberdeck (fx.deckSlot, any module)
+// and a Bodyweight Suit, whose extra slot RED reserves for Hardware.
+function deckOf(op) {
+  if (!op.deck || typeof op.deck !== 'object') op.deck = { quality: 'None', programs: [], hardware: [] };
+  if (!DECK_QUALITY[op.deck.quality] && op.deck.quality !== 'None') op.deck.quality = 'None';
+  if (!Array.isArray(op.deck.programs)) op.deck.programs = [];
+  if (!Array.isArray(op.deck.hardware)) op.deck.hardware = [];
+  op.deck.programs = op.deck.programs.filter(n => !!PROGRAMS[n]);
+  op.deck.hardware = op.deck.hardware.filter(n => !!DECK_HARDWARE[n]);
+  return op.deck;
+}
+function deckSlotsMax(op) {
+  const d = deckOf(op);
+  if (d.quality === 'None') return 0;
+  return DECK_QUALITY[d.quality].slots + (chromeFx(op).deckSlot || 0);
+}
+// The Bodyweight Suit's slot takes Hardware and nothing else, so it is counted separately.
+function deckHardwareBonus(op) { return (ARMOR[op.armor] || ARMOR.None).deckSlot || 0; }
+function deckSlotsUsed(op) {
+  const d = deckOf(op);
+  let n = 0;
+  for (const p of d.programs) n += PROGRAMS[p].slot;
+  let hw = 0;
+  for (const h of d.hardware) hw += DECK_HARDWARE[h].slots;
+  // the suit's hardware-only slot absorbs what it can before the shared pool is touched
+  return n + Math.max(0, hw - deckHardwareBonus(op));
+}
+function deckCost(op) {
+  const d = deckOf(op);
+  let eb = d.quality === 'None' ? 0 : DECK_QUALITY[d.quality].cost;
+  for (const p of d.programs) eb += PROGRAMS[p].cost;
+  for (const h of d.hardware) eb += DECK_HARDWARE[h].cost;
+  return eb;
+}
+function hasHardware(op, name) { return deckOf(op).hardware.indexOf(name) >= 0; }
+// 2. What ROP needs on the body before a deck is any use. None of this blocks a jack-in in
+// the sandbox; it is reported so you can see why a run is going badly.
+function ropReadiness(op) {
+  const fx = chromeFx(op), d = deckOf(op);
+  const missing = [];
+  if (!chromeAll(op).some(c => c.item.n === 'Neural Link')) missing.push('Neural Link');
+  if (!fx.plugs) missing.push('Interface Plugs');
+  if (d.quality === 'None') missing.push('a Cyberdeck');
+  return missing;
+}
+
 function ebSpent(op) {
   let eb = weaponPrice(op, op.weapon) + weaponPrice(op, op.sidearm);
   for (const a of attachOn(op)) eb += ATTACHMENTS[a].cost || 0;
@@ -1432,7 +1643,7 @@ function ebSpent(op) {
   eb += (SHIELDS[op.shield] || SHIELDS.None).cost || 0;
   eb += (WORN_KIT[op.kit] || WORN_KIT.None).cost || 0;
   eb += (AMMO[op.ammo] || AMMO.Basic).cost || 0;
-  return eb + chromeCost(op);
+  return eb + chromeCost(op) + deckCost(op);
 }
 function operativeValid(op) {
   const errs = [];
@@ -1440,6 +1651,8 @@ function operativeValid(op) {
   if (sp > tune.stat_points) errs.push(`STAT points over by ${sp - tune.stat_points}`);
   if (sk > tune.skill_points) errs.push(`Skill points over by ${sk - tune.skill_points}`);
   if (tune.eb_limit > 0 && eb > tune.starting_eb) errs.push(`Over budget by ${eb - tune.starting_eb}eb`);
+  const dUsed = deckSlotsUsed(op), dMax = deckSlotsMax(op);
+  if (dUsed > dMax) errs.push(`Cyberdeck over by ${dUsed - dMax} Option Slot${dUsed - dMax === 1 ? '' : 's'}`);
   for (const b of BASIC_SKILLS) if ((op.skills[b] || 0) < tune.basic_skill_min)
     errs.push(`${b} below the Basic Skill minimum`);
   for (const s of STATS) {
@@ -1543,6 +1756,12 @@ function migrateOperative(op) {
     if (!Array.isArray(op.chrome[cat.key])) continue;
     op.chrome[cat.key] = op.chrome[cat.key].filter(n => !!chromeItem(cat.key, n));
   }
+  if (!op.deck || typeof op.deck !== 'object' || Array.isArray(op.deck)) {
+    op.deck = { quality: 'None', programs: [], hardware: [] };
+  }
+  if (!Array.isArray(op.drugs)) op.drugs = [];
+  op.drugs = op.drugs.filter(n => !!STREET_DRUGS[n]);
+  deckOf(op);
   if (op.skillChip === undefined) op.skillChip = null;
   if (op.weaponQuality === undefined) op.weaponQuality = 'Standard';
   if (!Array.isArray(op.attach)) op.attach = [];
@@ -1590,6 +1809,15 @@ function defaultRoster() {
     for (const k in skillList) op.skills[k] = skillList[k];
     return op;
   };
+  // rank, deck quality, amplifiers, hardware, and whatever they dose on the way in
+  const deck = (op, rank, quality, programs, hardware, drugs) => {
+    op.roleRank = rank;
+    // 2. ROP routes on a live brain wave: a Neural Link to carry it, Plugs to reach the deck.
+    op.chrome = Object.assign({}, op.chrome, { neural: ['Neural Link', 'Interface Plugs'] });
+    op.deck = { quality, programs: programs.slice(), hardware: hardware.slice() };
+    op.drugs = (drugs || []).slice();
+    return op;
+  };
   //            INT REF DEX TECH COOL WILL LUCK MOVE BODY EMP
   return [
     mk('Ironclad', 'Solo', 'ironclad',
@@ -1613,6 +1841,29 @@ function defaultRoster() {
          'Conversation': 2, 'Human Perception': 2, 'Persuasion': 2, 'Brawling': 2,
          'Language (Streetslang)': 2, 'Local Expert (Your Home)': 2, 'Criminology': 3 },
        'Sniper Rifle', 'Kevlar'),
+    // Two Netrunners, so the Meta room has somebody to put in it out of the box: one going
+    // in and one already on shift. Both are ordinary operatives - the only thing that makes
+    // a SysAdmin a SysAdmin is which side you put them on.
+    deck(mk('Vespera', 'Netrunner', 'karla',
+       [8,  6,  6,  7,   5,   7,   5,   6,   4,   6],
+       { 'Electronics/Security Tech': 6, 'Cryptography': 5, 'Perception': 5, 'Concentration': 6,
+         'Stealth': 4, 'Evasion': 4, 'Handgun': 3, 'Athletics': 3, 'Education': 4,
+         'Library Search': 4, 'First Aid': 2, 'Brawling': 2, 'Conversation': 2,
+         'Human Perception': 2, 'Persuasion': 2, 'Language (Streetslang)': 2,
+         'Local Expert (Your Home)': 2 },
+       'Medium Pistol', 'Light Armorjack'),
+       6, 'Excellent', ['See Ya', 'Worm', 'Armor', 'Shield', 'Vrizzbolt', 'Superglue'],
+       ['Range Upgrade', 'KRASH Barrier'], []),
+    deck(mk('Castellan', 'Netrunner', 'drbo',
+       [7,  6,  5,  8,   6,   7,   4,   5,   5,   5],
+       { 'Electronics/Security Tech': 6, 'Cryptography': 4, 'Perception': 6, 'Concentration': 5,
+         'Criminology': 4, 'Evasion': 3, 'Handgun': 4, 'Education': 4, 'Tactics': 4,
+         'Athletics': 2, 'First Aid': 2, 'Brawling': 2, 'Conversation': 2,
+         'Human Perception': 2, 'Persuasion': 2, 'Stealth': 2,
+         'Language (Streetslang)': 2, 'Local Expert (Your Home)': 2 },
+       'Heavy Pistol', 'Kevlar'),
+       5, 'Standard', ['Eraser', 'Armor', 'Flak', 'Hellbolt', 'Nervescrub'],
+       ['Insulated Wiring', 'Hardened Circuitry'], []),
   ];
 }
 
@@ -1717,7 +1968,16 @@ function roomFromJSON(txt) {
     const t = r.tiles[y][x];
     if (!t.t) t.t = 'plain';
     if (t.e == null) t.e = 0;
-    if (t.prop && t.prop.hp == null) t.prop = newProp(t.prop.kind);
+    if (t.prop && t.prop.hp == null) { const keep = t.prop.node; t.prop = newProp(t.prop.kind); if (keep) t.prop.node = keep; }
+    if (t.prop && t.prop.node) {
+      const nd = t.prop.node;
+      if (!NODE_ROLES[nd.role]) delete t.prop.node;
+      else {
+        if (typeof nd.dv !== 'number') nd.dv = 8;
+        if (nd.trap && !NEURAL_TRAPS[nd.trap]) nd.trap = null;
+        nd.found = false;
+      }
+    }
   }
   if (!r.starts) r.starts = { 0: [], 1: [] };
   return r;
@@ -1783,6 +2043,14 @@ function mapTools(r) {
       }
     },
     prop: (x, y, kind, v) => put(x, y, { prop: kind, v }),
+    // Mark the prop already on this square as a Node of the Meta. role is one of
+    // file / gate / control / core; dv defaults to Standard; trap names a Neural Trap.
+    node: (x, y, role, dv, trap) => {
+      if (!inb(x, y)) return;
+      const t = r.tiles[y][x];
+      if (!t.prop || !NODE_ROLES[role]) return;
+      t.prop.node = { role, dv: dv || 8, trap: (trap && NEURAL_TRAPS[trap]) ? trap : null, found: false };
+    },
     start: (side, x, y) => { if (inb(x, y)) (r.starts[side] || (r.starts[side] = [])).push([x, y]); },
   };
 }
@@ -3709,6 +3977,10 @@ function beginPractice() {
   state.inspect = null;
   pushLog(`PRACTICE BEGINS - ${state.room.name}`);
   pushLog(`PREPARATION. Spend Role Rank points and switch on speedware, then roll Initiative.`);
+  if (state.mode === 'net') {
+    pushLog(`THE META - ${state.room.name} rendered. ${nodeTiles(state.room).length} Nodes.`);
+    netPrepAll();
+  }
   buildBoard(state.room, true);
   state.stage = 'prep';
   scene = 'play';
@@ -3783,6 +4055,21 @@ function startUnitTurn(u) {
   u.actedThisTurn = false; u.movedThisTurn = false; u.movedSquares = 0; u.acted = false;
   u.deflectUsed = false; u.spotUsed = false;
   if (u.loseNextAction) { u.actedThisTurn = true; u.loseNextAction = false; pushLog(`${u.name}: Spinal Injury - no Action this turn.`); }
+  // 6.1 The Meta's own upkeep: the NET Actions come back, anything owed comes off them, and
+  // a burning deck bills the brain it is wired to before anything else happens.
+  if (isMeta()) {
+    u.netLeft = Math.max(0, u.maxNet - u.actionDebt);
+    if (u.actionDebt) pushLog(`${u.name} is down to ${u.netLeft} NET Action${u.netLeft === 1 ? '' : 's'} this turn.`);
+    u.actionDebt = 0;
+    u.slidThisTurn = false;
+    if (u.glued > 0) u.glued--;
+    if (u.caged > 0) u.caged--;
+    if (u.burning > 0 && !u.dead) {
+      u.hp = Math.max(0, u.hp - u.burning);
+      pushLog(`${u.name}'s deck is still burning: ${u.burning} HP, down to ${u.hp}/${u.maxHp}.`);
+      spawnFloater(u, String(u.burning), COL.warn);
+    }
+  }
   if (u.hp < 1 && !u.dead) {
     const ds = deathSave(u);
     pushLog(`${u.name} DEATH SAVE: 1d10(${ds.nat}) + ${ds.penalty} = ${ds.total} vs BODY ${u.body} -> ${ds.survived ? 'survives' : 'DEAD'}`);
@@ -3850,7 +4137,10 @@ function checkOver() {
   if (a === 0 || b === 0) {
     state.over = true;
     state.winner = a === 0 && b === 0 ? null : (a === 0 ? 1 : 0);
-    state.gained = state.winner == null ? 'Both sides down' : `Side ${state.winner === 0 ? 'A (scarlet)' : 'B (cobalt)'} holds the room`;
+    const side = state.winner === 0 ? 'A (scarlet)' : 'B (cobalt)';
+    state.gained = state.winner == null
+      ? (isMeta() ? 'Nobody is left in the Subdomain' : 'Both sides down')
+      : isMeta() ? `Side ${side} still has the run` : `Side ${side} holds the room`;
     scene = 'results';
   }
 }
@@ -3922,8 +4212,385 @@ function dirBetween(x0, y0, x1, y1) {
   if (y1 < y0) return 0; if (x1 > x0) return 1; if (y1 > y0) return 2; return 3;
 }
 
+// ============================================================================================
+// 10.5 THE META RULESET - the same board, played by different rules
+//      A netrunning practice runs in this scene, on this room, with these props and these
+//      textures, because the Meta is a rendered VR space and that is what it renders. What
+//      changes is everything about resolution: no weapons, no armour, no bodies. Every check
+//      is Interface + 1d10, an avatar moves on its link, and a prop is a Node as well as cover.
+// ============================================================================================
+
+function isMeta() { return state.mode === 'net'; }
+
+// Jacking a unit in. makeUnit already built the whole RED body, so the wound states, Death
+// Saves and Critical Injuries work in here untouched; this hangs the Meta on top of it.
+function netPrepUnit(u) {
+  const op = u.op, d = deckOf(op);
+  u.iface = op.role === 'Netrunner' ? op.roleRank : 1;
+  u.maxNet = netActions(u.iface);
+  u.netLeft = u.maxNet;
+  u.deck = { quality: d.quality, programs: d.programs.slice(), hardware: d.hardware.slice(),
+             spent: [], lost: [] };
+  u.shieldUp = d.programs.indexOf('Shield') >= 0;
+  u.cloak = 0; u.glued = 0; u.caged = 0; u.burning = 0; u.scrub = 0; u.actionDebt = 0;
+  u.files = 0; u.nodesHeld = 0; u.rewired = 0; u.virusWork = 0;
+  u.drugs = (op.drugs || []).slice();
+  u.blackLace = false;
+  u.passengers = []; u.host = null; u.redirect = 'self';
+  u.slidThisTurn = false;
+  // 6.3 Worn armour is not in the Meta at all. Only the deck's Defenders stand in the way.
+  u.spBody = 0; u.spHead = 0; u.spBodyMax = 0; u.spHeadMax = 0;
+  u.armorPenalty = 0;
+  const hum = opHumanity(op);
+  u.humNow = hum.cur; u.humWas = hum.cur;
+  u.homeStart = { x: u.gx, y: u.gy };     // safe Jack Out is only from where you came in
+  doseAndAuthenticate(u);
+  if (u.out) { u.removed = true; }
+}
+function netPrepAll() {
+  for (const u of state.units) netPrepUnit(u);
+  // 5.2 Session Tethering. The passengers walk themselves around the Node now - what the
+  // Load Balancer still does is decide who wears an incoming effect.
+  for (const side of [0, 1]) {
+    const mine = state.units.filter(u => u.side === side && !u.removed);
+    const host = mine.find(u => loadBalancer(u));
+    if (!host) continue;
+    const riders = mine.filter(u => u !== host).slice(0, tune.net_tether_max);
+    host.passengers = riders;
+    for (const p of riders) p.host = host;
+    if (riders.length) pushLog(`${host.name}'s Load Balancer tethers ${riders.map(r => r.name).join(', ')}: what lands on the host can be pushed onto them.`);
+  }
+}
+
+// ---- Nodes on the board ----------------------------------------------------------------
+function nodeAdjacent(u) {
+  const out = [];
+  for (const d of [[0, -1], [1, 0], [0, 1], [-1, 0]]) {
+    const x = u.gx + d[0], y = u.gy + d[1];
+    const t = tileAt(state.room, x, y);
+    const n = nodeOn(t);
+    if (n && !t.prop.destroyed) out.push({ x, y, node: n, prop: t.prop, tile: t });
+  }
+  return out;
+}
+function nodeLabel(e) {
+  const r = NODE_ROLES[e.node.role];
+  const trap = (e.node.trap && e.node.found && !e.node.sprung) ? `  !${e.node.trap}` : '';
+  return `${r.label} DV${e.node.dv} on the ${PROPS[e.prop.kind].name}${trap}`;
+}
+// Wrecking the casing takes the Node with it - except the Core, which is the architecture
+// itself rather than a box sitting in the room.
+function nodeWrecked(prop, x, y) {
+  const n = prop.node;
+  if (!n || !NODE_ROLES[n.role]) return;
+  if (n.role === 'core') {
+    pushLog(`The Core's casing is wrecked, but the Core is the architecture: it is still there to be rewired.`);
+    return;
+  }
+  pushLog(`The ${NODE_ROLES[n.role].label} at ${x},${y} is destroyed with its casing. Whatever it held is gone.`);
+  n.destroyed = true;
+}
+
+// ---- Resolution ---------------------------------------------------------------------------
+// 4.2 A pulse is a ranged attack with no weapon behind it. It rolls Interface + 1d10 against
+// the Range DV, and a netrunner on the other end wrestles back with their own Interface -
+// RED lets a defender substitute an active defence for the Range DV, and this is that, with
+// the harder of the two standing. The bands never widen with Rank: Rank is already in the roll.
+function metaPulse(u, target, name, prog) {
+  const m = metresBetween(u, target);
+  const dv = pulseDV(m);
+  if (dv == null) { say('Out of reach: no pulse carries that far.'); return false; }
+  const los = lineOfSight(state, u, target);
+  if (!los.clear) { say(`No line: ${los.name || 'something is in the way'}.`); return false; }
+  const a = skillCheck(u.iface, 0, netMods(u, 'Attack') + state.luckSpend);
+  const dfRoll = skillCheck(target.iface, 0, netMods(target, 'Defence'));
+  const against = Math.max(dv, dfRoll.total);
+  state.luckSpend = 0;
+  pushLog(`${u.name} fires ${name} at ${target.name} - ${Math.round(m * 10) / 10}m, Pulse DV ${dv}, they wrestle back with ${dfRoll.total}.`);
+  pushLog(`  ${u.iface} + 1d10(${a.nat})${fmtMod(netMods(u, 'Attack'))} = ${a.total} vs ${against} -> ${a.total > against ? 'THROUGH' : 'turned aside'}`);
+  if (a.total <= against) return true;
+  // 5.1 Flak drops a human attacker's pulse to ATK 0. Useless against hardware, but this is a
+  // person, so it works - and only on a pulse that would otherwise have landed.
+  if (target.deck.programs.indexOf('Flak') >= 0) {
+    pushLog(`  ${target.name}'s Flak reduces the pulse to ATK 0: nothing gets through.`);
+    return true;
+  }
+  // 4.4 Cover still counts: the props are rendered solid, and a pulse that clips one is eaten
+  // by it. The prop takes the damage instead - which is how you break a Node open, or deny it.
+  const bc = blockChance(state, target, u);
+  if (bc > 0 && Math.floor(rng() * 100) < bc) {
+    const grazed = grazedCover(state, u, target);
+    if (grazed.length) {
+      const g = grazed[grazed.length - 1];
+      const dice = prog && prog.brain ? roll(prog.brain, 6) : (!prog ? roll(tune.net_zap_damage_dice, 6) : []);
+      const raw = sum(dice);
+      const res = damageCover(g.prop, raw);
+      pushLog(`  the ${PROPS[g.prop.kind].name} at ${g.x},${g.y} takes it instead: ${raw} damage, ${res.after}/${g.prop.maxHp} left.`);
+      if (res.destroyed) { boardKey = ''; nodeWrecked(g.prop, g.x, g.y); }
+      return true;
+    }
+  }
+  const dice = prog && prog.brain ? roll(prog.brain, 6) : (!prog ? roll(tune.net_zap_damage_dice, 6) : []);
+  if (dice.length) {
+    const raw = sum(dice);
+    pushLog(`  ${dice.join('+')} = ${raw} into the cortex.`);
+    const after = soakBrain(target, raw);
+    routeBrain(target, after, name);
+    if (after) { spawnFloater(target, String(after), COL.scarlet); target.shake = 0.3; target.flash = 1; }
+    brainCrit(target, dice);
+  }
+  metaPulseEffect(u, target, name, prog);
+  if (target.hp < 1 && !target.dead) { target.mortal = true; }
+  return true;
+}
+function metaPulseEffect(u, t, name, prog) {
+  if (!prog) return;
+  if (prog.fx === 'netaction') { t.actionDebt += 1; pushLog(`  ${t.name} loses a NET Action next turn.`); }
+  if (prog.fx === 'fire') {
+    if (hasHw(t, 'Insulated Wiring')) pushLog('  Insulated Wiring: nothing catches.');
+    else { t.burning = tune.net_fire_damage; pushLog(`  ${t.name}'s deck goes up: ${tune.net_fire_damage} HP a turn.`); }
+  }
+  if (prog.fx === 'glue') {
+    t.glued = d6();
+    pushLog(`  Superglue: ${t.name} cannot Jack Out safely for ${t.glued} round${t.glued === 1 ? '' : 's'}.`);
+  }
+  if (prog.fx === 'scrub') {
+    const n2 = d6();
+    t.scrub = Math.max(t.scrub, n2);
+    pushLog(`  Nervescrub: -${n2} to ${t.name}'s INT, REF and DEX for an hour. Interface checks carry no STAT, so their run is untouched - their body is not.`);
+  }
+  if (prog.fx === 'burnprog') {
+    const pool = t.deck.programs.filter(x => x !== 'Flak');
+    if (!pool.length) pushLog('  nothing left on the deck to burn.');
+    else {
+      const victim = pool[Math.floor(rng() * pool.length)];
+      if (prog.progDice) pushLog(`  ${prog.progDice}d6 = ${sum(roll(prog.progDice, 6))} against ${victim}.`);
+      derezProgram(t, victim, `${name} burned it out`);
+      if (hasHw(t, 'Backup Drive')) pushLog(`  ${t.name}'s Backup Drive has a copy: it returns when the run ends.`);
+    }
+  }
+}
+
+// ---- The menu ------------------------------------------------------------------------------
+function metaActions(u) {
+  const acts = [];
+  const foes = state.units.filter(o => !o.dead && !o.removed && o.side !== u.side);
+  const inReach = foes.filter(o => pulseDV(metresBetween(u, o)) != null && lineOfSight(state, u, o).clear);
+  const near = nodeAdjacent(u).filter(e => !e.node.destroyed);
+  const tgt = (list) => list.map(o => Object.assign(o, {}));
+
+  if (u.burning) acts.push({ id: 'm_douse', label: `Beat the fire out of the deck (it is costing ${u.burning} HP a turn)`, targets: [] });
+
+  // the Interface abilities that act on a Node you are standing next to
+  for (const e of near) {
+    const role = NODE_ROLES[e.node.role];
+    if (e.node.role === 'file' && !e.node.read)
+      acts.push({ id: 'm_eyedee', label: `Eye-Dee - ${nodeLabel(e)}`, node: e, targets: [] });
+    if (e.node.role === 'gate' && !e.node.open)
+      acts.push({ id: 'm_backdoor', label: `Backdoor - ${nodeLabel(e)}`, node: e, targets: [] });
+    if (e.node.role === 'control')
+      acts.push({ id: 'm_control', label: `Control - ${nodeLabel(e)}`, node: e, targets: [] });
+    if (e.node.role === 'core')
+      acts.push({ id: 'm_virus', label: `Virus - ${nodeLabel(e)}  ${u.virusWork}/${tune.net_virus_actions}`, node: e, targets: [] });
+  }
+  acts.push({ id: 'm_scanner', label: `Scanner - sweep ${tune.net_scan_radius} squares for wired Traps and unread Nodes`, targets: [] });
+  acts.push({ id: 'm_pathfinder', label: 'Pathfinder - read the Subdomain: every Node on the board', targets: [] });
+  acts.push({ id: 'm_cloak', label: `Cloak - scrub your trail (now +${u.cloak} on your rolls)`, targets: [] });
+
+  if (inReach.length) acts.push({ id: 'm_zap', label: 'Zap - 1d6 into the cortex', targets: inReach });
+  for (const n of u.deck.programs) {
+    const p = PROGRAMS[n];
+    if (!p || p.kind !== 'attacker' || u.deck.spent.indexOf(n) >= 0) continue;
+    if (!inReach.length) continue;
+    const what = p.brain ? `${p.brain}d6 brain` : p.fx === 'glue' ? 'blocks their safe exit'
+      : p.fx === 'scrub' ? '-1d6 INT/REF/DEX' : 'burns an amplifier';
+    acts.push({ id: 'm_atk:' + n, label: `${n} - ${what}`, targets: inReach });
+  }
+  if (!inReach.length) acts.push({ id: 'm_none', label: 'Nobody in reach and in sight to pulse', targets: [] });
+
+  const armedNear = near.some(e => e.node.trap && e.node.found);
+  const foeAdjacent = foes.some(o => squaresBetween(u, o) === 1);
+  if ((armedNear || foeAdjacent) && !u.slidThisTurn)
+    acts.push({ id: 'm_slide', label: 'Slide - break the lock on you (once a turn)', targets: [] });
+
+  if (loadBalancer(u) && u.passengers.length) {
+    const p = u.passengers.find(x => x.id === u.redirect);
+    acts.push({ id: 'm_balance', label: `Load Balance - routing: ${u.redirect === 'self' ? 'keep it' : u.redirect === 'split' ? 'split it' : 'all onto ' + (p ? p.name : '?')}`, targets: [] });
+  }
+  const home = u.gx === u.homeStart.x && u.gy === u.homeStart.y;
+  acts.push({ id: 'm_jackout', label: home ? 'Jack Out safely from where you came in'
+    : 'Jack Out safely - only from the square you came in on', targets: [] });
+  acts.push({ id: 'm_unsafe', label: 'Jack Out UNSAFELY - every Trap you have tripped fires', targets: [] });
+  acts.push({ id: 'wait', label: 'Done - set facing and end this unit', targets: [] });
+  return acts;
+}
+
+function metaDoAction(u, act, target) {
+  const spend = () => { afterAction(u); };
+  const e = act.node;
+  if (act.id === 'm_none') { say('Nothing in reach.'); state.menu = null; return true; }
+  if (act.id === 'm_douse') { u.burning = 0; pushLog(`${u.name} beats the fire out of the deck.`); spend(); return true; }
+  if (act.id === 'm_balance') {
+    const opts = ['self', 'split'].concat(u.passengers.map(p => p.id));
+    u.redirect = opts[(opts.indexOf(u.redirect) + 1) % opts.length];
+    const p = u.passengers.find(x => x.id === u.redirect);
+    say(u.redirect === 'self' ? 'What lands on you stays on you.'
+      : u.redirect === 'split' ? 'Incoming splits across the tether.' : `All of it goes onto ${p.name}.`);
+    state.menu = null; return true;
+  }
+  if (act.id === 'm_jackout') {
+    if (!(u.gx === u.homeStart.x && u.gy === u.homeStart.y)) {
+      say('A safe Jack Out is only from the square you came in on. Walk back, or tear it out.');
+      return true;
+    }
+    if (u.caged > 0) { say('Lock-Cage: no safe Jack Out this turn.'); return true; }
+    if (u.glued > 0) { say(`Superglue: blocked for ${u.glued} more round${u.glued === 1 ? '' : 's'}.`); return true; }
+    pushLog(`${u.name} JACKS OUT safely with ${u.files} file${u.files === 1 ? '' : 's'} and ${u.nodesHeld} node${u.nodesHeld === 1 ? '' : 's'}.`);
+    u.removed = true; u.out = true; u.outKind = 'safe';
+    state.menu = null; state.phase = 'select'; state.sel = null;
+    checkOver();
+    return true;
+  }
+  if (act.id === 'm_unsafe') { metaUnsafeJackOut(u, 'they tore the link out'); state.menu = null; state.phase = 'select'; state.sel = null; checkOver(); return true; }
+
+  if (u.netLeft <= 0) { say('No NET Actions left this turn.'); return true; }
+
+  if (act.id === 'm_eyedee' || act.id === 'm_backdoor' || act.id === 'm_control' || act.id === 'm_virus') {
+    if (!e || e.prop.destroyed) { say('That Node is gone.'); return true; }
+    const abil = { m_eyedee: 'Eye-Dee', m_backdoor: 'Backdoor', m_control: 'Control', m_virus: 'Virus' }[act.id];
+    const dv = e.node.dv + (act.id === 'm_virus' ? tune.net_virus_dv_bonus : 0);
+    const c = skillCheck(u.iface, 0, netMods(u, abil) + state.luckSpend);
+    state.luckSpend = 0;
+    const ok = beatsDV(c, dv);
+    pushLog(`${u.name} - ${abil} on the ${NODE_ROLES[e.node.role].label}: ${u.iface} + 1d10(${c.nat})${fmtMod(netMods(u, abil))} = ${c.total} vs DV${dv} -> ${ok ? 'through' : 'it holds'}`);
+    if (ok) {
+      if (act.id === 'm_eyedee') {
+        e.node.read = true; u.files++;
+        const worth = e.node.dv * 50 + d6() * 50;
+        pushLog(`  genuine, and worth about ${worth}eb. ${u.name} has ${u.files} file${u.files === 1 ? '' : 's'}.`);
+      } else if (act.id === 'm_backdoor') {
+        e.node.open = true;
+        pushLog('  the ROP boundary comes apart. The gate is open.');
+      } else if (act.id === 'm_control') {
+        if (e.node.heldBy != null && e.node.heldBy !== u.side) {
+          const was = state.units.find(o => o.side === e.node.heldBy && o.nodesHeld > 0);
+          if (was) was.nodesHeld--;
+        }
+        e.node.heldBy = u.side; u.nodesHeld++;
+        pushLog(`  the cameras, doors and turrets answer to side ${u.side === 0 ? 'A' : 'B'} now.`);
+      } else {
+        u.virusWork++;
+        pushLog(`  holding: ${u.virusWork} of ${tune.net_virus_actions} NET Actions of pressure.`);
+        if (u.virusWork >= tune.net_virus_actions) {
+          u.virusWork = 0; u.rewired++; e.node.rewired = true;
+          pushLog(`  THE CORE IS REWIRED. Its rules are ${u.name}'s now.`);
+          tone(90, 0.5, 'sawtooth', 0.25);
+        }
+      }
+    } else if (e.node.trap && !e.node.sprung) {
+      metaSpringTrap(u, e, `the ${NODE_ROLES[e.node.role].label} was booby-trapped`);
+    }
+    spend(); return true;
+  }
+  if (act.id === 'm_scanner') {
+    const c = skillCheck(u.iface, 0, netMods(u, 'Scanner'));
+    const dv = tune.net_scan_dv;
+    const ok = beatsDV(c, dv);
+    pushLog(`${u.name} - Scanner: ${c.total}${fmtMod(netMods(u, 'Scanner'))} vs DV${dv} -> ${ok ? 'the space opens up' : 'the sweep comes back wrong'}`);
+    if (ok) {
+      let found = 0;
+      for (const n of nodeTiles(state.room)) {
+        if (Math.max(Math.abs(n.x - u.gx), Math.abs(n.y - u.gy)) > tune.net_scan_radius) continue;
+        if (!n.node.found) { n.node.found = true; found++; }
+        if (n.node.trap) pushLog(`  a ${n.node.trap} is wired into the ${NODE_ROLES[n.node.role].label} at ${n.x},${n.y}.`);
+      }
+      pushLog(found ? `  ${found} Node${found === 1 ? '' : 's'} read within ${tune.net_scan_radius} squares.` : '  nothing new within reach.');
+      boardKey = '';
+    } else {
+      const near = nodeAdjacent(u).find(x => x.node.trap && !x.node.sprung);
+      if (near) metaSpringTrap(u, near, 'a failed Scanner sweep woke it');
+      else pushLog('  nothing wired close enough to wake.');
+    }
+    spend(); return true;
+  }
+  if (act.id === 'm_pathfinder') {
+    const c = skillCheck(u.iface, 0, netMods(u, 'Pathfinder'));
+    let n2 = 0;
+    for (const nd of nodeTiles(state.room)) if (!nd.node.found) { nd.node.found = true; n2++; }
+    pushLog(`${u.name} - Pathfinder: ${c.total}${fmtMod(netMods(u, 'Pathfinder'))}. The Subdomain lays itself out: ${n2} Node${n2 === 1 ? '' : 's'} newly read, ${nodeTiles(state.room).length} in all.`);
+    boardKey = '';
+    spend(); return true;
+  }
+  if (act.id === 'm_cloak') {
+    const c = skillCheck(u.iface, 0, netMods(u, 'Cloak'));
+    u.cloak = Math.max(u.cloak, Math.floor(c.total / 6));
+    pushLog(`${u.name} - Cloak: ${c.total}. The trail is scrubbed out of the ROP logs; +${u.cloak} on their rolls from here.`);
+    spend(); return true;
+  }
+  if (act.id === 'm_slide') {
+    u.slidThisTurn = true;
+    const foes = state.units.filter(o => !o.dead && !o.removed && o.side !== u.side && squaresBetween(u, o) === 1);
+    const per = foes.length ? Math.max(...foes.map(f => f.iface)) : 4;
+    const a = skillCheck(u.iface, 0, netMods(u, 'Slide'));
+    const df = skillCheck(per, 0);
+    if (opposed(a, df)) {
+      u.movedSquares = 0;
+      pushLog(`${u.name} - Slide: ${a.total} vs ${df.total}. The lock breaks: their movement is theirs again this turn.`);
+    } else pushLog(`${u.name} - Slide: ${a.total} vs ${df.total}. The lock holds.`);
+    spend(); return true;
+  }
+  if (act.id === 'm_zap') { if (metaPulse(u, target, 'Zap', null)) spend(); return true; }
+  if (act.id.indexOf('m_atk:') === 0) {
+    const name = act.id.slice(6);
+    if (metaPulse(u, target, name, PROGRAMS[name])) { u.deck.spent.push(name); spend(); }
+    return true;
+  }
+  return false;
+}
+
+// 6.2 A Trap on the board. Still hardware: it takes no turn, fires once, and is spent.
+function metaSpringTrap(u, e, why) {
+  const t = e.node;
+  if (!t.trap || t.sprung) return;
+  const st = NEURAL_TRAPS[t.trap];
+  t.sprung = true; t.found = true;
+  pushLog(`${t.trap} fires on ${u.name} - ${why}.`);
+  const a = skillCheck(u.iface, 0, netMods(u, 'Speed'));
+  const s = skillCheck(st.spd, 0);
+  if (opposed(a, s)) { pushLog(`  Speed ${a.total} vs SPD ${st.spd}+1d10 = ${s.total}: clear of it.`); return; }
+  const atk = skillCheck(st.atk, 0);
+  const df = skillCheck(u.iface, 0, netMods(u, 'Defence'));
+  if (!opposed(atk, df)) { pushLog(`  ATK ${atk.total} vs ${df.total}: it misses.`); return; }
+  pushLog(`  ATK ${atk.total} vs ${df.total}: HIT. ${st.effect}`);
+  let dice = [], dmg = 0;
+  if (st.brain) { dice = roll(st.brain, 6); dmg = soakBrain(u, sum(dice)); }
+  if (dmg) { routeBrain(u, dmg, t.trap); spawnFloater(u, String(dmg), COL.scarlet); u.shake = 0.35; u.flash = 1; }
+  if (dice.length) brainCrit(u, dice);
+  if (st.fx === 'eject' && hasHw(u, 'KRASH Barrier')) pushLog('  KRASH Barrier: they cannot be forced out.');
+  else if (st.fx === 'eject') metaUnsafeJackOut(u, `${t.trap} threw them out`);
+  else applyTrapEffect(u, st, t.trap);
+  if (u.hp < 1 && !u.dead) u.mortal = true;
+}
+function metaUnsafeJackOut(u, why) {
+  pushLog(`UNSAFE JACK OUT: ${u.name} - ${why}.`);
+  const armed = nodeTiles(state.room).filter(n => n.node.trap && !n.node.sprung && n.node.found);
+  if (!armed.length) pushLog('  nothing armed and known behind them: they get away clean.');
+  for (const n of armed) {
+    const st = NEURAL_TRAPS[n.node.trap];
+    n.node.sprung = true;
+    pushLog(`  the ${n.node.trap} at ${n.x},${n.y} fires into the gap.`);
+    let dice = [], dmg = 0;
+    if (st.brain) { dice = roll(st.brain, 6); dmg = soakBrain(u, sum(dice)); }
+    if (dmg) routeBrain(u, dmg, n.node.trap);
+    if (dice.length) brainCrit(u, dice);
+    if (u.dead) break;
+  }
+  u.removed = true; u.out = true; u.outKind = 'unsafe';
+}
+
 // ---- What this unit may do from where it stands -------------------------------------------
 function availableActions(u) {
+  if (isMeta()) return metaActions(u);
   const acts = [];
   const w = WEAPONS[u.weapon];
   const foes = state.units.filter(o => !o.dead && !o.removed && o.side !== u.side);
@@ -3998,12 +4665,36 @@ function availableActions(u) {
 
 // The two gear lines every panel prints: what is worn, and what is in hand.
 function armorLine(u) {
+  // 6.3 In the Meta there is no armour to have SP. What stands between a pulse and the cortex
+  // is the deck: the Defenders loaded on it, and how much of its Humanity the brain still has.
+  if (isMeta()) {
+    const d = u.deck || { quality: 'None', programs: [], hardware: [] };
+    const guards = d.programs.filter(n => PROGRAMS[n] && PROGRAMS[n].kind === 'defender');
+    const band = u.band ? u.band.status : '?';
+    return `${d.quality} deck  ${guards.length ? guards.join(', ') : 'no Defenders loaded'}   HUM ${u.humNow}   ${band}`;
+  }
   const head = u.armorHead && u.armorHead !== u.armor ? `, ${u.armorHead} on the head` : '';
   const pen = u.armorPenalty ? `  penalty ${u.armorPenalty}` : '';
   const sh = u.shieldName && u.shieldName !== 'None' ? `  ${u.shieldName} ${u.shieldHp}/${u.shieldHpMax} HP` : '';
   return `SP ${u.spBody}/${u.spBodyMax} body  ${u.spHead}/${u.spHeadMax} head  (${u.armor}${head})${pen}${sh}`;
 }
 function weaponLine(u) {
+  if (isMeta()) {
+    const hw = (u.deck && u.deck.hardware.length) ? `  +${u.deck.hardware.join(', ')}` : '';
+    const atk = (u.deck ? u.deck.programs : []).filter(n => PROGRAMS[n] && PROGRAMS[n].kind === 'attacker'
+      && u.deck.spent.indexOf(n) < 0);
+    const bits = [];
+    if (u.burning) bits.push(`DECK BURNING ${u.burning} HP a turn`);
+    if (u.glued) bits.push(`glued ${u.glued}`);
+    if (u.caged) bits.push('CAGED');
+    if (u.cloak) bits.push(`cloak +${u.cloak}`);
+    if (u.files) bits.push(`${u.files} file${u.files === 1 ? '' : 's'}`);
+    if (u.nodesHeld) bits.push(`${u.nodesHeld} held`);
+    const arms = atk.length ? atk.join(', ')
+      : (!u.deck || u.deck.quality === 'None') ? 'NO CYBERDECK - Zap only'
+      : 'no Attackers left';
+    return `Interface ${u.iface}   ${u.netLeft}/${u.maxNet} NET Actions   ${arms}${hw}${bits.length ? '   ' + bits.join('  ') : ''}`;
+  }
   const w = WEAPONS[u.weapon];
   const q = u.quality && u.quality !== 'Standard' ? `${u.quality} ` : '';
   const at = u.attach && u.attach.length ? `  +${u.attach.join(', ')}` : '';
@@ -4015,8 +4706,9 @@ function weaponLine(u) {
 
 // ---- Carrying an action out -----------------------------------------------------------------
 function doAction(u, act, target) {
-  const w = WEAPONS[u.weapon];
   if (act.id === 'wait') { state.phase = 'facing'; state.menu = null; return; }
+  if (isMeta()) { if (metaDoAction(u, act, target)) return; }
+  const w = WEAPONS[u.weapon];
   if (act.id === 'getup') { u.prone = false; pushLog(`${u.name} gets up.`); afterAction(u); return; }
   if (act.id === 'cantfire') { say(act.label); state.menu = null; return; }
   if (act.id === 'unjam') { u.jammed = false; pushLog(`${u.name} clears the jam on the ${u.weapon}.`); afterAction(u); return; }
@@ -4146,8 +4838,27 @@ function sayActionSpent(u) {
     : `${u.name} has spent its Action and its movement. V ends the turn.`);
 }
 function afterAction(u) {
-  u.acted = true;                       // the Action is spent; the Move Action may not be
   state.menu = null;
+  // 3. In the Meta a turn is one Move Action plus ALL of your NET Actions, by Interface Rank,
+  // rather than the single Action a body gets. The turn is over when they run out.
+  if (isMeta()) {
+    u.netLeft = Math.max(0, (u.netLeft == null ? 1 : u.netLeft) - 1);
+    const moveLeft = effStat(u, 'MOVE') - u.movedSquares;
+    if (u.netLeft > 0 && !u.dead && !u.removed) {
+      state.reach = reachable(state, u);
+      state.phase = 'unit';
+      say(`${u.netLeft} NET Action${u.netLeft === 1 ? '' : 's'} left${moveLeft > 0 ? `, ${moveLeft} square${moveLeft === 1 ? '' : 's'} of movement` : ''} - V ends the turn.`);
+      return;
+    }
+    u.acted = true;
+    if (moveLeft > 0 && !u.dead && !u.removed) {
+      state.reach = reachable(state, u);
+      state.phase = 'unit';
+      say(`NET Actions spent. ${moveLeft} square${moveLeft === 1 ? '' : 's'} of movement left - V ends the turn.`);
+    } else state.phase = 'facing';
+    return;
+  }
+  u.acted = true;                       // the Action is spent; the Move Action may not be
   const left = effStat(u, 'MOVE') - u.movedSquares;
   if (left > 0 && !u.down && !u.dead) {
     state.reach = reachable(state, u);
@@ -4851,12 +5562,26 @@ function playDraw() {
     if (state.sel) {
       for (const [, v] of state.reach) if (!(v.x === state.sel.gx && v.y === state.sel.gy))
         cells.push({ x: v.x, y: v.y, colour: 0x2b6bff, opacity: 0.4 });      // blue: reach
-      if (!state.sel.acted) for (const o of state.units) {
+      const canAct = isMeta() ? state.sel.netLeft > 0 : !state.sel.acted;
+      if (canAct) for (const o of state.units) {
         if (o.dead || o.removed || o.side === state.sel.side) continue;
         if (!lineOfSight(state, state.sel, o).clear) continue;
-        const dv = rangeDV(state.sel.weapon, metresBetween(state.sel, o));
-        if (dv != null || squaresBetween(state.sel, o) === 1)
+        // In the Meta there is no weapon: reach is the pulse table, and nothing is in melee.
+        const dv = isMeta() ? pulseDV(metresBetween(state.sel, o))
+                            : rangeDV(state.sel.weapon, metresBetween(state.sel, o));
+        if (dv != null || (!isMeta() && squaresBetween(state.sel, o) === 1))
           cells.push({ x: o.gx, y: o.gy, colour: 0xff2b4a, opacity: 0.5 });  // red: can be hit
+      }
+    }
+    // The Nodes of a Subdomain, in their own colours. Only what has been found is lit: an
+    // unread Node is just a prop until a Scanner or Pathfinder says otherwise.
+    if (isMeta()) {
+      for (const n of nodeTiles(state.room)) {
+        if (!n.node.found || n.node.destroyed) continue;
+        const done = n.node.read || n.node.open || n.node.rewired || n.node.heldBy != null;
+        cells.push({ x: n.x, y: n.y,
+          colour: parseInt(NODE_ROLES[n.node.role].colour.slice(1), 16),
+          opacity: done ? 0.28 : 0.6 });
       }
     }
     cells.push({ x: state.cursor.x, y: state.cursor.y, colour: 0xffffff, opacity: 0.3 });
@@ -4869,6 +5594,36 @@ function playDraw() {
   }
   ctx.clearRect(0, 0, W, H);
   if (!glReady) { clear(COL.bg); text(glError || '3D layer not available', W / 2, H / 2, 24, COL.warn); }
+
+  // Node glyphs ride over the props they are marked on, so the same art reads as a File here
+  // and as a crate in Meatspace without a second set of sprites.
+  if (isMeta() && glReady) {
+    for (const n of nodeTiles(state.room)) {
+      if (!n.node.found || n.node.destroyed) continue;
+      const r = NODE_ROLES[n.node.role];
+      const top = tileTop(state.room, n.x, n.y) + (n.tile.prop ? PROPS[n.tile.prop.kind].h : 0) + 0.35;
+      const sc = toScreen(worldX(n.x, state.room), top, worldZ(n.y, state.room));
+      const ref = toScreen(worldX(n.x, state.room), top + 1, worldZ(n.y, state.room));
+      if (!sc || !ref) continue;
+      const done = n.node.read || n.node.open || n.node.rewired || n.node.heldBy != null;
+      const size = Math.max(10, Math.min(28, Math.abs(ref.y - sc.y) * 0.55));
+      ctx.save();
+      ctx.globalAlpha = done ? 0.55 : 1;
+      ctx.strokeStyle = COL.bg; ctx.lineWidth = 3;
+      ctx.font = `bold ${Math.round(size)}px ${FONT}`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.strokeText(r.glyph, sc.x, sc.y);
+      ctx.fillStyle = r.colour;
+      ctx.fillText(r.glyph, sc.x, sc.y);
+      if (n.node.trap && !n.node.sprung) {
+        ctx.font = `bold ${Math.round(size * 0.55)}px ${FONT}`;
+        ctx.strokeText('!', sc.x + size * 0.62, sc.y - size * 0.35);
+        ctx.fillStyle = COL.scarlet;
+        ctx.fillText('!', sc.x + size * 0.62, sc.y - size * 0.35);
+      }
+      ctx.restore();
+    }
+  }
 
   if (state.stage === 'prep') { prepDraw(); return; }
   drawFiringLine();
@@ -4887,7 +5642,9 @@ function drawHUD() {
   const sideCol = state.side === 0 ? COL.scarlet : COL.cobalt;
   text(sideName, 110, 22, 20, sideCol, 'left', 'bold');
   text('to act', 190, 22, 16, COL.dim, 'left');
-  text('GOAL: drop every operative on the other side.  Both sides are played here - no AI.',
+  text(isMeta()
+    ? 'GOAL: take the Subdomain apart. Every check is Interface + 1d10 - no weapons in here.'
+    : 'GOAL: drop every operative on the other side.  Both sides are played here - no AI.',
     W / 2 + 40, 22, 15, COL.dim);
   const a = standing(0), b = standing(1);
   text(`A ${a}`, W - 150, 22, 18, COL.scarlet, 'left', 'bold');
@@ -4906,7 +5663,7 @@ function drawHUD() {
     bar(x + 12, y + 50, w - 24, 12, u.hp / u.maxHp, st === 'mortal' ? COL.scarlet : st === 'serious' ? COL.warn : '#4fd08a');
     text(`HP ${u.hp}/${u.maxHp}   SW at ${seriouslyWoundedAt(u.maxHp)}`, x + 12, y + 74, 13, COL.ink, 'left');
     text(armorLine(u), x + 12, y + 92, 12, COL.ink, 'left');
-    text(weaponLine(u), x + 12, y + 110, 12, u.jammed || u.onFire ? COL.scarlet : COL.ink, 'left');
+    text(weaponLine(u), x + 12, y + 110, 12, u.jammed || u.onFire || u.burning ? COL.scarlet : COL.ink, 'left');
     const movedLeft = Math.max(0, effStat(u, 'MOVE') - u.movedSquares);
     text(`MOVE ${movedLeft}/${effStat(u, 'MOVE')} squares   facing ${DIR_NAME[u.facing]}`, x + 12, y + 128, 13, COL.ink, 'left');
     text(`LUCK ${u.luckPool}/${u.stats.LUCK}  (L to spend)   Death save +${u.deathPenalty}`, x + 12, y + 146, 13, COL.gold, 'left');
@@ -4938,11 +5695,11 @@ function drawHUD() {
     text(`HP ${onUnit.hp}/${onUnit.maxHp}  SP ${onUnit.spBody}  ${stateLabel(woundState(onUnit))}`, bx + 12, by + 98, 12, COL.ink, 'left');
     if (u && u !== onUnit && onUnit.side !== u.side) {
       const m = Math.round(metresBetween(u, onUnit) * 10) / 10;
-      const dv = rangeDV(u.weapon, m);
+      const dv = isMeta() ? pulseDV(m) : rangeDV(u.weapon, m);
       const los = lineOfSight(state, u, onUnit);
       const face = attackFace(onUnit, u);
       const bc = blockChance(state, onUnit, u);
-      text(`${m}m  ${dv != null ? 'Range DV ' + dv : 'out of range'}  ${los.clear ? 'line clear' : 'NO LINE: ' + (los.name || 'blocked')}  ${face} ${bc}% block`,
+      text(`${m}m  ${dv != null ? (isMeta() ? 'Pulse DV ' : 'Range DV ') + dv : (isMeta() ? 'out of reach' : 'out of range')}  ${los.clear ? 'line clear' : 'NO LINE: ' + (los.name || 'blocked')}  ${face} ${bc}% block`,
         bx + 12, by + 116, 12, dv != null && los.clear ? COL.gold : COL.faint, 'left');
     }
   }
@@ -4973,16 +5730,30 @@ function drawHUD() {
   // --- the action menu ------------------------------------------------------------------
   if (state.menu) {
     const m = state.menu;
-    const mw = 470, mh = 36 + m.items.length * 26;
-    const mx = W / 2 - mw / 2 - 60, my = H - mh - 70;
+    // The panel has to end above the key strip, and a Meta unit beside two Nodes with a full
+    // deck has far more to choose from than a rifle does - so it scrolls rather than spilling.
+    const mw = isMeta() ? 540 : 470;
+    const top = 70, bottom = H - 104;
+    const fit = Math.max(4, Math.floor((bottom - top - 36) / 26));
+    const n = m.items.length;
+    const show = Math.min(n, fit);
+    if (m.scroll == null) m.scroll = 0;
+    m.scroll = Math.max(0, Math.min(m.scroll, n - show));
+    if (state.menuIndex < m.scroll) m.scroll = state.menuIndex;
+    if (state.menuIndex >= m.scroll + show) m.scroll = state.menuIndex - show + 1;
+    const mh = 36 + show * 26;
+    const mx = W / 2 - mw / 2 - 60, my = bottom - mh;
     panel(mx, my, mw, mh, COL.gold);
     text(m.kind === 'actions' ? 'ACTION' : 'TARGET', mx + 12, my + 18, 13, COL.gold, 'left', 'bold');
+    if (n > show) text(`${m.scroll + 1}-${m.scroll + show} of ${n}`, mx + mw / 2, my + 18, 11, COL.faint, 'center');
     if (state.luckSpend) text(`+${state.luckSpend} LUCK on this check`, mx + mw - 12, my + 18, 12, COL.gold, 'right');
-    m.items.forEach((it, i) => {
+    for (let r = 0; r < show; r++) {
+      const i = m.scroll + r, it = m.items[i];
+      if (!it) continue;
       const sel = i === state.menuIndex;
-      if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.18)'; ctx.fillRect(mx + 6, my + 28 + i * 26, mw - 12, 24); }
-      text((sel ? '> ' : '  ') + it.label, mx + 14, my + 40 + i * 26, 14, sel ? COL.ink : COL.dim, 'left');
-    });
+      if (sel) { ctx.fillStyle = 'rgba(217,185,106,0.18)'; ctx.fillRect(mx + 6, my + 28 + r * 26, mw - 12, 24); }
+      text((sel ? '> ' : '  ') + it.label, mx + 14, my + 40 + r * 26, 14, sel ? COL.ink : COL.dim, 'left');
+    }
   }
 
   // --- facing prompt ---------------------------------------------------------------------
@@ -5003,7 +5774,9 @@ function drawHUD() {
       ? 'Up/Down choose    ENTER confirm    ESC back    L spend LUCK'
     : state.phase === 'facing'
       ? 'Arrows set facing    ENTER end this turn'
-      : 'Arrows/click cursor    ENTER move or attack    F actions    V end this turn    C inspect    TAB walk the order';
+      : isMeta()
+        ? 'Arrows/click cursor    ENTER move or act    F the NET Actions    V end this turn    C inspect    TAB walk the order'
+        : 'Arrows/click cursor    ENTER move or attack    F actions    V end this turn    C inspect    TAB walk the order';
   const line2 = state.menu
       ? 'The odds panel on the right reads the whole roll before you commit.'
     : state.phase === 'facing'
@@ -5145,7 +5918,9 @@ function drawInitiativeTrack() {
     text(String(u.init), x + 36, y + 3, 12, act ? COL.gold : COL.faint, 'right', act ? 'bold' : '');
     text(u.name, x + 46, y + 3, 12, down ? COL.faint : (act ? COL.ink : COL.dim), 'left', act ? 'bold' : '');
     text(u.side === 0 ? 'A' : 'B', x + 210, y + 3, 11, col, 'left', 'bold');
-    text(`${WEAPONS[u.weapon].dice}d6 ${u.weapon}`, x + 232, y + 3, 10, COL.faint, 'left');
+    text(isMeta() ? `Interface ${u.iface}  ${u.netLeft}/${u.maxNet} NET`
+                  : `${WEAPONS[u.weapon].dice}d6 ${u.weapon}`, x + 232, y + 3, 10,
+      isMeta() && u.burning ? COL.scarlet : COL.faint, 'left');
     if (down) text(u.dead ? 'DEAD' : 'DOWN', x + rw - 12, y + 3, 10, COL.scarlet, 'right', 'bold');
     else text(`${u.hp}/${u.maxHp}`, x + rw - 12, y + 3, 11, u.hp < u.maxHp / 2 ? COL.warn : COL.faint, 'right');
   });
@@ -5248,9 +6023,9 @@ function drawInspect() {
   text(`Critical Injuries: ${inj}`, px + 12, py + 188, 11, u.injuries.length ? COL.scarlet : COL.faint, 'left');
   if (state.sel && state.sel !== u) {
     const d = Math.round(metresBetween(state.sel, u) * 10) / 10;
-    const dv = rangeDV(state.sel.weapon, metresBetween(state.sel, u));
+    const dv = isMeta() ? pulseDV(metresBetween(state.sel, u)) : rangeDV(state.sel.weapon, metresBetween(state.sel, u));
     const los = lineOfSight(state, state.sel, u).clear;
-    text(`${d}m from ${state.sel.name}   ${dv != null ? `Range DV ${dv}` : 'out of range'}   ${los ? 'line is clear' : 'no line of sight'}`,
+    text(`${d}m from ${state.sel.name}   ${dv != null ? `${isMeta() ? 'Pulse' : 'Range'} DV ${dv}` : (isMeta() ? 'out of reach' : 'out of range')}   ${los ? 'line is clear' : 'no line of sight'}`,
       px + 12, py + 204, 11, los && dv != null ? COL.good : COL.warn, 'left');
   }
 }
@@ -5620,7 +6395,7 @@ function roomsDraw() {
 }
 
 let cr = null;  // { op, ref, index, tab, skillScroll, isNew, ccat, cpane, cidx, cscroll }
-const CR_TABS = ['IDENTITY', 'STATS', 'SKILLS', 'GEAR', 'CHROME'];
+const CR_TABS = ['IDENTITY', 'STATS', 'SKILLS', 'GEAR', 'CHROME', 'DECK'];
 // ref is the roster entry being edited, by identity - the roster is sorted, so an index would
 // move under us the moment a name changed. null builds a new one.
 function openCreator(ref) {
@@ -5649,6 +6424,64 @@ function creatorFields() {
   if (cr.tab === 2) {
     const names = Object.keys(SKILLS).sort();
     return names.map(n => ({ k: n, label: n + (SKILLS[n][1] === 2 ? ' (x2)' : ''), value: op.skills[n] || 0, kind: 'skill', stat: SKILLS[n][0], mult: SKILLS[n][1] }));
+  }
+  // ---- 5. the cyberdeck: quality, amplifiers, hardware, and what is doped before the run
+  if (cr.tab === 5) {
+    const d = deckOf(op), used = deckSlotsUsed(op), max = deckSlotsMax(op);
+    const miss = ropReadiness(op);
+    const rows = [
+      { k: 'deckQuality', label: 'Cyberdeck quality', value: d.quality, kind: 'choice',
+        options: ['None'].concat(DECK_QUALITY_KEYS),
+        set: v => { d.quality = v; },
+        detail: d.quality === 'None'
+          ? 'No deck. You can still jack in here - this is a sandbox - but with no Option Slots nothing can be fitted.'
+          : `${DECK_QUALITY[d.quality].slots} Option Slots, ${DECK_QUALITY[d.quality].cost}eb. Amplifiers and Hardware share them. Installing or removing one takes an hour.` },
+      { k: 'deckSlots', label: 'Option Slots', kind: 'info',
+        value: `${used} of ${max} used${used > max ? '   OVER' : ''}${deckHardwareBonus(op) ? '   (+1 hardware-only from the Bodyweight Suit)' : ''}`,
+        detail: 'A Cyberarm Cyberdeck adds one slot for anything; a Bodyweight Suit adds one that takes Hardware only.' },
+      { k: 'ropReady', label: 'ROP readiness', kind: 'info',
+        value: miss.length ? 'missing ' + miss.join(', ') : 'Neural Link, Interface Plugs and deck all fitted',
+        detail: miss.length
+          ? 'ROP routes on a live brain wave through a Neural Link and Interface Plugs. Nothing here blocks a run in the sandbox; it is why one goes badly.'
+          : 'Jacked in without Virtuality Goggles the body falls Unconscious in Meatspace - which costs nothing here, since the netrunner is sitting at a desk.' },
+    ];
+    const kindLabel = { booster: 'Booster', defender: 'Defender', attacker: 'Attacker' };
+    for (const n of PROGRAM_KEYS) {
+      const p = PROGRAMS[n], on = d.programs.indexOf(n) >= 0;
+      rows.push({ k: 'prog:' + n, label: `${kindLabel[p.kind]} - ${n}`, kind: 'toggle',
+        value: `${on ? 'FITTED' : '-'}    ${p.slot} slot, REZ ${p.rez}, ${p.cost}eb`,
+        on, detail: p.note,
+        toggle: () => {
+          const i = d.programs.indexOf(n);
+          if (i >= 0) { d.programs.splice(i, 1); say(`${n} taken off the deck.`); }
+          else { d.programs.push(n); say(`${n} loaded.`); }
+        } });
+    }
+    for (const n of DECK_HARDWARE_KEYS) {
+      const hw = DECK_HARDWARE[n], on = d.hardware.indexOf(n) >= 0;
+      const blocked = hw.needs && hw.needs.indexOf(d.quality) < 0;
+      rows.push({ k: 'hw:' + n, label: 'Hardware - ' + n, kind: 'toggle',
+        value: `${on ? 'FITTED' : '-'}    ${hw.slots} slot${hw.slots === 1 ? '' : 's'}, ${hw.cost}eb${blocked ? '   needs a ' + hw.needs.join(' or ') + ' deck' : ''}`,
+        on, detail: hw.note,
+        toggle: () => {
+          const i = d.hardware.indexOf(n);
+          if (i >= 0) { d.hardware.splice(i, 1); say(`${n} removed.`); return; }
+          if (blocked) { say(`${n} needs a ${hw.needs.join(' or ')} deck.`); return; }
+          d.hardware.push(n); say(`${n} fitted.`);
+        } });
+    }
+    for (const n of DRUG_KEYS) {
+      const dr = STREET_DRUGS[n], on = op.drugs.indexOf(n) >= 0;
+      rows.push({ k: 'drug:' + n, label: 'Drug - ' + n, kind: 'toggle',
+        value: `${on ? 'DOSED' : '-'}    ${dr.cost}eb, ${dr.hours}h`,
+        on, detail: `${dr.effect}.  ${dr.risk}`,
+        toggle: () => {
+          const i = op.drugs.indexOf(n);
+          if (i >= 0) { op.drugs.splice(i, 1); say(`${n} not taken.`); }
+          else { op.drugs.push(n); say(`${n} dosed before the run.`); }
+        } });
+    }
+    return rows;
   }
   // ---- the weapon shop: 1.1 quality, 2.2 attachments, 3. ammunition, 5. armour & shields
   const carry = weaponChoices(op);
@@ -5872,6 +6705,12 @@ function creatorUpdate(dt) {
       v => { if (!v) { say('A name cannot be empty. Left as it was.'); return; } op[f.k] = v; say(`Named ${v}.`); });
     return;
   }
+  // A toggle row is on or off: ENTER, SPACE and either arrow all flip it.
+  if (f && f.kind === 'toggle' &&
+      (pressed('Enter') || pressed('Space') || pressed('ArrowLeft') || pressed('ArrowRight'))) {
+    f.toggle();
+    return;
+  }
   const dir = pressed('ArrowRight') ? 1 : pressed('ArrowLeft') ? -1 : 0;
   if (dir && f) {
     if (f.kind === 'choice') {
@@ -5992,7 +6831,10 @@ function creatorDraw() {
   // the field list. H - 180 keeps the last row clear of the key strip, which starts at H - 60.
   const fields = creatorFields();
   const listH = H - 180;
-  const rows = Math.floor(listH / 24);
+  // The description box under the list is drawn at H - 164 upward, so when one is showing the
+  // list has to stop above it - otherwise the last rows and the box land on each other.
+  const detailShown = !!(fields[cr.index] && fields[cr.index].detail);
+  const rows = Math.floor((listH - (detailShown ? 76 : 0)) / 24);
   if (cr.index < cr.skillScroll) cr.skillScroll = cr.index;
   if (cr.index >= cr.skillScroll + rows) cr.skillScroll = cr.index - rows + 1;
   panel(10, 96, W - 450, H - 110);
@@ -6030,7 +6872,7 @@ function creatorDraw() {
 
   }
   keyBar([
-    'Up/Down move    Left/Right change the value    ENTER type into a text field    PageUp/PageDown jump ten    TAB next section',
+    'Up/Down move    Left/Right change the value    ENTER type or toggle    PageUp/PageDown jump ten    TAB next section',
     'S save to the roster    R rename    N random name    X export to a file    O open a file    1 / 2 previous / next operative    ESC back',
   ]);   // keyBar prints the notice itself, at its right
 }
@@ -6207,6 +7049,46 @@ function editorUpdate(dt) {
     say(t.prop ? `Placed ${PROPS[t.prop.kind].name} (${t.prop.hp} cover HP)` : 'Prop removed');
   }
   if (pressed('Delete') || pressed('Backspace')) { t.prop = null; boardKey = ''; }
+  // ---- marking the room up as a Subdomain of the Meta ---------------------------------
+  // A Meta practice refuses a room with nothing marked, so this is what makes a physical
+  // room usable in there. The role rides on the prop and saves with the room.
+  if (pressed('KeyI')) {
+    if (!t.prop) { say('Nothing on this square to mark. A Node is a prop.'); return; }
+    const rows = [{ label: 'No role - ordinary cover', note: 'just a prop again' }];
+    const tiers = NET_TIERS.map(x => x);
+    for (const key of NODE_ROLE_KEYS) {
+      for (const tier of tiers) {
+        rows.push({ label: `${NODE_ROLES[key].label} - ${tier.name} DV${tier.dv}`,
+                    note: NODE_ROLES[key].note, role: key, dv: tier.dv });
+      }
+    }
+    const nd = t.prop.node;
+    let at = 0;
+    if (nd) { const i = rows.findIndex(r2 => r2.role === nd.role && r2.dv === nd.dv); if (i > 0) at = i; }
+    openPicker(`NODE ON ${PROPS[t.prop.kind].name.toUpperCase()}`,
+      'Up/Down choose    ENTER mark it    ESC leave it as it was', rows, at, (i) => {
+        const row = rows[i];
+        if (!row.role) { delete t.prop.node; boardKey = ''; say('Role cleared: ordinary cover again.'); return; }
+        const trap = t.prop.node ? t.prop.node.trap : null;
+        t.prop.node = { role: row.role, dv: row.dv, trap: trap || null, found: false };
+        boardKey = '';
+        say(`${PROPS[t.prop.kind].name} is a ${NODE_ROLES[row.role].label}, DV${row.dv}${trap ? `, ${trap} wired in` : ''}.`);
+      });
+    return;
+  }
+  if (pressed('KeyU')) {
+    if (!t.prop) { say('Nothing on this square to wire.'); return; }
+    if (!t.prop.node) { say('Mark it as a Node first with I, then wire the Trap.'); return; }
+    const rows = [{ label: 'No Trap', note: 'nothing wired into this Node' }].concat(
+      TRAP_KEYS.map(k => ({ label: k, note: `${NEURAL_TRAPS[k].effect}  (was ${NEURAL_TRAPS[k].red})`, trap: k })));
+    const at = Math.max(0, rows.findIndex(r2 => r2.trap === t.prop.node.trap));
+    openPicker('WIRE A NEURAL TRAP', 'Up/Down choose    ENTER wire it in    ESC cancel', rows, at, (i) => {
+      t.prop.node.trap = rows[i].trap || null;
+      boardKey = '';
+      say(rows[i].trap ? `${rows[i].trap} wired into the Node - hidden until a Scanner finds it.` : 'Trap removed.');
+    });
+    return;
+  }
   if (pressed('KeyA')) { toggleStart(room, 0, c.x, c.y); }
   if (pressed('KeyK')) { toggleStart(room, 1, c.x, c.y); }
   if (pressed('KeyN')) { ed.room = blankRoom(tune.default_room_w, tune.default_room_h, 'Untitled Room'); state.room = ed.room; boardKey = ''; say('New empty room.'); }
@@ -6303,12 +7185,22 @@ function editorDraw() {
     text(`${TERRAIN[t.t].name}  elevation ${t.e}`, x + 12, 434, 13, COL.ink, 'left');
     text(t.prop ? `${PROPS[t.prop.kind].name}  ${t.prop.hp} HP` : 'no prop', x + 12, 454, 12, COL.faint, 'left');
     text(`height ${(t.e * tune.elev_step_height).toFixed(2)} units; a unit may step ${tune.climb_steps}`, x + 12, 474, 11, COL.faint, 'left');
+    const nd = t.prop && t.prop.node;
+    text(nd ? `META: ${NODE_ROLES[nd.role].label} DV${nd.dv}${nd.trap ? ' + ' + nd.trap : ''}`
+            : (t.prop ? 'META: no role - I marks it as a Node' : ''),
+      x + 12, 492, 11, nd ? NODE_ROLES[nd.role].colour : COL.faint, 'left', nd ? 'bold' : '');
   }
+  // how much of this room is a Subdomain yet
+  const marked = nodeTiles(room);
+  text(marked.length ? `${marked.length} Node${marked.length === 1 ? '' : 's'} marked for the Meta`
+                     : 'No Nodes marked: this room cannot host a Meta practice yet',
+    W - 20, 74, 12, marked.length ? COL.green : COL.faint, 'right');
 
   keyBar([
     'Arrows/click move the cursor    1-9 terrain brush in this group    TAB next group    B the whole terrain list',
     'ENTER or click paint    [ ] raise / lower elevation    O the prop list    , . step the prop    P place or clear it',
     'DELETE clear the square    A / K set a side A / side B start square',
+    'I mark the prop as a Node of the Meta    U wire a Neural Trap into it    (a Meta practice needs at least one Node)',
     'S save as a .room.json file and keep it in Rooms    L open a room file    N new empty room    T take it into Start Practice',
     'Q / E rotate 90    R tilt    + / - zoom    ESC back to Rooms',
   ]);
@@ -6330,6 +7222,18 @@ function openSetupWith(room) {
   nextUnitId = 1;
   boardKey = '';
   scene = 'setup';
+}
+// Both sides straight out of the room's own start squares, in roster order.
+function fillFromStarts() {
+  state.units = [];
+  for (const side of [0, 1]) {
+    let n = 0;
+    for (const p of (su.room.starts[side] || [])) {
+      if (!canStand(state, su.room, p[0], p[1], null)) continue;   // a blocked start square is skipped
+      const op = roster[n++ % roster.length];
+      state.units.push(makeUnit(cloneOp(op, op.name + (side ? ' II' : '')), side, p[0], p[1], side === 0 ? 0 : 2));
+    }
+  }
 }
 function setupUpdate(dt) {
   state.t += dt;
@@ -6360,13 +7264,6 @@ function setupUpdate(dt) {
     return;
   }
   if (pressed('KeyS')) { su.side = su.side === 0 ? 1 : 0; say(`Placing for side ${su.side === 0 ? 'A (scarlet)' : 'B (cobalt)'}.`); }
-
-  if (su.mode === 'net') {
-    if (pressed('ArrowUp')) su.rosterIndex = Math.max(0, su.rosterIndex - 1);
-    if (pressed('ArrowDown')) su.rosterIndex = Math.min(roster.length - 1, su.rosterIndex + 1);
-    if (pressed('Enter') || pressed('Space')) startNetrun(roster[su.rosterIndex]);
-    return;
-  }
 
   moveCursor();
   const mt = pickTile();
@@ -6416,40 +7313,38 @@ function setupUpdate(dt) {
       say(t.prop ? `${PROPS[t.prop.kind].name} added` : 'item removed');
     }
   }
-  if (pressed('KeyA')) {   // fill both sides from their start squares
-    state.units = [];
-    for (const side of [0, 1]) {
-      let n = 0;
-      for (const p of (su.room.starts[side] || [])) {
-        if (!canStand(state, su.room, p[0], p[1], null)) continue;   // a blocked start square is skipped
-        const op = roster[n++ % roster.length];
-        state.units.push(makeUnit(cloneOp(op, op.name + (side ? ' II' : '')), side, p[0], p[1], side === 0 ? 0 : 2));
-      }
-    }
-    say('Both sides filled from the room\'s start squares.');
-  }
+  if (pressed('KeyA')) { fillFromStarts(); say('Both sides filled from the room\'s start squares.'); }
   if (pressed('KeyC')) { state.units = []; say('Everyone cleared.'); }
   if (pressed('KeyE')) { openEditor(su.room); }
   if (pressed('KeyG')) {
     if (!state.units.some(u => u.side === 0) || !state.units.some(u => u.side === 1)) { say('Both sides need at least one operative.'); return; }
-    state.mode = 'meat';
+    // 3. The Meta is this same room rendered in VR, but it is only a Subdomain once the props
+    // have been told what they are. An unmarked room is refused rather than guessed at.
+    if (su.mode === 'net' && !roomIsMarked(su.room)) {
+      say(`${su.room.name} has no Nodes marked. Open it in the editor (E) and mark props with I.`);
+      return;
+    }
+    state.mode = su.mode;
     state.room = su.room;
     beginPractice();
   }
 }
 function setupDraw() {
-  if (su.mode === 'meat' && glReady) {
+  // Both room types are the same room: the Meta is it rendered in VR, so the board is drawn
+  // either way. In net mode the marked Nodes are lit on top of the start squares.
+  if (glReady) {
     buildBoard(su.room);
     const cells = [{ x: state.cursor.x, y: state.cursor.y, colour: 0xffffff, opacity: 0.45 }];
     for (const p of (su.room.starts[0] || [])) cells.push({ x: p[0], y: p[1], colour: 0xff2b4a, opacity: 0.25 });
     for (const p of (su.room.starts[1] || [])) cells.push({ x: p[0], y: p[1], colour: 0x2b6bff, opacity: 0.25 });
+    if (su.mode === 'net') for (const n of nodeTiles(su.room))
+      cells.push({ x: n.x, y: n.y, colour: parseInt(NODE_ROLES[n.node.role].colour.slice(1), 16), opacity: 0.6 });
     drawHighlights(su.room, cells);
     syncUnitMeshes(state);
     placeCamera(su.room, state.cursor);
     renderGL();
-  } else if (glReady) { renderer.clear(); }
+  }
   ctx.clearRect(0, 0, W, H);
-  if (su.mode === 'net') clear(COL.bg);
   panel(0, 0, W, 44);
   text('START PRACTICE', 16, 22, 20, COL.ink, 'left', 'bold');
   const mt = (id, label, x) => {
@@ -6468,7 +7363,8 @@ function setupDraw() {
   const x = 10, y = 54, w = 300;
   panel(x, y, w, 300, su.side === 0 ? COL.scarlet : COL.cobalt);
   text('ROSTER', x + 12, y + 18, 13, COL.gold, 'left', 'bold');
-  text(su.mode === 'net' ? 'pick the netrunner' : `placing for SIDE ${su.side === 0 ? 'A' : 'B'}  (S swaps)`,
+  text(su.mode === 'net' ? `adding to SIDE ${su.side === 0 ? 'A' : 'B'}  (S swaps)`
+                         : `placing for SIDE ${su.side === 0 ? 'A' : 'B'}  (S swaps)`,
     x + w - 12, y + 18, 11, su.side === 0 ? COL.scarlet : COL.cobalt, 'right');
   // The roster can hold 100: show a window of it and keep the chosen one inside the window.
   const shown = 5;
@@ -6488,21 +7384,42 @@ function setupDraw() {
     x + 12, y + 286, 12, COL.faint, 'left');
 
   if (su.mode === 'net') {
-    panel(x + 320, y, W - x - 330, 300, COL.green);
-    text('NETRUNNING ROOM', x + 334, y + 20, 16, COL.green, 'left', 'bold');
-    const lines = [
-      'A NET Architecture is generated instead of a grid: 3d6 floors, a branch on a 1d10 of 7 or more,',
-      'the Lobby table on floors 1 and 2, then the difficulty tiers (Basic DV6, Standard DV8,',
-      'Uncommon DV10, Advanced DV12).',
-      '',
-      'Your netrunner takes NET Actions by Interface Rank: 2 at Rank 1-3, 3 at 4-6, 4 at 7-9, 5 at 10.',
-      'Pathfinder reveals floors, Backdoor beats Passwords, Eye-Dee values Files, Control seizes',
-      'Control Nodes, Zap burns REZ, Slide escapes Black ICE. Black ICE answers on its own initiative.',
-      '',
-      'Pick a netrunner on the left and press Enter to jack in.',
-      'A Netrunner Role gives the best Interface Rank; any operative may try at Rank 1.',
-    ];
-    lines.forEach((l, i) => text(l, x + 334, y + 48 + i * 20, 12, i >= 8 ? COL.gold : COL.dim, 'left'));
+    const pw = W - x - 330;
+    const marked = nodeTiles(su.room);
+    panel(x + 320, y, pw, 300, marked.length ? COL.green : COL.scarlet);
+    text('THE META', x + 334, y + 20, 16, COL.green, 'left', 'bold');
+    text('the same room, rendered. Same props, same textures - different rules',
+      x + 430, y + 21, 11, COL.faint, 'left');
+    if (!marked.length) {
+      text(`${su.room.name} IS NOT A SUBDOMAIN YET`, x + 334, y + 52, 14, COL.scarlet, 'left', 'bold');
+      [ 'Nothing in this room has been told what it is. Open it in the editor with E, put the',
+        'cursor on a prop and press I to make it a File, a Security Gate, a Control Node or',
+        'the Core; press U to wire a Neural Trap into it. Save, and the room is a Subdomain.',
+        '',
+        'Any physical room works - that is the point. A server rack is a File whether you are',
+        'shooting at it or reading it.' ].forEach((l, i3) =>
+        text(l, x + 334, y + 80 + i3 * 20, 12, i3 < 3 ? COL.ink : COL.dim, 'left'));
+    } else {
+      const byRole = {};
+      for (const n of marked) byRole[n.node.role] = (byRole[n.node.role] || 0) + 1;
+      const traps = marked.filter(n => n.node.trap).length;
+      text(`${su.room.name} - ${marked.length} Node${marked.length === 1 ? '' : 's'}`, x + 334, y + 52, 14, COL.green, 'left', 'bold');
+      let yy2 = y + 78;
+      for (const key of NODE_ROLE_KEYS) {
+        if (!byRole[key]) continue;
+        text(`${byRole[key]} x ${NODE_ROLES[key].label}`, x + 334, yy2, 12, NODE_ROLES[key].colour, 'left');
+        text(NODE_ROLES[key].note, x + 470, yy2, 11, COL.faint, 'left');
+        yy2 += 20;
+      }
+      text(traps ? `${traps} Neural Trap${traps === 1 ? '' : 's'} wired in, hidden until a Scanner finds them`
+                 : 'no Neural Traps wired into this room',
+        x + 334, yy2 + 8, 12, traps ? COL.warn : COL.faint, 'left');
+    }
+    [ 'In here nobody has a weapon, armour counts for nothing and BODY and DEX do not come up.',
+      'Every check is Interface + 1d10. An avatar moves on its link, not its legs. Props still',
+      'block sight and still soak a pulse with their cover HP - and a wrecked Node is a lost',
+      'Node, except the Core, which survives its casing.' ].forEach((l, i3) =>
+      text(l, x + 334, y + 222 + i3 * 18, 11, COL.dim, 'left'));
   } else {
     // who is in the room
     panel(x + 320, y, 290, 300);
@@ -6525,8 +7442,10 @@ function setupDraw() {
   }
 
   keyBar(su.mode === 'net'
-    ? ['Up/Down pick the netrunner    ENTER jack in    1 / 2 switch the room type    ESC back to the menu',
-       'A netrunning room is a NET Architecture, not a grid: no board, no squares.']
+    ? ['Arrows/click move the cursor    ENTER place or remove an operative    DELETE remove    C clear everyone',
+       'L CHOOSE THE ROOM    [ ] pick from the roster    S swap the side    A fill from the start squares    E open the editor',
+       'G JACK IN AND BEGIN    1 / 2 room type    Q / E rotate    + / - zoom    ESC back',
+       'Side A are the intruders, side B the shift on duty. Give them decks on the operative\u2019s DECK tab.']
     : ['Arrows/click move the cursor    ENTER place or remove an operative    DELETE remove    C clear everyone',
        'L CHOOSE THE ROOM    [ ] pick from the roster    S swap the side you are placing for    A fill from the start squares',
        'O the item list    , . step it    P add or remove it    E open this room in the editor',
@@ -6534,405 +7453,230 @@ function setupDraw() {
 }
 
 // ============================================================================================
-// 16. THE NETRUNNING ROOM - a NET Architecture instead of a grid (spec section 6)
+// 16. THE META - the netrunning room (spec: .claude/docs/chrome-anima-netrunning.md)
+//     A separate room with no tie to the tactical board: the netrunners are sitting at their
+//     desks, and where their bodies are is not this game's business. Both sides are played by
+//     you, as everywhere else here. The opposition is people - SysAdmins built as ordinary
+//     operatives on your roster - plus the hardware Neural Traps wired into the Nodes.
 // ============================================================================================
 
-// 6.3 Procedural generation. The 3d6 -> tier bands are ASSUMED; the tiers and DVs are the spec's.
-function generateArchitecture() {
-  const floors = [];
-  const total = d6() + d6() + d6();
-  for (let i = 0; i < total; i++) {
-    let f;
-    if (i < 2) {
-      const l = NET_LOBBY[d6() - 1];
-      f = Object.assign({}, l);
+// 3. Procedural generation. The 3d6 -> tier bands are ASSUMED; the tiers and DVs are the
+// spec's. The spec does not say how often a Node is trap-wired either, so net_trap_chance
+// carries that and is tunable.
+// ---- A runner: an operative, jacked in -----------------------------------------------------
+// makeUnit gives the whole RED body - HP, wound state, injuries, Death Saves, the chrome -
+// so Meta damage runs through exactly the same trauma rules as a bullet does on the board.
+function hasHw(u, name) { return u.deck.hardware.indexOf(name) >= 0; }
+function loadBalancer(u) { return hasHw(u, 'Load Balancer'); }
+
+// 4. Chemical enhancers, taken at the door. Black Lace is the one that bites: its Humanity
+// Loss lands before ROP reads the brain wave, so it can flag or lock you on the way in.
+function doseAndAuthenticate(u) {
+  for (const n of u.drugs) {
+    const dr = STREET_DRUGS[n];
+    if (n === 'Black Lace') {
+      const dice = roll(dr.humDice, 6);
+      const loss = sum(dice);
+      u.humNow = Math.max(0, u.humNow - loss);
+      u.blackLace = true;
+      pushLog(`${u.name} doses Black Lace: ${dice.join('+')} = ${loss} temporary Humanity. HUM ${u.humWas} -> ${u.humNow}.`);
     } else {
-      const r = d6() + d6() + d6();
-      const tier = NET_TIERS.find(t => r <= t.max) || NET_TIERS[NET_TIERS.length - 1];
-      // what sits on the floor: the spec gives the tiers, not the contents, so this spread
-      // is ASSUMED and reported as a guess.
-      const pick = d6();
-      if (pick <= 2) f = { kind: 'Password', dv: tier.dv, tier: tier.name };
-      else if (pick <= 3) f = { kind: 'File', dv: tier.dv, tier: tier.name };
-      else if (pick <= 4) f = { kind: 'Control Node', dv: tier.dv, tier: tier.name };
-      else {
-        const names = Object.keys(BLACK_ICE);
-        f = { kind: 'ICE', ice: names[Math.floor(rng() * names.length)], tier: tier.name, dv: tier.dv };
-      }
-    }
-    f.n = i + 1;
-    f.branch = 0;
-    f.cleared = false;
-    f.revealed = i < 1;
-    if (f.kind === 'ICE') {
-      const st = BLACK_ICE[f.ice];
-      f.rez = st.rez; f.maxRez = st.rez; f.alive = true;
-    }
-    floors.push(f);
-  }
-  // branches: 1d10 of 7+ adds one, repeating, starting after floor 2
-  let branches = 0;
-  while (d10() >= tune.net_branch_threshold && branches < 4) branches++;
-  for (let b = 1; b <= branches; b++) {
-    const at = 2 + Math.floor(rng() * Math.max(1, floors.length - 2));
-    const len = 1 + Math.floor(rng() * 3);
-    for (let i = 0; i < len; i++) {
-      const r = d6() + d6() + d6();
-      const tier = NET_TIERS.find(t => r <= t.max) || NET_TIERS[NET_TIERS.length - 1];
-      const names = Object.keys(BLACK_ICE);
-      const f = d6() <= 3
-        ? { kind: 'File', dv: tier.dv, tier: tier.name }
-        : { kind: 'ICE', ice: names[Math.floor(rng() * names.length)], tier: tier.name, dv: tier.dv };
-      f.n = at + i + 1; f.branch = b; f.cleared = false; f.revealed = false;
-      if (f.kind === 'ICE') { const st = BLACK_ICE[f.ice]; f.rez = st.rez; f.maxRez = st.rez; f.alive = true; }
-      floors.push(f);
+      pushLog(`${u.name} doses ${n}: ${dr.effect}.`);
     }
   }
-  floors.sort((a, b) => a.n - b.n || a.branch - b.branch);
-  // 6.2 Demons: at most one per six floors. They ignore Passwords, cannot be Slid away from,
-  // prioritise Control Nodes and spend what is left Zapping.
-  const demons = [];
-  const names = Object.keys(DEMONS);
-  const count = Math.floor(floors.length / 6);
-  for (let i = 0; i < count; i++) {
-    const nm = names[Math.min(names.length - 1, Math.floor(rng() * names.length))];
-    const st = DEMONS[nm];
-    demons.push({ name: nm, rez: st.rez, maxRez: st.rez, iface: st.interface,
-                  actions: st.actions, cn: st.cn, alive: true });
+  u.band = ropBand(u.humNow);
+  const b = u.band;
+  if (b.locked) {
+    if (tune.net_humanity_gate > 0) {
+      u.out = true; u.outKind = 'rejected';
+      pushLog(`${u.name}: ROP REFUSES THE SIGNATURE. HUM ${u.humNow} - ${b.note}`);
+      return false;
+    }
+    pushLog(`${u.name}: HUM ${u.humNow}, ${b.status}. ROP would lock this brain out; the sandbox lets it through (net_humanity_gate is 0). ${b.mod} to every check still applies.`);
+  } else if (b.mod) {
+    pushLog(`${u.name}: HUM ${u.humNow}, ${b.status}. ${b.mod} on every Interface check; patrols get +${b.detect} to spot them.`);
+  } else {
+    pushLog(`${u.name}: HUM ${u.humNow}, Verified Human. Clean authentication.`);
   }
-  return { floors, branches, demons };
+  const miss = ropReadiness(u.op);
+  if (miss.length) pushLog(`  ${u.name} is running without ${miss.join(', ')}.`);
+  return true;
 }
 
-const NET_ACTIONS = [
-  { id: 'pathfinder', label: 'Pathfinder - reveal floors ahead' },
-  { id: 'backdoor', label: 'Backdoor - bypass a Password' },
-  { id: 'eyedee', label: 'Eye-Dee - decrypt and value a File' },
-  { id: 'control', label: 'Control - seize a Control Node' },
-  { id: 'zap', label: 'Zap - 1d6 to REZ or a brain' },
-  { id: 'slide', label: 'Slide - escape Black ICE to the floor behind' },
-  { id: 'cloak', label: 'Cloak - raise the DV to trace you' },
-  { id: 'move', label: 'Move up one cleared floor (free)' },
-  { id: 'jackout', label: 'Jack Out - leave safely, defences reset' },
-];
-
-function startNetrun(op) {
-  const arch = generateArchitecture();
-  const iface = op.role === 'Netrunner' ? op.roleRank : 1;
-  state.mode = 'net';
-  // A Standard Cyberdeck: 7 Option Slots. Boosters lift one Interface ability, Defenders
-  // stand between Black ICE and the brain.
-  const deck = {
-    quality: 'Standard', slots: 7,
-    programs: ['Eraser', 'See Ya', 'Worm', 'Armor', 'Shield'].filter(n => PROGRAMS[n]),
-    shieldUp: true,
-  };
-  state.net = {
-    arch, op, deck,
-    iface,
-    actionsLeft: netActions(iface),
-    maxActions: netActions(iface),
-    floor: 0,
-    brain: maxHP(op.stats.BODY, op.stats.WILL),
-    maxBrain: maxHP(op.stats.BODY, op.stats.WILL),
-    turn: 1,
-    menuIndex: 0,
-    files: 0, nodes: 0,
-    jackedOut: false,
-    cloak: 0,
-  };
-  state.log = [];
-  pushLog(`JACKED IN. Interface Rank ${iface}: ${netActions(iface)} NET Actions a turn.`);
-  pushLog(`Architecture: ${arch.floors.length} floors, ${arch.branches} branch${arch.branches === 1 ? '' : 'es'}.`);
-  scene = 'netrun';
-}
-
-// A Booster adds its +2 to the one ability it names (spec 6.2).
-function programBonus(ability) {
-  const n = state.net;
-  if (!n || !n.deck) return 0;
+// ---- Checks --------------------------------------------------------------------------------
+// A Booster lifts the one ability it names.
+function programBonus(u, ability) {
   let b = 0;
-  for (const name of n.deck.programs) {
-    const p = PROGRAMS[name];
+  for (const n of u.deck.programs) {
+    const p = PROGRAMS[n];
     if (p && p.kind === 'booster' && p.bonus[0] === ability) b += p.bonus[1];
   }
   return b;
 }
-function netCheck(nameBonus, ability) {
-  const n = state.net;
-  return skillCheck(n.iface, 0, (nameBonus || 0) + programBonus(ability));
+// Everything standing on a runner's Interface check, in one place.
+function netMods(u, ability) {
+  let m = (u.band ? u.band.mod : 0) + programBonus(u, ability) + u.cloak;
+  // 5.1 the wound state follows you into the Meta. Black Lace and a Pain Editor both buy off
+  // the Seriously Wounded -2; neither touches Mortally Wounded's -4.
+  let w = woundPenalty(u);
+  if ((u.blackLace || (u.fx && u.fx.painEditor)) && woundState(u) === 'serious') w = 0;
+  m += w;
+  for (const inj of u.injuries) if (inj.actionMod) m += inj.actionMod;
+  // 4. Boost: the spec's "+2 INT" would buy nothing, because an Interface check has no STAT
+  // in it. By the owner's decision it lands on Deconstruction - Backdoor and Virus - instead.
+  if ((ability === 'Backdoor' || ability === 'Virus') && u.drugs.indexOf('Boost') >= 0) {
+    m += STREET_DRUGS.Boost.deconstruct;
+  }
+  return m;
 }
-function netrunUpdate(dt) {
-  state.t += dt;
-  if (noticeT > 0) noticeT -= dt;
-  const n = state.net;
-  if (pressed('Escape')) { scene = 'title'; return; }
-  if (pressed('ArrowUp')) n.menuIndex = (n.menuIndex - 1 + NET_ACTIONS.length) % NET_ACTIONS.length;
-  if (pressed('ArrowDown')) n.menuIndex = (n.menuIndex + 1) % NET_ACTIONS.length;
-  if (!(pressed('Enter') || pressed('Space'))) return;
-
-  const act = NET_ACTIONS[n.menuIndex];
-  const cur = n.arch.floors.filter(f => f.branch === 0)[n.floor];
-  const spend = () => { n.actionsLeft--; if (n.actionsLeft <= 0) endNetTurn(); };
-
-  if (act.id === 'jackout') {
-    pushLog('JACKED OUT safely. Every defence in the architecture resets.');
-    n.jackedOut = true;
-    state.gained = `Jacked out with ${n.files} file${n.files === 1 ? '' : 's'} and ${n.nodes} node${n.nodes === 1 ? '' : 's'}`;
-    scene = 'results';
-    return;
-  }
-  if (act.id === 'move') {
-    if (cur && !cur.cleared) { say('This floor is not clear yet.'); return; }
-    const main = n.arch.floors.filter(f => f.branch === 0);
-    if (n.floor >= main.length - 1) { say('This is the bottom floor.'); return; }
-    n.floor++;
-    const nf = main[n.floor]; nf.revealed = true;
-    pushLog(`Moved to floor ${nf.n}: ${describeFloor(nf)}  (moving through a cleared floor is free)`);
-    if (nf.kind === 'ICE' && nf.alive) netIceEncounter(nf);
-    return;
-  }
-  if (!cur) { say('Nothing here.'); return; }
-
-  if (act.id === 'pathfinder') {
-    const c = netCheck(n.cloak, 'Pathfinder');
-    const main = n.arch.floors.filter(f => f.branch === 0);
-    let revealed = 0;
-    for (let i = n.floor; i < main.length; i++) {
-      const f = main[i];
-      f.revealed = true; revealed++;
-      if (f.kind === 'Password' && !f.cleared) break;     // stops at the first unbeaten Password
-      if (c.total < f.dv) break;
-    }
-    pushLog(`Pathfinder: Interface ${n.iface} + 1d10(${c.nat}) = ${c.total} - ${revealed} floor${revealed === 1 ? '' : 's'} revealed.`);
-    spend(); return;
-  }
-  if (act.id === 'backdoor') {
-    if (cur.kind !== 'Password') { say('No Password on this floor.'); return; }
-    const c = netCheck(n.cloak, 'Backdoor');
-    const ok = beatsDV(c, cur.dv);
-    pushLog(`Backdoor: ${n.iface} + 1d10(${c.nat})${c.bonus ? (c.bonus > 0 ? '+' : '') + c.bonus : ''} = ${c.total} vs DV${cur.dv} -> ${ok ? 'PASSED' : 'held'}`);
-    if (ok) cur.cleared = true;
-    spend(); return;
-  }
-  if (act.id === 'eyedee') {
-    if (cur.kind !== 'File') { say('No File on this floor.'); return; }
-    const c = netCheck(n.cloak);
-    const ok = beatsDV(c, cur.dv);
-    pushLog(`Eye-Dee: ${c.total} vs DV${cur.dv} -> ${ok ? 'the file is yours' : 'encrypted still'}`);
-    if (ok) { cur.cleared = true; n.files++; }
-    spend(); return;
-  }
-  if (act.id === 'control') {
-    if (cur.kind !== 'Control Node') { say('No Control Node on this floor.'); return; }
-    const c = netCheck(n.cloak);
-    const ok = beatsDV(c, cur.dv);
-    pushLog(`Control: ${c.total} vs DV${cur.dv} -> ${ok ? 'node seized' : 'rejected'}`);
-    if (ok) { cur.cleared = true; n.nodes++; }
-    spend(); return;
-  }
-  if (act.id === 'cloak') {
-    const c = netCheck(0, 'Cloak');
-    n.cloak = Math.max(n.cloak, Math.floor(c.total / 6));
-    pushLog(`Cloak: ${c.total} - traces now face a harder check (+${n.cloak} to your rolls).`);
-    spend(); return;
-  }
-  if (act.id === 'zap') {
-    if (cur.kind !== 'ICE' || !cur.alive) {
-      const dm = (n.arch.demons || []).find(x => x.alive);
-      if (!dm) { say('Nothing to Zap here.'); return; }
-      const a = netCheck(n.cloak), df = skillCheck(dm.iface, 0);
-      const dmg = sum(roll(tune.net_zap_damage_dice, 6));
-      if (opposed(a, df)) {
-        dm.rez -= dmg;
-        pushLog(`Zap at ${dm.name}: ${a.total} vs ${df.total} -> ${dmg} REZ off (${Math.max(0, dm.rez)}/${dm.maxRez})`);
-        if (dm.rez <= 0) { dm.alive = false; pushLog(`${dm.name} is DEREZZED.`); }
-      } else pushLog(`Zap at ${dm.name}: ${a.total} vs ${df.total} -> missed.`);
-      spend(); return;
-    }
-    const st = BLACK_ICE[cur.ice];
-    const a = netCheck(n.cloak);
-    const def = skillCheck(st.def, 0);
-    const dmg = sum(roll(tune.net_zap_damage_dice, 6));
-    if (opposed(a, def)) {
-      cur.rez -= dmg;
-      pushLog(`Zap: ${a.total} vs ${cur.ice} DEF ${st.def} + 1d10 = ${def.total} -> ${dmg} REZ off (${Math.max(0, cur.rez)}/${cur.maxRez})`);
-      if (cur.rez <= 0) {
-        cur.alive = false; cur.cleared = true;
-        pushLog(`${cur.ice} is DEREZZED.`);
-        tone(140, 0.3, 'sawtooth', 0.25);
-      }
-    } else pushLog(`Zap: ${a.total} vs ${cur.ice} ${def.total} -> missed.`);
-    spend(); return;
-  }
-  if (act.id === 'slide') {
-    const st = cur.kind === 'ICE' ? BLACK_ICE[cur.ice] : null;
-    if (!st) { say('Nothing to Slide away from.'); return; }
-    const a = netCheck(n.cloak);
-    const def = skillCheck(st.per, 0);
-    if (opposed(a, def)) {
-      n.floor = Math.max(0, n.floor - 1);
-      pushLog(`Slide: ${a.total} vs ${cur.ice} PER ${st.per} + 1d10 = ${def.total} -> slipped back a floor.`);
-    } else pushLog(`Slide: ${a.total} vs ${def.total} -> ${cur.ice} holds you here.`);
-    spend(); return;
-  }
-}
-function describeFloor(f) {
-  if (f.kind === 'ICE') return `${f.ice} (Black ICE${f.tier ? ', ' + f.tier : ''})`;
-  return `${f.kind} DV${f.dv}${f.tier ? ' (' + f.tier + ')' : ''}`;
-}
-// 6.2 On meeting Black ICE: Interface + Speed vs its SPD; losing takes the hit at once.
-function netIceEncounter(f) {
-  const n = state.net, st = BLACK_ICE[f.ice];
-  const a = netCheck(n.cloak);
-  const s = skillCheck(st.spd, 0);
-  pushLog(`${f.ice} rezzes: your ${a.total} vs its SPD ${st.spd} + 1d10 = ${s.total}`);
-  if (!opposed(a, s)) { pushLog(`  it struck first.`); netIceAttack(f); }
-  else pushLog('  you saw it coming.');
-}
-function netIceAttack(f) {
-  const n = state.net, st = BLACK_ICE[f.ice];
-  const a = skillCheck(st.atk, 0);
-  const def = netCheck(0);
-  if (opposed(a, def)) {
-    let dmg = 0;
-    if (st.brain) dmg = sum(roll(st.brain, 6));
-    dmg = soakBrain(dmg);
-    n.brain -= dmg;
-    pushLog(`  ${f.ice} ATK ${st.atk} + 1d10 = ${a.total} vs your ${def.total} -> HIT. ${st.effect}${dmg ? ` (${dmg} to the brain)` : ''}`);
-    if (st.kind === 'prog' && n.deck.programs.length) {
-      // 6.2 anti-Program ICE burns a Program off the deck
-      const i = Math.floor(rng() * n.deck.programs.length);
-      const lost = n.deck.programs.splice(i, 1)[0];
-      pushLog(`  ${st.progDice}d6 burns ${lost} off the deck.`);
-      if (lost === 'Shield') n.deck.shieldUp = false;
-    } else if (f.ice === 'Asp' && n.deck.programs.length) {
-      const i = Math.floor(rng() * n.deck.programs.length);
-      pushLog(`  Asp destroys ${n.deck.programs.splice(i, 1)[0]}.`);
-    }
-    if (dmg) tone(110, 0.2, 'sawtooth', 0.3);
-    if (n.brain <= 0) {
-      pushLog('BRAIN FRIED. The run is over.');
-      state.gained = 'Flatlined in the NET';
-      scene = 'results';
-    }
-  } else pushLog(`  ${f.ice} ATK ${a.total} vs your ${def.total} -> it missed.`);
-}
-// Defenders on the deck: Armor takes 4 off, Shield eats the first hit then derezzes.
-function soakBrain(dmg) {
-  const n = state.net;
-  if (!dmg || !n.deck) return dmg;
-  if (n.deck.programs.includes('Shield') && n.deck.shieldUp) {
-    n.deck.shieldUp = false;
-    pushLog('  Shield takes the hit and derezzes.');
+// ---- Damage ---------------------------------------------------------------------------------
+// 6.3 Brain damage goes straight to HP: it bypasses worn Meatspace armour entirely, so only
+// the deck's Defenders stand between a pulse and the cortex.
+function soakBrain(u, dmg) {
+  if (!dmg) return 0;
+  if (u.deck.programs.indexOf('Shield') >= 0 && u.shieldUp) {
+    u.shieldUp = false;
+    derezProgram(u, 'Shield', 'it took the whole hit and derezzed');
     return 0;
   }
-  if (n.deck.programs.includes('Armor')) {
-    const cut = Math.min(dmg, 4);
+  if (u.deck.programs.indexOf('Armor') >= 0) {
+    const cut = Math.min(dmg, PROGRAMS.Armor.soak);
     if (cut) pushLog(`  Armor absorbs ${cut}.`);
     return dmg - cut;
   }
   return dmg;
 }
-// 6.2 A Demon takes its own NET Actions: it re-locks Control Nodes first, then Zaps.
-function demonTurn() {
-  const n = state.net;
-  for (const dm of n.arch.demons || []) {
-    if (!dm.alive) continue;
-    for (let i = 0; i < dm.actions; i++) {
-      const node = n.arch.floors.find(f => f.kind === 'Control Node' && f.cleared);
-      if (node) {
-        node.cleared = false;
-        pushLog(`${dm.name} re-secures the Control Node on floor ${node.n}.`);
-        n.nodes = Math.max(0, n.nodes - 1);
-        continue;
-      }
-      const a = skillCheck(dm.iface, 0);
-      const def = netCheck(0);
-      if (opposed(a, def)) {
-        const dmg = soakBrain(sum(roll(tune.net_zap_damage_dice, 6)));
-        n.brain -= dmg;
-        pushLog(`${dm.name} Zaps: ${a.total} vs your ${def.total} -> ${dmg} to the brain.`);
-        if (n.brain <= 0) { pushLog('BRAIN FRIED. The run is over.'); state.gained = 'Flatlined in the NET'; scene = 'results'; return; }
-      } else pushLog(`${dm.name} Zaps: ${a.total} vs your ${def.total} -> missed.`);
-    }
-  }
-}
-function endNetTurn() {
-  const n = state.net;
-  const main = n.arch.floors.filter(f => f.branch === 0);
-  const cur = main[n.floor];
-  if (cur && cur.kind === 'ICE' && cur.alive) netIceAttack(cur);
-  demonTurn();
-  if (scene !== 'netrun') return;
-  n.turn++;
-  n.actionsLeft = n.maxActions;
-  pushLog(`--- NET turn ${n.turn}: ${n.actionsLeft} NET Actions ---`);
-}
-function netrunDraw() {
-  clear('#04070a');
-  const n = state.net;
-  // the architecture, drawn as a green wireframe stack: the brief's sickly green
-  const main = n.arch.floors.filter(f => f.branch === 0);
-  const bx = 150, by = 110, fh = Math.min(46, (H - 240) / Math.max(1, main.length));
-  ctx.save();
-  for (let i = 0; i < main.length; i++) {
-    const f = main[i], y = by + i * fh;
-    const here = i === n.floor;
-    ctx.strokeStyle = f.revealed ? (here ? COL.green : 'rgba(57,255,136,0.45)') : 'rgba(57,255,136,0.12)';
-    ctx.lineWidth = here ? 2.5 : 1.2;
-    // an isometric slab per floor, drawn not filled
-    ctx.beginPath();
-    ctx.moveTo(bx, y); ctx.lineTo(bx + 150, y - 26); ctx.lineTo(bx + 300, y); ctx.lineTo(bx + 150, y + 26);
-    ctx.closePath(); ctx.stroke();
-    if (here) { ctx.fillStyle = 'rgba(57,255,136,0.10)'; ctx.fill(); }
-    if (i > 0) { ctx.beginPath(); ctx.moveTo(bx + 150, y - 26); ctx.lineTo(bx + 150, y - fh + 26); ctx.stroke(); }
-    const label = f.revealed ? `${f.n}. ${describeFloor(f)}${f.cleared ? '  [clear]' : ''}` : `${f.n}. unmapped`;
-    text(label, bx + 320, y, 13, f.cleared ? COL.faint : f.revealed ? COL.ink : 'rgba(230,235,242,0.3)', 'left', here ? 'bold' : '');
-    if (f.kind === 'ICE' && f.revealed && f.alive) {
-      drawICE(f.ice, bx + 150, y, 0.42, COL.green);
-      text(`REZ ${f.rez}/${f.maxRez}`, bx + 320 + 250, y, 12, COL.scarlet, 'left');
-    }
-  }
-  ctx.restore();
-  if (n.arch.branches) text(`${n.arch.branches} branch${n.arch.branches === 1 ? '' : 'es'} hang off this architecture, unmapped.`, bx, H - 120, 12, COL.faint, 'left');
-
-  panel(0, 0, W, 44);
-  text('NETRUNNING ROOM', 16, 22, 20, COL.green, 'left', 'bold');
-  text(`${n.op.name}   Interface ${n.iface}   NET Actions ${n.actionsLeft}/${n.maxActions}   turn ${n.turn}`, 280, 22, 14, COL.ink, 'left');
-  text(`Brain ${Math.max(0, n.brain)}/${n.maxBrain}   files ${n.files}   nodes ${n.nodes}`, W - 16, 22, 13, n.brain < n.maxBrain / 2 ? COL.scarlet : COL.ink, 'right');
-  const live = (n.arch.demons || []).filter(dm => dm.alive);
-  text(`${n.deck.quality} deck: ${n.deck.programs.join(', ') || 'empty'}${n.deck.shieldUp ? '' : ' (Shield down)'}`,
-    150, H - 36, 12, COL.faint, 'left');
-  if (live.length) text(`DEMON: ${live.map(dm => `${dm.name} REZ ${Math.max(0, dm.rez)}/${dm.maxRez}, ${dm.actions} actions`).join('   ')}`,
-    150, H - 16, 12, COL.scarlet, 'left');
-
-  // the action list
-  const mx = W - 430, my = 54;
-  panel(mx, my, 420, 280, COL.green);
-  text('NET ACTIONS', mx + 12, my + 18, 13, COL.green, 'left', 'bold');
-  NET_ACTIONS.forEach((a, i) => {
-    const y = my + 44 + i * 25, sel = i === n.menuIndex;
-    if (sel) { ctx.fillStyle = 'rgba(57,255,136,0.14)'; ctx.fillRect(mx + 6, y - 12, 408, 23); }
-    text((sel ? '> ' : '  ') + a.label, mx + 14, y, 13, sel ? COL.ink : COL.dim, 'left');
-  });
-  // the log
-  panel(mx, 344, 420, H - 354);
-  text('THE MATH', mx + 12, 362, 13, COL.gold, 'left', 'bold');
-  const lines = [];
-  for (const l of state.log) for (const w2 of wrapText(l, 396, 12)) lines.push([l, w2]);
-  const show = lines.slice(-Math.floor((H - 400) / 15));
-  let yy = 384;
-  for (const [orig, line] of show) {
-    const col = /DEREZZED|FRIED|HIT/.test(orig) ? COL.scarlet : /JACKED|---/.test(orig) ? COL.green : COL.ink;
-    text(line, mx + 14, yy, 12, col, 'left'); yy += 15;
-  }
-  keyBar([
-    'Up/Down choose a NET Action    ENTER take it    ESC jack out and leave',
-    'Black ICE answers at the end of your actions; a Demon answers after that. Moving through a cleared floor is free.',
-  ], { w: 820 });
-  if (noticeT > 0) text(notice, W - 450, H - 16, 13, COL.warn, 'right');
+function derezProgram(u, name, why) {
+  const i = u.deck.programs.indexOf(name);
+  if (i < 0) return;
+  u.deck.programs.splice(i, 1);
+  u.deck.lost.push(name);
+  if (name === 'Shield') u.shieldUp = false;
+  if (why) pushLog(`  ${name} is gone from ${u.name}'s deck (${why}).`);
 }
 
+// 5.2 The Load Balancer, in anger: at the moment an effect lands, the host decides who wears
+// it. 'self' keeps it, 'split' spreads it over host and passengers, a passenger's id dumps
+// the lot on that one body.
+function tetherGroup(u) {
+  const out = [u];
+  for (const p of u.passengers) if (p && !p.out && !p.dead) out.push(p);
+  return out;
+}
+function routeBrain(u, dmg, label) {
+  if (!dmg) return;
+  if (!loadBalancer(u) || u.redirect === 'self' || !u.passengers.length) { takeBrain(u, dmg, label); return; }
+  if (u.redirect === 'split') {
+    const grp = tetherGroup(u);
+    const each = Math.floor(dmg / grp.length), rem = dmg - each * grp.length;
+    pushLog(`  LOAD BALANCED: ${dmg} spread over ${grp.length} tethered - ${each} each, ${rem} left on ${u.name}.`);
+    for (const g of grp) takeBrain(g, g === u ? each + rem : each, label);
+    return;
+  }
+  const p = u.passengers.find(x => x && x.id === u.redirect);
+  if (!p || p.out || p.dead) { takeBrain(u, dmg, label); return; }
+  pushLog(`  LOAD BALANCED: the whole ${dmg} is dumped down the tether onto ${p.name}.`);
+  takeBrain(p, dmg, label);
+}
+function takeBrain(u, dmg, label) {
+  if (!dmg) return;
+  const before = u.hp;
+  u.hp -= dmg;
+  pushLog(`  ${u.name} takes ${dmg} to the brain: HP ${before} -> ${Math.max(0, u.hp)}${label ? ' (' + label + ')' : ''}.`);
+  tone(110, 0.2, 'sawtooth', 0.3);
+  const w = woundState(u);
+  if (u.hp < 1 && !u.mortal) {
+    u.mortal = true;
+    pushLog(`  ${u.name} is MORTALLY WOUNDED in the Node: -4 on every Action, and a Death Save at the start of each of their turns.`);
+  } else if (w === 'serious' && before >= seriouslyWoundedAt(u.maxHp)) {
+    pushLog(`  ${u.name} is Seriously Wounded: -2 on every Action.`);
+  }
+}
+// 6.3 Permanent brain injury: a neural attack that rolls two or more 6s crits, and because
+// the pulse goes into the cortex it always rolls on the Head table.
+function brainCrit(u, dice) {
+  if (countSixes(dice) < 2) return;   // 5.2 two or more 6s, as on the board
+  const inj = rollCritInjury('head', u.injuries);
+  if (!inj) return;
+  u.injuries.push(inj);
+  u.hp -= tune.crit_bonus_damage;
+  if (inj.deathPenalty) u.deathPenalty += inj.deathPenalty;
+  pushLog(`  CRITICAL: ${inj.name} - ${inj.effect}. +${tune.crit_bonus_damage} straight to HP (now ${Math.max(0, u.hp)}).`);
+  if (u.hp < 1 && !u.mortal) { u.mortal = true; pushLog(`  ${u.name} is MORTALLY WOUNDED.`); }
+}
+
+// ---- Neural Traps ----------------------------------------------------------------------------
+// 6.2 Hardware, not a hunter. A Trap takes no turn and rolls no initiative: it fires once,
+// when it is tripped, and is spent. Tripping it is a failed Scanner sweep, a booby-trapped
+// File or Gate going wrong under you, or an Unsafe Jack Out.
+function applyTrapEffect(u, st, name) {
+  if (st.fx === 'netaction') {
+    u.actionDebt += 1;
+    pushLog(`  ${u.name} loses a NET Action next turn (never below 2).`);
+  } else if (st.fx === 'derez') {
+    const defs = u.deck.programs.filter(n => PROGRAMS[n].kind === 'defender');
+    if (defs.length) derezProgram(u, defs[Math.floor(rng() * defs.length)], 'shredded');
+    else pushLog('  nothing left to shred: no Defender on the deck.');
+  } else if (st.fx === 'fire') {
+    if (hasHw(u, 'Insulated Wiring')) pushLog('  Insulated Wiring: the deck cannot catch. Nothing burns.');
+    else { u.burning = tune.net_fire_damage; pushLog(`  the deck is alight: ${tune.net_fire_damage} HP a turn until a Meat Action puts it out.`); }
+  } else if (st.fx === 'eject') {
+    if (hasHw(u, 'KRASH Barrier')) pushLog('  KRASH Barrier: they cannot be forced out. The link holds.');
+    else unsafeJackOut(u, `${name} threw them out`);
+  } else if (st.fx === 'cage') {
+    u.caged = 2;
+    pushLog('  LOCK-CAGE: no safe Jack Out and no deeper travel until the end of their next turn.');
+  }
+}
+
+// ---- Jacking out -----------------------------------------------------------------------------
+// 2.1 An Unsafe Jack Out applies every armed Trap the runner has met and not derezzed. Under
+// ROP that is what losing signal looks like: the Node keeps firing into a brain already gone.
+// ---- The action list -------------------------------------------------------------------------
+// 3. Every active operation costs 1 NET Action. Moving through a cleared Node is free, and so
+// is copying a File you have already unlocked.
+const NET_BASE_ACTIONS = [
+  { id: 'scanner',    label: 'Scanner - sweep this Node for gates and wired Traps' },
+  { id: 'pathfinder', label: 'Pathfinder - map the Subdomain ahead' },
+  { id: 'backdoor',   label: 'Backdoor - deconstruct the Gate on this Node' },
+  { id: 'eyedee',     label: 'Eye-Dee - is the File real, and what is it worth' },
+  { id: 'control',    label: 'Control - seize the systems hung off this Node' },
+  { id: 'virus',      label: 'Virus - rewire the Core Node\u2019s logic (Core only)' },
+  { id: 'cloak',      label: 'Cloak - scrub your trail out of the ROP logs' },
+  { id: 'slide',      label: 'Slide - break a lock, slip back a Node (1 a turn)' },
+  { id: 'zap',        label: 'Zap - 1d6 into the target\u2019s cortex' },
+  { id: 'move',       label: 'Move deeper, through a cleared Node (free)' },
+  { id: 'back',       label: 'Move back up one Node (free)' },
+  { id: 'target',     label: 'Change target  [T]' },
+  { id: 'balance',    label: 'Load Balance - who wears what lands on you' },
+  { id: 'douse',      label: 'Meat Action - beat the fire out of the deck' },
+  { id: 'endturn',    label: 'End this turn  [V]' },
+  { id: 'jackout',    label: 'Jack Out safely - defences reset behind you' },
+  { id: 'unsafe',     label: 'Jack Out UNSAFELY - every armed Trap fires' },
+];
+// Every Attacker still loaded gets a row of its own: they are one-shot, so a spent one goes.
+// ---- Who is where ------------------------------------------------------------------------------
+// ---- Starting a run -------------------------------------------------------------------------
+// ---- Taking an action --------------------------------------------------------------------------
+function fmtMod(m) { return m ? (m > 0 ? ' +' + m : ' ' + m) : ''; }
+
+// 5.1 / 6.3 A directed wave-pulse, from Zap up to Banhammer. Lethal by design: ROP's feedback
+// puts the attacker's own nervous system on the line too, which is why a Meta duel is an
+// execution rather than an argument.
+// ---- Drawing the Meta -------------------------------------------------------------------------
+function netStatusWords(u) {
+  const s = [];
+  if (u.dead) s.push('DEAD');
+  else if (u.out) s.push(u.outKind === 'safe' ? 'jacked out' : u.outKind === 'rejected' ? 'ROP REFUSED' : 'thrown out');
+  if (u.hp < 1 && !u.dead) s.push('MORTAL');
+  else if (woundState(u) === 'serious') s.push('SERIOUS');
+  if (u.burning) s.push('BURNING');
+  if (u.caged > 0) s.push('CAGED');
+  if (u.glued > 0) s.push('GLUED');
+  if (u.scrub) s.push('SCRUBBED -' + u.scrub);
+  if (u.host) s.push('tethered');
+  return s;
+}
 // ============================================================================================
 // 17. RESULTS, PAUSE AND THE FIGURES BOARD
 // ============================================================================================
@@ -6952,7 +7696,24 @@ function resultsDraw() {
     const crit = state.units.reduce((n, u) => n + u.injuries.length, 0);
     text(`${dead} dead, ${crit} Critical Injur${crit === 1 ? 'y' : 'ies'} on the board, ${state.turnNo} turns.`, W / 2, by + 150, 14, COL.faint);
   }
-  text('Nothing carries over: this is a one-and-done training room.', W / 2, by + 186, 13, COL.faint);
+  if (state.mode === 'net' && state.room) {
+    const sa = standing(0), sb = standing(1);
+    text(`Side A still in: ${sa}        Side B still in: ${sb}`, W / 2, by + 124, 15, COL.dim);
+    const flat = state.units.filter(u => u.dead).length;
+    text(`${flat} flatlined, ${state.units.reduce((n, u) => n + u.injuries.length, 0)} Critical Injuries, ${state.turnNo} rounds.`, W / 2, by + 146, 14, COL.faint);
+    const nds = nodeTiles(state.room);
+    const files = state.units.reduce((n, u) => n + (u.files || 0), 0);
+    const rewired = state.units.reduce((n, u) => n + (u.rewired || 0), 0);
+    const outs = state.units.filter(u => u.out);
+    text(`${files} file${files === 1 ? '' : 's'} read   ` +
+         `${nds.filter(n => n.node.heldBy != null).length} of ${nds.length} Nodes seized   ` +
+         `${nds.filter(n => n.node.open).length} gate${nds.filter(n => n.node.open).length === 1 ? '' : 's'} opened   ` +
+         `${rewired ? 'THE CORE WAS REWIRED' : 'the Core held'}`,
+      W / 2, by + 168, 13, rewired ? COL.green : COL.dim);
+    if (outs.length) text(outs.map(u => `${u.name} ${u.outKind === 'safe' ? 'jacked out clean' : 'tore the link out'}`).join('   '),
+      W / 2, by + 186, 12, COL.faint);
+  }
+  text('Nothing carries over: this is a one-and-done training room.', W / 2, by + 208, 13, COL.faint);
   text('Enter - set the same room up again        Esc - the opening menu', W / 2, by + 232, 15, COL.gold);
   text('R - replay this exact practice from the top (same seed)', W / 2, by + 258, 13, COL.dim);
 }
@@ -7029,17 +7790,18 @@ function figuresDraw() {
       tx, y + prCell * 0.46 + 11, 8, COL.faint, 'left');
   });
 
-  text('BLACK ICE - the netrunning room\'s enemy kinds, each drawn in code', 40, iceTop, 13, COL.green, 'left', 'bold');
-  const names = Object.keys(BLACK_ICE);
-  const iceRows = Math.ceil(names.length / 6);
+  text('NEURAL TRAPS - the Meta has no Black ICE', 40, iceTop, 13, COL.green, 'left', 'bold');
+  text('hardware kills instead, each under the RED block it reskins', 330, iceTop, 11, COL.faint, 'left');
+  const iceRows = Math.ceil(TRAP_KEYS.length / 5);
   const iceH = Math.max(86, Math.min(128, Math.floor((H - 40 - (iceTop + 44)) / Math.max(1, iceRows))));
-  names.forEach((nme, i) => {
-    const cx = 92 + (i % 6) * 112, cy = iceTop + 46 + Math.floor(i / 6) * iceH;
-    drawICE(nme, cx, cy, Math.min(1.25, iceH / 128 * 1.25), COL.green);
-    const st = BLACK_ICE[nme];
+  TRAP_KEYS.forEach((nme, i) => {
+    const cx = 100 + (i % 5) * 130, cy = iceTop + 46 + Math.floor(i / 5) * iceH;
+    const st = NEURAL_TRAPS[nme];
+    drawICE(st.red, cx, cy, Math.min(1.25, iceH / 128 * 1.25), COL.green);
     text(nme, cx, cy + iceH * 0.3, 12, COL.ink, 'center', 'bold');
-    text(`PER${st.per} SPD${st.spd}`, cx, cy + iceH * 0.3 + 14, 9, COL.faint);
-    text(`ATK${st.atk} DEF${st.def} REZ${st.rez}`, cx, cy + iceH * 0.3 + 25, 9, COL.faint);
+    text(`was ${st.red}`, cx, cy + iceH * 0.3 + 13, 9, COL.faint);
+    text(`PER${st.per} SPD${st.spd} ATK${st.atk}`, cx, cy + iceH * 0.3 + 24, 9, COL.faint);
+    text(`DEF${st.def} REZ${st.rez}`, cx, cy + iceH * 0.3 + 34, 9, COL.faint);
   });
   text('Esc / Enter - back to the opening menu', W / 2, H - 16, 13, COL.dim);
 }
@@ -7060,7 +7822,6 @@ const scenes = {
   editor:   { update: editorUpdate,  draw: editorDraw },
   setup:    { update: setupUpdate,   draw: setupDraw },
   play:     { update: playUpdate,    draw: playDraw },
-  netrun:   { update: netrunUpdate,  draw: netrunDraw },
   results:  { update: resultsUpdate, draw: resultsDraw },
   figures:  { update: figuresUpdate, draw: figuresDraw },
   pause: {
@@ -7127,11 +7888,29 @@ window.game = {
       sprites: { loaded: CHASSIS.filter(c => sprites[c.id] && sprites[c.id].ok).length, failed: spritesFailed.slice() },
       gl: glReady ? 'ok' : (glError || 'not ready'),
     };
-    if (state.net) s.net = {
-      floor: state.net.floor, floors: state.net.arch.floors.length,
-      brain: state.net.brain, actionsLeft: state.net.actionsLeft,
-      files: state.net.files, nodes: state.net.nodes,
-    };
+    if (state.mode === 'net') {
+      const nodes = nodeTiles(state.room || { w: 0, h: 0, tiles: [] });
+      s.net = {
+        room: state.room ? state.room.name : null,
+        nodes: nodes.length,
+        found: nodes.filter(n => n.node.found).length,
+        read: nodes.filter(n => n.node.read).length,
+        open: nodes.filter(n => n.node.open).length,
+        held: nodes.filter(n => n.node.heldBy != null).length,
+        traps: nodes.filter(n => n.node.trap).length,
+        sprung: nodes.filter(n => n.node.sprung).length,
+        wrecked: nodes.filter(n => n.node.destroyed).length,
+        runners: state.units.map(r => ({
+          name: r.name, side: r.side, hp: r.hp, maxHp: r.maxHp, iface: r.iface,
+          move: r.stats ? effStat(r, 'MOVE') : 0,
+          net: r.netLeft, maxNet: r.maxNet,
+          hum: r.humNow, rop: r.band ? r.band.status : '?',
+          burning: r.burning, out: r.out, outKind: r.outKind,
+          removed: r.removed, dead: r.dead, files: r.files, holding: r.nodesHeld,
+          rewired: r.rewired,
+        })),
+      };
+    }
     return s;
   },
   press(code) {
@@ -7168,7 +7947,21 @@ else if (scene === 'roster') openRoster();
 else if (scene === 'rooms') openRooms();
 else if (scene === 'editor') openEditor(state.room);
 else if (scene === 'setup') openSetupWith(state.room);
-else if (scene === 'netrun') startNetrun(roster[0]);
+else if (scene === 'netrun') {
+  // The Meta is played on the board now, so this opens a Meta practice on the first room whose
+  // props have been marked up as Nodes, and begins it.
+  const room = roomList.find(r => r && r.tiles && roomIsMarked(r));
+  if (room) {
+    openSetupWith(room);
+    su.mode = 'net';
+    fillFromStarts();
+    if (state.units.some(u => u.side === 0) && state.units.some(u => u.side === 1) && roomIsMarked(su.room)) {
+      state.mode = 'net';
+      state.room = su.room;
+      beginPractice();
+    }
+  } else scene = 'setup';
+}
 else if (scene === 'results' && !state.units.length) { startQuickPractice(); scene = 'results'; state.gained = 'Side A (scarlet) holds the room'; state.winner = 0; }
 last = clock.now();
 if (params.get('manual') === '1') drawFrame();

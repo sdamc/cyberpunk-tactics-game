@@ -30,6 +30,9 @@ global.GAME_LIBRARY = { room: (def) => { room = def; } };
 eval(fs.readFileSync(process.argv[3], 'utf8'));
 
 const r = { w: room.w, h: room.h, tiles: [], starts: [[], []] };
+const ROLES = ['file', 'gate', 'control', 'core'];
+const TRAPS = ['Synapse Jolt', 'Filter Shredder', 'Cortex Burn', 'Neuro-Spike', 'Lock-Cage'];
+const nodes = [], nodeErrs = [];
 for (let y = 0; y < r.h; y++) { r.tiles.push([]); for (let x = 0; x < r.w; x++) r.tiles[y].push({ t: 'plain', e: 0, prop: null }); }
 const inb = (x, y) => x >= 0 && y >= 0 && x < r.w && y < r.h;
 const put = (x, y, s) => {
@@ -48,6 +51,17 @@ const m = {
   line: (x0, y0, x1, y1, s) => { const dx = Math.sign(x1 - x0), dy = Math.sign(y1 - y0); let x = x0, y = y0; for (;;) { put(x, y, s); if (x === x1 && y === y1) break; x += dx; y += dy; } },
   prop: (x, y, kind, v) => put(x, y, { prop: kind, v }),
   start: (side, x, y) => { if (inb(x, y)) r.starts[side].push([x, y]); },
+  // A Node of the Meta, marked onto the prop already on that square. Checked below: a role on
+  // an empty square is a mark that will silently do nothing in the game.
+  node: (x, y, role, dv, trap) => {
+    if (!inb(x, y)) { nodeErrs.push(`node ${role} at ${x},${y} is off the board`); return; }
+    const t = r.tiles[y][x];
+    if (!t.prop) { nodeErrs.push(`node ${role} at ${x},${y} has no prop under it - it will not exist in game`); return; }
+    if (ROLES.indexOf(role) < 0) { nodeErrs.push(`node at ${x},${y} has an unknown role "${role}"`); return; }
+    if (t.node) nodeErrs.push(`square ${x},${y} is marked twice - the last one wins`);
+    t.node = { role, dv: dv || 8, trap: trap || null };
+    nodes.push({ x, y, role, dv: dv || 8, trap: trap || null });
+  },
 };
 room.build(m);
 
@@ -102,4 +116,28 @@ for (let y = 0; y < r.h; y++) {
   const sb = r.starts[1].some(([x, yy]) => yy === y) ? ' B' : '';
   console.log(String(y).padStart(3) + ' ' + row + sa + sb);
 }
+// ---- the Meta ---------------------------------------------------------------------------
+for (const n of nodes) {
+  if (n.trap && TRAPS.indexOf(n.trap) < 0) nodeErrs.push(`node at ${n.x},${n.y} names an unknown Trap "${n.trap}"`);
+}
+if (nodes.length) {
+  const by = {};
+  for (const n of nodes) by[n.role] = (by[n.role] || 0) + 1;
+  console.log(`META: ${nodes.length} Nodes - ` + ROLES.filter(x => by[x]).map(x => `${by[x]} ${x}`).join(', ')
+    + `; ${nodes.filter(n => n.trap).length} Traps wired`);
+  if ((by.core || 0) > 1) nodeErrs.push(`${by.core} Cores marked - a Subdomain has one`);
+  // A Node nobody can stand beside cannot be worked on: every Interface ability needs an
+  // orthogonal neighbour a runner can occupy.
+  for (const n of nodes) {
+    const open = [[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dy]) => {
+      const x = n.x + dx, y = n.y + dy;
+      if (!inb(x, y)) return false;
+      const t = r.tiles[y][x];
+      return !t.prop && !(TERRAIN[t.t] && TERRAIN[t.t].solid);
+    });
+    if (!open) nodeErrs.push(`the ${n.role} at ${n.x},${n.y} has no free square beside it - nobody can work on it`);
+  }
+} else console.log('META: no Nodes marked - this room cannot host a netrunning practice');
+for (const e of nodeErrs) bad.push(e);
+
 console.log(bad.length ? 'PROBLEMS:\n  ' + bad.join('\n  ') : 'PROBLEMS: none');

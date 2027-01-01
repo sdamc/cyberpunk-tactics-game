@@ -489,3 +489,49 @@ round. The rooms were mostly flat colour before it and are mostly art now. Bene 
 first plate designed around a prop set rather than dressed with whatever existed, and it shows
 in the reading: you can tell the bar from the stage from the foyer at a glance, from the floor
 texture alone, before a single prop resolves.
+
+## Iteration 21 - props rendered at the size they were drawn
+
+A screenshot of Bene Ditto showed half the props sitting inside solid green boxes. Two faults
+were stacked on top of each other, both in the engine.
+
+**The alpha was being thrown away.** `propMaterial` set `transparent` only for Bulletproof
+Glass and never set `alphaTest`, so WebGL drew the colour sitting underneath each fully
+transparent pixel. Every sheet carries one: `(71,112,76)` green on the 62 palettised files,
+black on 93 more, a pale cyan on one. The twelve oldest props - crate, pillar, dumpster,
+sandbag and the rest of the first batch - have no transparency at all, which is the only
+reason this went unseen for twenty iterations. The proof it was never the art: the character
+field sheets carry the *same* green and have always looked right, because the unit billboard
+has set `transparent: true, alphaTest: 0.5` since the first build. Props now do the same,
+with `DoubleSide`, since each face has the prop's silhouette cut through it.
+
+**The mesh ignored how much of the cell the art used.** Props were sized from hardcoded
+numbers and the whole 64x64 cell was stretched across them - but 144 of the 175 face cells
+are drawn smaller than their cell, and the spread is wide: the relay mast is 12 px of 64, the
+precision cooler 35, the bar counter 60. A mast was being smeared across most of a two-metre
+square. Each skin's alpha bounding box is now measured once at load, the UVs are cropped to
+it, and the mesh is as wide as the artwork rather than as wide as the cell. A prop narrower
+than 0.45 of a tile is drawn as two crossed planes instead of a box, which is the PS1 answer
+and costs fewer triangles than the cylinder it replaces - 29 props qualify.
+
+**The height deliberately did not change.** It stays the declared `h` in `PROPS`, because
+`propTopM` feeds that same number into vertical line of sight and the inspect panel prints
+it. Taking the height from the art as well would have put the picture and the rules out of
+step by a median 9% and, on one prop, 72%. `prop_fit_height` switches it for anyone who wants
+the other trade, and `prop_fit` turns the whole thing off.
+
+**The sheets were cleaned too.** New `tools/bleedalpha.py` copies each sprite's edge colour
+outward into its own padding across all 174 sheets that have any. A keyed-out pixel is still
+*sampled* - prop textures take `LinearFilter` when minified - so whatever hides in the padding
+haloes the visible edge at distance. Bleeding the neighbours outward makes that average
+harmless, where flooding a single neutral would only choose which halo you get. It never
+touches the alpha channel or any visible pixel, and both invariants were checked against the
+committed copies afterwards: 174 of 174 files, alpha byte-identical, not one visible pixel
+moved. `sprite-guide.md` section 7.1 now says all of this, so the next batch is drawn to it.
+
+**After play:** the board stopped looking like a box of bricks. What is striking is how much
+of the art was already there and simply not being shown - the prop board in the Figures scene
+is *pixel-identical* before and after, because that view always drew through a canvas and so
+always honoured the alpha. Everything that changed, changed in the 3D board alone. The tagged
+pillars in Bene Ditto's nave went from two fat black columns to two tagged concrete pillars,
+and they were drawn that way all along.

@@ -238,6 +238,13 @@ window.CONFIG = {
   // How often a prop with variants wears an accent skin instead of the clean one. A brick wall
   // should be bricks, with a tag here and there - not a different picture every 2 metres.
   prop_accent_chance: { value: 0.15, min: 0, max: 1, step: 0.05 },
+  // The prop sheets are keyed out with alpha. Below the cut the pixel is thrown away instead
+  // of drawing whatever colour is hiding under it - green on the palettised sheets, black on
+  // the rest. 0 would put every one of those blocks back.
+  prop_alpha_cut: { value: 0.5, min: 0, max: 1, step: 0.05 },
+  prop_fit: { value: 1, min: 0, max: 1, step: 1 },               // size each prop from the art's own extent, not its cell
+  prop_fit_height: { value: 0, min: 0, max: 1, step: 1 },        // 1 also takes the HEIGHT from the art - then the picture no longer matches the p.h that vertical LOS uses
+  prop_cross_below: { value: 0.45, min: 0.05, max: 1, step: 0.05 }, // narrower than this, in tiles, and a prop is drawn as two crossed planes instead of a box
   prop_wreck_show: { value: 1, min: 0, max: 1, step: 1 },        // leave the wreck on the board after cover HP runs out
   prop_wreck_height: { value: 0.35, min: 0.05, max: 1, step: 0.05 }, // how tall the wreck stands, as a fraction
 };

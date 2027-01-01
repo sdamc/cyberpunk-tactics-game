@@ -24,10 +24,10 @@
 </div>
 <input id="files" type="file" accept="application/json">
 <script src="vendor/three.js"></script>
-<script src="assets/sprites.js?v=9021b4b50a"></script>
+<script src="assets/sprites.js?v=86bfb68090"></script>
 <script src="assets/cutins.js?v=9c77d0fe6f"></script>
-<script src="assets/skins.js?v=b6d0c6c827"></script>
-<script src="config.js?v=1e0653aac6"></script>
+<script src="assets/skins.js?v=f6a995027e"></script>
+<script src="config.js?v=2909ad5760"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
      One line per file - a file:// page cannot list a folder, so this IS the index. -->
@@ -3226,6 +3226,57 @@ const PROP_CELL = { face: [0, 0.5], side: [0.5, 0.5], top: [0, 0], wrecked: [0.5
 const propSkins = {};
 let propSkinsPending = 0;
 
+// ---- How much of its cell a prop skin actually uses ---------------------------------------
+// Every sheet is keyed out with alpha, and every one leaves a colour sitting under the
+// transparent pixels: (71,112,76) green on the palettised files, black on most of the rest.
+// propMaterial now sets alphaTest, so that colour is no longer drawn - but keying it out does
+// not fix the SIZE. 144 of the 175 face cells are drawn smaller than their cell, and the cell
+// is what the mesh was stretched across, so a 12px relay mast was being smeared over most of
+// a tile. The 12 oldest props are drawn edge to edge, which is why this never showed before.
+//
+// So measure once, at load: the alpha bounding box of each of the four cells, normalised to
+// 0..1 inside that cell. propMaterial crops the UVs to it and makePropMesh sizes the mesh
+// from it. The sheets arrive as data: URIs out of the baked bundle and a data: URI never
+// taints a canvas; the file:// fallback path would, so any failure falls back to the whole
+// cell, which is exactly the old behaviour.
+const FULL_FIT = { x: 0, y: 0, w: 1, h: 1 };
+function measurePropFit(rec, img) {
+  rec.fit = null;
+  if (tune.prop_fit <= 0) return;
+  try {
+    const c = document.createElement('canvas');
+    c.width = img.width; c.height = img.height;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0);
+    const data = g.getImageData(0, 0, img.width, img.height).data;
+    const cell = rec.single ? img.width : img.width / 2;
+    const cut = Math.round(tune.prop_alpha_cut * 255);
+    const fit = {};
+    for (const name of Object.keys(PROP_CELL)) {
+      const o = PROP_CELL[name];
+      // PROP_CELL is in UV space, where v runs up; pixels run down. v 0.5 is the image's top
+      // half, which is why o[1] === 0.5 maps to pixel row 0 - the same flip drawPropCell makes.
+      const ox = rec.single ? 0 : o[0] * img.width;
+      const oy = rec.single ? 0 : (o[1] === 0.5 ? 0 : img.height / 2);
+      let x0 = cell, y0 = cell, x1 = -1, y1 = -1;
+      for (let y = 0; y < cell; y++) for (let x = 0; x < cell; x++) {
+        if (data[(((oy + y) * img.width) + (ox + x)) * 4 + 3] <= cut) continue;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+      // A cell with nothing in it, or two pixels of dust, keeps the whole cell rather than
+      // collapsing the mesh to a sliver.
+      fit[name] = (x1 < x0 || x1 - x0 < 2 || y1 - y0 < 2) ? FULL_FIT
+        : { x: x0 / cell, y: y0 / cell, w: (x1 - x0 + 1) / cell, h: (y1 - y0 + 1) / cell };
+    }
+    rec.fit = fit;
+  } catch (e) {
+    rec.fit = null;          // tainted canvas, or no 2d context: fall back to the whole cell
+  }
+}
+
 let propSkinsMissing = 0;
 function loadPropSkins() {
   loadTerrainSkins();
@@ -3238,6 +3289,7 @@ function loadPropSkins() {
       if (img.width === img.height && img.width >= 2) {
         propSkins[kind].ok = true;
         propSkins[kind].single = (img.width < 128);     // one cell, used for every face
+        measurePropFit(propSkins[kind], img);
       } else {
         spriteNote(`prop-${kind}: ${img.width}x${img.height} is not square - flat colour in use`);
       }
@@ -3316,10 +3368,41 @@ function propMaterial(skin, cellName, transparent) {
   pixelFilter(tex, true);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  if (sk.single) { tex.offset.set(0, 0); tex.repeat.set(1, 1); }
-  else { const o = PROP_CELL[cellName] || PROP_CELL.face; tex.offset.set(o[0], o[1]); tex.repeat.set(0.5, 0.5); }
+  // Crop to the part of the cell the art uses, so the quad carries artwork edge to edge
+  // instead of artwork floating in keyed-out padding.
+  const o = sk.single ? [0, 0] : (PROP_CELL[cellName] || PROP_CELL.face);
+  const cw = sk.single ? 1 : 0.5;
+  const f = (tune.prop_fit > 0 && sk.fit && sk.fit[cellName]) || FULL_FIT;
+  tex.repeat.set(f.w * cw, f.h * cw);
+  tex.offset.set(o[0] + f.x * cw, o[1] + (1 - f.y - f.h) * cw);   // v is flipped against y
   tex.needsUpdate = true;
-  return (_propMat[key] = new THREE.MeshLambertMaterial({ map: tex, transparent, opacity: transparent ? 0.62 : 1 }));
+  // alphaTest rather than plain blending: the prop keeps writing depth, so props sort against
+  // each other and against the unit billboards with no sorting pass. DoubleSide matters now
+  // that each face has the prop's silhouette cut through it - you see the inside of the far
+  // face through the near one. The unit billboard has done exactly this all along.
+  return (_propMat[key] = new THREE.MeshLambertMaterial({
+    map: tex, transparent: true, alphaTest: tune.prop_alpha_cut,
+    side: THREE.DoubleSide, opacity: transparent ? 0.62 : 1,
+  }));
+}
+
+// Two quads crossed in an X, for a prop too narrow to read as a box - a mast, a riser, a post.
+// One Mesh and one geometry, not a Group: buildBoard disposes by c.geometry and pickTile
+// raycasts boardGroup.children without recursing, and a Group would quietly break both.
+function crossedPlanes(w, h) {
+  const g = new THREE.BufferGeometry();
+  const a = w / 2, b = h / 2;
+  g.setAttribute('position', new THREE.Float32BufferAttribute([
+    -a, -b, 0, a, -b, 0, a, b, 0, -a, b, 0,
+    0, -b, -a, 0, -b, a, 0, b, a, 0, b, -a,
+  ], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([
+    0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+    1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0,
+  ], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1], 2));
+  g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]);
+  return g;
 }
 
 // One cell of a prop skin, for the figures board. Falls back to the flat material colour so a
@@ -3666,27 +3749,41 @@ function buildBoard(room, force) {
 function makePropMesh(prop, x, y, room, wrecked) {
   const p = PROPS[prop.kind];
   const top = tileTop(room, x, y);
-  const h = wrecked ? p.h * tune.prop_wreck_height : p.h;
   const clear = p.material === 'Bulletproof Glass';
   const skin = propSkinKey(prop);
+  const cellName = wrecked ? 'wrecked' : 'face';
   const M = c => propMaterial(skin, wrecked ? 'wrecked' : c, clear);
   // BoxGeometry groups run +X, -X, +Y, -Y, +Z, -Z: the narrow sides, the top, the unseen
   // underside, then the two wide faces. A cylinder runs wrap, top cap, bottom cap.
   const box = [M('side'), M('side'), M('top'), M('top'), M('face'), M('face')];
   const cyl = [M('face'), M('top'), M('top')];
+  // What the shape rules have always said this kind measures, before the art is consulted.
+  let sw, depth;
+  if (p.shape === 'slab') { sw = 0.96; depth = 0.16; }        // a wall, a fence, a screen
+  else if (prop.kind === 'server' || prop.kind === 'mainframe') { sw = 0.7; depth = 0.5; }
+  else if (prop.kind === 'barrier' || prop.kind === 'sandbag' || prop.kind === 'dumpster') { sw = 0.92; depth = 0.42; }
+  else { sw = 0.72; depth = 0.72; }
+  // Narrow it to the part of the cell the art uses. The HEIGHT stays the declared p.h,
+  // because propTopM feeds that same number into vertical line of sight and the inspect panel
+  // prints it - shrinking the picture to the drawn extent would put the rules and the screen
+  // out of step by a median 9% and, on the worst prop, 72%. prop_fit_height moves the vertical
+  // axis onto the art for anyone who would rather have the other trade.
+  const sk = propSkins[skin];
+  const f = (tune.prop_fit > 0 && sk && sk.fit && sk.fit[cellName]) || FULL_FIT;
+  let h = wrecked ? p.h * tune.prop_wreck_height : p.h;
+  if (tune.prop_fit_height > 0) h *= f.h;
+  const w = Math.max(0.04, sw * f.w);
+  if (p.shape !== 'slab') depth = Math.max(0.04, depth * f.w);
   let mesh;
-  if (p.shape === 'cyl') {
-    const r = prop.kind === 'pillar' ? 0.3 : prop.kind === 'coolant' ? 0.22 : 0.3;
+  if (w < tune.prop_cross_below && p.shape !== 'slab') {
+    // Too narrow to read as a solid. A box this thin is mostly the hole its own silhouette
+    // cuts through it, so draw the PS1 answer instead: two quads crossed at 90 degrees.
+    mesh = new THREE.Mesh(crossedPlanes(w, h), M('face'));
+  } else if (p.shape === 'cyl') {
+    const r = Math.max(0.05, w / 2);
     mesh = new THREE.Mesh(new THREE.CylinderGeometry(r, r * (prop.kind === 'pillar' ? 1.13 : 1), h, prop.kind === 'pillar' ? 7 : 8), cyl);
-  } else if (p.shape === 'slab') {
-    // a wall, a fence, a screen: the whole square wide, barely any depth
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.96, h, 0.16), box);
-  } else if (prop.kind === 'server' || prop.kind === 'mainframe') {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.7, h, 0.5), box);
-  } else if (prop.kind === 'barrier' || prop.kind === 'sandbag' || prop.kind === 'dumpster') {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.92, h, 0.42), box);
   } else {
-    mesh = new THREE.Mesh(new THREE.BoxGeometry(0.72, h, 0.72), box);
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), box);
   }
   mesh.position.set(worldX(x, room), top + h / 2, worldZ(y, room));
   return mesh;

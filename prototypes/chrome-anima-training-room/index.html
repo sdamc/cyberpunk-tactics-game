@@ -24,9 +24,9 @@
 </div>
 <input id="files" type="file" accept="application/json">
 <script src="vendor/three.js"></script>
-<script src="assets/sprites.js?v=72b0a9b319"></script>
-<script src="assets/cutins.js?v=6e9b3ab81d"></script>
-<script src="assets/skins.js?v=862626a009"></script>
+<script src="assets/sprites.js?v=9021b4b50a"></script>
+<script src="assets/cutins.js?v=9c77d0fe6f"></script>
+<script src="assets/skins.js?v=b6d0c6c827"></script>
 <script src="config.js?v=1e0653aac6"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
@@ -34,6 +34,7 @@
 <script src="data/library.js?v=cbb9a568cc"></script>
 <script src="data/rooms/mercato-sotterraneo.js?v=78a6462134"></script>
 <script src="data/rooms/vicolo-abbandonato.js?v=2d52143e0d"></script>
+<script src="data/rooms/bene-ditto.js?v=a3e5dc7671"></script>
 <script src="data/operatives/vespa-kerenzik.js?v=c41b212539"></script>
 <script>
 'use strict';
@@ -1271,6 +1272,11 @@ const CHASSIS = [
   // the first sheet drawn to sprite-guide v2: an 80x80 cell, soles on the y=72 baseline
   { id: 'garou',    file: 'assets/field/garou-field.png',    label: 'Garou chassis',    note: 'heavy exo-plate, bullpup rifle' },
   { id: 'kenji',    file: 'assets/field/kenji-field.png',    label: 'Kenji chassis',    note: 'street samurai, monofilament blade' },
+  // The Major Arcana set. Drawn to sprite-guide v2 and numbered by the card they came from,
+  // so the gaps are the cards not drawn yet: I, III and IV are here.
+  { id: 'mago',       file: 'assets/field/mago-field.png',       label: 'O Mago chassis',       note: 'I - ponytailed operator, grey and orange plate, rifle across the chest' },
+  { id: 'imperatriz', file: 'assets/field/imperatriz-field.png', label: 'A Imperatriz chassis', note: 'III - corporate navy skirt-suit, blonde updo, compact pistol held low' },
+  { id: 'imperador',  file: 'assets/field/imperador-field.png',  label: 'O Imperador chassis',  note: 'IV - magenta suit and pink shades, pistol already drawn' },
 ];
 
 function blankOperative(name) {

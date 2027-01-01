@@ -384,3 +384,108 @@ told its props what they are.
 server rack is cover when you are shooting at it and a File when you are reading it, and the
 glyph over it is the only tell. A Solo in there is almost helpless - Interface 1 against a Pulse
 DV of 20 at forty metres - which is the point, and the log says so plainly rather than hiding it.
+
+## Iteration 19 - the Cyberpunk RED audit, made true
+
+The book was read end to end (`.claude/rules/cyberpunk-red-combat.md`, all 1535 lines of
+Friday Night Firefight) and the engine audited against it function by function. The spine was
+already right - the d10 with its explosion and its subtraction, the HP and Humanity formulas,
+the Death Save, every Range DV row, both Autofire rows, the Armor and Cover HP tables, the
+Critical Injury on two sixes, the Aimed Shot multipliers. What follows is everything that was
+not.
+
+**Five bugs.** Armor-Piercing ammo was halving damage after SP, which is not a RED rule - its
+one effect is ablating 2 SP, and the switch stays in `config.js` so a table can house-rule it
+back. Shotgun Shells hit through walls inside 6m; the book says "that you can see".
+Brawling never got the Cyberarm 2d6 floor because all three call sites passed a hardcoded
+`false`. Suppressive Fire skipped your own side and then did nothing at all; it now contests
+everyone on foot within 25m against a single shooter roll, and a unit that fails spends its
+next Move Action reaching cover, taking the Run Action too when one Move will not get there.
+A ranged dodge was taking Torn Muscle's "-2 to Melee Attacks", which is not an Evasion penalty.
+(A sixth was claimed and was wrong: the Bayonet already halves SP, because it dispatches as a
+melee attack with Light Melee as its weapon.)
+
+**2 ROF, with splitting.** `w.rof` was printed in four places and used in none. Every 2 ROF
+source now gets two Attack Checks inside one Attack Action, and the movement splits around
+them: move, shoot, move, shoot, move. Two checks is the ceiling, the two checks may come from
+two different 2 ROF sources, and no two 1 ROF attacks may share an Action - the menu says so
+on the second pass rather than silently dropping the row. An Aimed Shot is 1 ROF and takes the
+whole Action, as the book has it.
+
+**Core rules that were simply absent.** A Mortally Wounded character now suffers a Critical
+Injury from any attack damage and gains +1 to its Death Save Penalty - a second, independent
+trigger beside the two sixes, so one attack can fire both. The Base Death Save Penalty is now
+a separate number that Stabilization resets to, instead of a single figure that only ever grew.
+REF 8+ may dodge Autofire and, per target, Shotgun Shells. A missed explosive now scatters
+inside its own 10x10m area and detonates there; REF 8+ dodges it by beating the attacker's
+actual roll; cover the blast cannot destroy protects whoever is behind it. Choke spares only a
+target that was above 1 HP, and three successive Rounds of it put anyone out regardless. A
+Grapple can be ended free by the attacker and broken by any adjacent character who spends an
+Action on a won Grab. Shields are real: equipping or dropping one is an Action, holding one
+with HP left counts as cover, interposing it forfeits the dodge entirely and feeds the whole
+attack to the shield's HP, and a destroyed shield stays in your hand until an Action drops it.
+Human Shields work the same but cannot block melee or a head Aimed Shot, and take the damage
+as if shot normally. Objects can be thrown - DEX + Athletics, 25m, off the Grenade Launcher
+row, and a thrown melee weapon does not halve SP. Hold Action drops you to the bottom of the
+Round's queue and cannot be held across Rounds. Run buys a second Move Action for your Action.
+Steel cover shrugs off fists unless you have a Cyberarm or BODY 10+.
+
+**Martial Arts**, the one absent chapter. Four Forms on the operative sheet, 2 ROF, half the
+defender's SP, damage off the BODY table and no Cyberarm clause - that one is Brawling's
+alone. All nine Special Moves are in, each appearing in the menu only once its requirement is
+met, so the menu teaches the rule: Recovery, Disarming Combination, Iron Grip, Armor Breaking
+Combination, Bone Breaking Strike, Counter Throw, Grab Escape, Pressure Point Strike and
+Flying Kick. Which ones cost an Action is the book's own list, not a guess - Iron Grip and
+Counter Throw say "as an Action" and the three combinations do not, so those three stay
+available after the Action is spent and each fires once a Turn. Maltine carries Aikido so the
+skill is not dead in the starter roster.
+
+**Known gaps, by decision:** the environmental hazards (falling, drowning, electrocution,
+exposure, the poison and drug tables, radiation), Reputation and Facedowns, and the whole
+Vehicle chapter are out. The four Vandal Hearts house rules stay exactly as they were -
+orthogonal movement, the high-ground damage bonus, facing with its block chance, and one
+Action per turn with movement continuing. They are the game, not bugs.
+
+**After play:** the change you feel is the splitting. A Heavy Pistol used to be one shot and
+the turn was over; now it is shoot, walk, shoot, and the walk in the middle is a real decision
+because the second check sees the range you moved to. The other one is the dying. A unit at
+-1 HP is no longer just waiting for its Death Save - every hit that lands on it rolls a fresh
+injury and loads another +1 onto the save, so Maltine D went from -1 to dead on a roll of 6
+against BODY 7, which it would have survived an hour earlier.
+
+## Iteration 20 - the studio sprite drop, and Bene Ditto
+
+198 sheets arrived in one delivery, drawn to `sprite-guide.md` v2: 139 props, 50 terrain tops
+and sides, and three new chassis at nine sheets. Nothing was overwritten and nothing needed
+renaming except the chassis - the bake reads its key list out of `index.html` and its regex
+allows only lowercase letters and digits, so `01-o-mago` became `mago`, `03-a-imperatriz`
+became `imperatriz` and `04-o-imperador` became `imperador`. The prop and terrain names
+matched the declared keys exactly, 139 of 139 and 23 of 23.
+
+Measured on arrival against the guide's brightness bands: terrain median 37 (band 30-45),
+props 66 (band 55-85), O Mago 102 and A Imperatriz 116 (band 100-140). O Imperador measures
+31 and is below the character band; Kenji measures 54 and is still on the old 160x128 cell
+grid. Both are noted, neither was altered. The missing-art banner fell from "143 of 179 prop
+skins" to "4 of 179" and the terrain banner is gone.
+
+**Bene Ditto**, a third room, built to use the night club set. A deconsecrated chapel running
+as a club - the name is *benedetto* split in two because one neon tube died and nobody rewired
+the sign. The chapel's own geometry is what makes it a tactical room: a long nave that is now
+the dance floor, the altar at the north end that is now the stage, two side aisles that run
+past it, and a narrow south door that is now the queue. Four elevations. The stage sits two
+steps up with exactly three ways onto it - the front lip across open floor and a wing stair at
+each end of the altar rail - and all three arrive in front of four stage monitors. West is the
+VIP balcony, one step up, the only lane with furniture and a dead end at its north end. East is
+the bar behind a six-square counter, joining a backstage aisle that runs to the wing stair:
+the flanking route. The nave itself has two structural columns and nothing else taller than a
+bar stool. It is also a Subdomain of the Meta, nine Nodes, with the Core on the DJ booth,
+because a club this size runs its lights, door, tills and cameras off one rack.
+
+All 33 night club prop skins are placed on it at least once - a sprite that is never put on a
+plate might as well not have been drawn.
+
+**After play:** the drop changed what the game is to look at more than any code in this
+round. The rooms were mostly flat colour before it and are mostly art now. Bene Ditto is the
+first plate designed around a prop set rather than dressed with whatever existed, and it shows
+in the reading: you can tell the bar from the stage from the foyer at a glance, from the floor
+texture alone, before a single prop resolves.

@@ -27,7 +27,7 @@
 <script src="assets/sprites.js?v=86bfb68090"></script>
 <script src="assets/cutins.js?v=9c77d0fe6f"></script>
 <script src="assets/skins.js?v=f6a995027e"></script>
-<script src="config.js?v=2909ad5760"></script>
+<script src="config.js?v=3f3d24d54b"></script>
 <!-- The folder library: rooms and operatives kept as files in data/, read at startup.
      data/library.js explains the format and why these are .js and not .json.
      One line per file - a file:// page cannot list a folder, so this IS the index. -->
@@ -505,132 +505,132 @@ const TERRAIN_KEYS = Object.keys(TERRAIN);
 // Props: cover pieces the editor places. material maps into COVER_HP.
 const PROPS = {
 
-  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false, shape: 'box', group: 'core' },
-  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false, shape: 'box', group: 'core' },
+  crate:    { name: 'Crate',        material: 'Wood',      thick: false, h: 0.55, blocksLos: false, d: 0.60, shape: 'box', group: 'core' },
+  barrier:  { name: 'Barrier',      material: 'Concrete',  thick: false, h: 0.6,  blocksLos: false, d: 0.35, shape: 'box', group: 'core' },
   pillar:   { name: 'Pillar',       material: 'Stone',     thick: true,  h: 1.8,  blocksLos: true,  shape: 'cyl', group: 'core' },
-  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true,  shape: 'box', group: 'core' },
-  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false, shape: 'slab', group: 'core' },
+  server:   { name: 'Server Rack',  material: 'Steel',     thick: false, h: 1.3,  blocksLos: true,  d: 0.50, shape: 'box', group: 'core' },
+  glass:    { name: 'Glass Screen', material: 'Bulletproof Glass', thick: false, h: 1.2, blocksLos: false, d: 0.12, shape: 'slab', group: 'core' },
   barrel:   { name: 'Fuel Barrel',  material: 'Steel',     thick: false, h: 0.7,  blocksLos: false, shape: 'cyl', group: 'core' },
   // --- the alley and the facility -------------------------------------------------------
-  brickwall:    { name: 'Brick Wall',      material: 'Stone',    thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
-  graffitiwall: { name: 'Graffiti Wall',   material: 'Concrete', thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
-  corrugated:   { name: 'Corrugated Sheet', material: 'Steel',   thick: false, h: 2.0, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
-  secwall:      { name: 'Security Wall',   material: 'Steel',    thick: true,  h: 2.2, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
-  bulkhead:     { name: 'Bulkhead',        material: 'Steel',    thick: true,  h: 2.0, blocksLos: true,  shape: 'slab', variants: 3, group: 'street' },
-  chainlink:    { name: 'Chainlink Fence', material: 'Steel',    thick: false, h: 2.0, blocksLos: false, shape: 'slab', variants: 3, group: 'street' },
-  securitygate: { name: 'Security Gate',   material: 'Bulletproof Glass', thick: true, h: 2.2, blocksLos: false, shape: 'slab', group: 'street' },
-  dumpster:     { name: 'Dumpster',        material: 'Steel',    thick: false, h: 1.2, blocksLos: false, shape: 'box', group: 'street' },
-  sandbag:      { name: 'Sandbags',        material: 'Concrete', thick: false, h: 0.8, blocksLos: false, shape: 'box', group: 'street' },
-  planter:      { name: 'Planter',         material: 'Concrete', thick: false, h: 0.8, blocksLos: false, shape: 'box', group: 'street' },
-  acunit:       { name: 'AC Unit',         material: 'Steel',    thick: false, h: 0.9, blocksLos: false, shape: 'box', group: 'street' },
-  cabletray:    { name: 'Cable Tray',      material: 'Steel',    thick: false, h: 0.5, blocksLos: false, shape: 'slab', group: 'street' },
+  brickwall:    { name: 'Brick Wall',      material: 'Stone',    thick: true,  h: 2.2, blocksLos: true,  d: 0.20, shape: 'slab', variants: 3, group: 'street' },
+  graffitiwall: { name: 'Graffiti Wall',   material: 'Concrete', thick: true,  h: 2.2, blocksLos: true,  d: 0.20, shape: 'slab', variants: 3, group: 'street' },
+  corrugated:   { name: 'Corrugated Sheet', material: 'Steel',   thick: false, h: 2.0, blocksLos: true,  d: 0.12, shape: 'slab', variants: 3, group: 'street' },
+  secwall:      { name: 'Security Wall',   material: 'Steel',    thick: true,  h: 2.2, blocksLos: true,  d: 0.22, shape: 'slab', variants: 3, group: 'street' },
+  bulkhead:     { name: 'Bulkhead',        material: 'Steel',    thick: true,  h: 2.0, blocksLos: true,  d: 0.25, shape: 'slab', variants: 3, group: 'street' },
+  chainlink:    { name: 'Chainlink Fence', material: 'Steel',    thick: false, h: 2.0, blocksLos: false, d: 0.08, shape: 'slab', variants: 3, group: 'street' },
+  securitygate: { name: 'Security Gate',   material: 'Bulletproof Glass', thick: true, h: 2.2, blocksLos: false, d: 0.12, shape: 'slab', group: 'street' },
+  dumpster:     { name: 'Dumpster',        material: 'Steel',    thick: false, h: 1.2, blocksLos: false, d: 0.50, shape: 'box', group: 'street' },
+  sandbag:      { name: 'Sandbags',        material: 'Concrete', thick: false, h: 0.8, blocksLos: false, d: 0.50, shape: 'box', group: 'street' },
+  planter:      { name: 'Planter',         material: 'Concrete', thick: false, h: 0.8, blocksLos: false, d: 0.50, shape: 'box', group: 'street' },
+  acunit:       { name: 'AC Unit',         material: 'Steel',    thick: false, h: 0.9, blocksLos: false, d: 0.40, shape: 'box', group: 'street' },
+  cabletray:    { name: 'Cable Tray',      material: 'Steel',    thick: false, h: 0.5, blocksLos: false, d: 0.18, shape: 'slab', group: 'street' },
   coolant:      { name: 'Coolant Pipe',    material: 'Steel',    thick: false, h: 1.4, blocksLos: true,  shape: 'cyl', group: 'street' },
-  vending:      { name: 'Vending Machine', material: 'Steel',                 thick: false, h: 1.9, blocksLos: true,  shape: 'box', group: 'street' },
-  kiosk:        { name: 'Street Kiosk',    material: 'Plaster/Foam/Plastic', thick: true,  h: 2.0, blocksLos: true,  shape: 'box', group: 'street' },
-  console:      { name: 'Console',         material: 'Plaster/Foam/Plastic', thick: true,  h: 1.0, blocksLos: false, shape: 'box', group: 'street' },
-  mainframe:    { name: 'Mainframe',       material: 'Steel',    thick: true,  h: 1.8, blocksLos: true,  shape: 'box', group: 'street' },
-  ups:          { name: 'UPS Cabinet',     material: 'Steel',    thick: false, h: 1.3, blocksLos: false, shape: 'box', group: 'street' },
+  vending:      { name: 'Vending Machine', material: 'Steel',                 thick: false, h: 1.9, blocksLos: true,  d: 0.45, shape: 'box', group: 'street' },
+  kiosk:        { name: 'Street Kiosk',    material: 'Plaster/Foam/Plastic', thick: true,  h: 2.0, blocksLos: true,  d: 0.60, shape: 'box', group: 'street' },
+  console:      { name: 'Console',         material: 'Plaster/Foam/Plastic', thick: true,  h: 1.0, blocksLos: false, d: 0.45, shape: 'box', group: 'street' },
+  mainframe:    { name: 'Mainframe',       material: 'Steel',    thick: true,  h: 1.8, blocksLos: true,  d: 0.50, shape: 'box', group: 'street' },
+  ups:          { name: 'UPS Cabinet',     material: 'Steel',    thick: false, h: 1.3, blocksLos: false, d: 0.40, shape: 'box', group: 'street' },
   // --- CONTROL ROOM - a corporate operations centre (33) ----------------------------
-  conswide:     { name: 'Wide Console',        material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', group: 'control' },
-  conscurve:    { name: 'Curved Console',      material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', group: 'control' },
-  holotable:    { name: 'Holo Table',          material: 'Steel',                   thick: true , h: 0.9 , blocksLos: false, shape: 'box', group: 'control' },
-  mapwall:      { name: 'Map Wall',            material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 3, group: 'control' },
-  rackbank:     { name: 'Server Bank',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 3, group: 'control' },
-  bladerack:    { name: 'Blade Rack',          material: 'Steel',                   thick: false, h: 1.6 , blocksLos: true , shape: 'box', group: 'control' },
-  patchpanel:   { name: 'Patch Panel',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
+  conswide:     { name: 'Wide Console',        material: 'Steel',                   thick: false, h: 1   , blocksLos: false, d: 0.45, shape: 'box', group: 'control' },
+  conscurve:    { name: 'Curved Console',      material: 'Steel',                   thick: false, h: 1   , blocksLos: false, d: 0.45, shape: 'box', group: 'control' },
+  holotable:    { name: 'Holo Table',          material: 'Steel',                   thick: true , h: 0.9 , blocksLos: false, d: 0.70, shape: 'box', group: 'control' },
+  mapwall:      { name: 'Map Wall',            material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , d: 0.14, shape: 'slab', variants: 3, group: 'control' },
+  rackbank:     { name: 'Server Bank',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , d: 0.60, shape: 'slab', variants: 3, group: 'control' },
+  bladerack:    { name: 'Blade Rack',          material: 'Steel',                   thick: false, h: 1.6 , blocksLos: true , d: 0.45, shape: 'box', group: 'control' },
+  patchpanel:   { name: 'Patch Panel',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , d: 0.18, shape: 'slab', variants: 2, group: 'control' },
   fibrespool:   { name: 'Fibre Spool',         material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'control' },
   coolriser:    { name: 'Coolant Riser',       material: 'Steel',                   thick: false, h: 2.2 , blocksLos: true , shape: 'cyl', group: 'control' },
-  aircon:       { name: 'Precision Cooler',    material: 'Steel',                   thick: false, h: 1.9 , blocksLos: true , shape: 'box', group: 'control' },
-  batterybk:    { name: 'Battery Bank',        material: 'Steel',                   thick: true , h: 1.4 , blocksLos: true , shape: 'box', group: 'control' },
-  genset:       { name: 'Backup Genset',       material: 'Steel',                   thick: true , h: 1.7 , blocksLos: true , shape: 'box', group: 'control' },
-  breaker:      { name: 'Breaker Cabinet',     material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
-  opschair:     { name: 'Ops Chair',           material: 'Plaster/Foam/Plastic',    thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'control' },
-  glasspart:    { name: 'Glass Partition',     material: 'Bulletproof Glass',       thick: false, h: 2   , blocksLos: false, shape: 'slab', variants: 3, group: 'control' },
-  blastdoor:    { name: 'Blast Door',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
-  secdesk:      { name: 'Security Desk',       material: 'Plaster/Foam/Plastic',    thick: true , h: 1.1 , blocksLos: false, shape: 'box', group: 'control' },
+  aircon:       { name: 'Precision Cooler',    material: 'Steel',                   thick: false, h: 1.9 , blocksLos: true , d: 0.45, shape: 'box', group: 'control' },
+  batterybk:    { name: 'Battery Bank',        material: 'Steel',                   thick: true , h: 1.4 , blocksLos: true , d: 0.45, shape: 'box', group: 'control' },
+  genset:       { name: 'Backup Genset',       material: 'Steel',                   thick: true , h: 1.7 , blocksLos: true , d: 0.60, shape: 'box', group: 'control' },
+  breaker:      { name: 'Breaker Cabinet',     material: 'Steel',                   thick: true , h: 2   , blocksLos: true , d: 0.35, shape: 'slab', variants: 2, group: 'control' },
+  opschair:     { name: 'Ops Chair',           material: 'Plaster/Foam/Plastic',    thick: false, h: 0.9 , blocksLos: false, d: 0.50, shape: 'box', group: 'control' },
+  glasspart:    { name: 'Glass Partition',     material: 'Bulletproof Glass',       thick: false, h: 2   , blocksLos: false, d: 0.10, shape: 'slab', variants: 3, group: 'control' },
+  blastdoor:    { name: 'Blast Door',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , d: 0.25, shape: 'slab', variants: 2, group: 'control' },
+  secdesk:      { name: 'Security Desk',       material: 'Plaster/Foam/Plastic',    thick: true , h: 1.1 , blocksLos: false, d: 0.50, shape: 'box', group: 'control' },
   turretmt:     { name: 'Turret Mount',        material: 'Steel',                   thick: true , h: 1.5 , blocksLos: true , shape: 'cyl', group: 'control' },
-  scanarch:     { name: 'Scanner Arch',        material: 'Plaster/Foam/Plastic',    thick: true , h: 2.3 , blocksLos: false, shape: 'slab', group: 'control' },
-  lockers:      { name: 'Equipment Lockers',   material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
-  armscab:      { name: 'Arms Cabinet',        material: 'Steel',                   thick: true , h: 1.9 , blocksLos: true , shape: 'box', group: 'control' },
-  medstation:   { name: 'Med Station',         material: 'Plaster/Foam/Plastic',    thick: false, h: 1.3 , blocksLos: false, shape: 'box', group: 'control' },
-  printer:      { name: 'Fab Printer',         material: 'Steel',                   thick: false, h: 1.4 , blocksLos: true , shape: 'box', group: 'control' },
-  cartstack:    { name: 'Supply Cart',         material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'control' },
+  scanarch:     { name: 'Scanner Arch',        material: 'Plaster/Foam/Plastic',    thick: true , h: 2.3 , blocksLos: false, d: 0.30, shape: 'slab', group: 'control' },
+  lockers:      { name: 'Equipment Lockers',   material: 'Steel',                   thick: true , h: 2   , blocksLos: true , d: 0.50, shape: 'slab', variants: 2, group: 'control' },
+  armscab:      { name: 'Arms Cabinet',        material: 'Steel',                   thick: true , h: 1.9 , blocksLos: true , d: 0.40, shape: 'box', group: 'control' },
+  medstation:   { name: 'Med Station',         material: 'Plaster/Foam/Plastic',    thick: false, h: 1.3 , blocksLos: false, d: 0.40, shape: 'box', group: 'control' },
+  printer:      { name: 'Fab Printer',         material: 'Steel',                   thick: false, h: 1.4 , blocksLos: true , d: 0.50, shape: 'box', group: 'control' },
+  cartstack:    { name: 'Supply Cart',         material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, d: 0.45, shape: 'box', group: 'control' },
   cablespool:   { name: 'Cable Drum',          material: 'Wood',                    thick: false, h: 1   , blocksLos: false, shape: 'cyl', group: 'control' },
-  floorhatch:   { name: 'Floor Hatch',         material: 'Steel',                   thick: false, h: 0.4 , blocksLos: false, shape: 'box', group: 'control' },
-  ductrun:      { name: 'Duct Run',            material: 'Steel',                   thick: false, h: 2.1 , blocksLos: true , shape: 'box', group: 'control' },
-  firepanel:    { name: 'Suppression Panel',   material: 'Steel',                   thick: true , h: 1.8 , blocksLos: true , shape: 'slab', group: 'control' },
-  whiteboard:   { name: 'Smart Board',         material: 'Plaster/Foam/Plastic',    thick: true , h: 1.9 , blocksLos: true , shape: 'slab', variants: 2, group: 'control' },
-  vaultdoor:    { name: 'Vault Door',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', group: 'control' },
-  antenna:      { name: 'Relay Mast',          material: 'Steel',                   thick: false, h: 2.4 , blocksLos: false, shape: 'cyl', group: 'control' },
+  floorhatch:   { name: 'Floor Hatch',         material: 'Steel',                   thick: false, h: 0.4 , blocksLos: false, d: 0.80, shape: 'box', group: 'control' },
+  ductrun:      { name: 'Duct Run',            material: 'Steel',                   thick: false, h: 2.1 , blocksLos: true , d: 0.35, shape: 'box', group: 'control' },
+  firepanel:    { name: 'Suppression Panel',   material: 'Steel',                   thick: true , h: 1.8 , blocksLos: true , d: 0.16, shape: 'slab', group: 'control' },
+  whiteboard:   { name: 'Smart Board',         material: 'Plaster/Foam/Plastic',    thick: true , h: 1.9 , blocksLos: true , d: 0.12, shape: 'slab', variants: 2, group: 'control' },
+  vaultdoor:    { name: 'Vault Door',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , d: 0.30, shape: 'slab', group: 'control' },
+  antenna:      { name: 'Relay Mast',          material: 'Steel',                   thick: false, h: 2.4 , blocksLos: false, cross: true, shape: 'cyl', group: 'control' },
   uplinkdish:   { name: 'Uplink Dish',         material: 'Steel',                   thick: true , h: 1.6 , blocksLos: true , shape: 'cyl', group: 'control' },
-  cryocab:      { name: 'Cryo Cabinet',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'box', group: 'control' },
+  cryocab:      { name: 'Cryo Cabinet',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , d: 0.45, shape: 'box', group: 'control' },
   // --- NIGHT CLUB - a Night City dive with a stage and a bar (33) -------------------
-  barcounter:   { name: 'Bar Counter',         material: 'Wood',                    thick: true , h: 1.1 , blocksLos: false, shape: 'slab', variants: 3, group: 'club' },
-  backbar:      { name: 'Back Bar',            material: 'Bulletproof Glass',       thick: true , h: 2.1 , blocksLos: true , shape: 'slab', variants: 2, group: 'club' },
+  barcounter:   { name: 'Bar Counter',         material: 'Wood',                    thick: true , h: 1.1 , blocksLos: false, d: 0.55, shape: 'slab', variants: 3, group: 'club' },
+  backbar:      { name: 'Back Bar',            material: 'Bulletproof Glass',       thick: true , h: 2.1 , blocksLos: true , d: 0.40, shape: 'slab', variants: 2, group: 'club' },
   barstool:     { name: 'Bar Stool',           material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'club' },
-  booth:        { name: 'Booth Seat',          material: 'Plaster/Foam/Plastic',    thick: false, h: 1.1 , blocksLos: false, shape: 'box', group: 'club' },
+  booth:        { name: 'Booth Seat',          material: 'Plaster/Foam/Plastic',    thick: false, h: 1.1 , blocksLos: false, d: 0.60, shape: 'box', group: 'club' },
   clubtable:    { name: 'Club Table',          material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'club' },
-  vipsofa:      { name: 'VIP Sofa',            material: 'Plaster/Foam/Plastic',    thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'club' },
+  vipsofa:      { name: 'VIP Sofa',            material: 'Plaster/Foam/Plastic',    thick: false, h: 0.9 , blocksLos: false, d: 0.60, shape: 'box', group: 'club' },
   ropepost:     { name: 'Rope Post',           material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'cyl', group: 'club' },
-  dancecage:    { name: 'Dance Cage',          material: 'Steel',                   thick: true , h: 2.3 , blocksLos: false, shape: 'slab', variants: 2, group: 'club' },
-  djbooth:      { name: 'DJ Booth',            material: 'Plaster/Foam/Plastic',    thick: true , h: 1.3 , blocksLos: true , shape: 'box', group: 'club' },
-  speakerstk:   { name: 'Speaker Stack',       material: 'Wood',                    thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 3, group: 'club' },
-  monitorwdg:   { name: 'Stage Monitor',       material: 'Wood',                    thick: false, h: 0.6 , blocksLos: false, shape: 'box', group: 'club' },
-  trussleg:     { name: 'Lighting Truss',      material: 'Steel',                   thick: false, h: 2.4 , blocksLos: false, shape: 'cyl', group: 'club' },
+  dancecage:    { name: 'Dance Cage',          material: 'Steel',                   thick: true , h: 2.3 , blocksLos: false, d: 0.50, shape: 'slab', variants: 2, group: 'club' },
+  djbooth:      { name: 'DJ Booth',            material: 'Plaster/Foam/Plastic',    thick: true , h: 1.3 , blocksLos: true , d: 0.60, shape: 'box', group: 'club' },
+  speakerstk:   { name: 'Speaker Stack',       material: 'Wood',                    thick: true , h: 2.2 , blocksLos: true , d: 0.50, shape: 'slab', variants: 3, group: 'club' },
+  monitorwdg:   { name: 'Stage Monitor',       material: 'Wood',                    thick: false, h: 0.6 , blocksLos: false, d: 0.40, shape: 'box', group: 'club' },
+  trussleg:     { name: 'Lighting Truss',      material: 'Steel',                   thick: false, h: 2.4 , blocksLos: false, cross: true, shape: 'cyl', group: 'club' },
   parcan:       { name: 'Par Can Cluster',     material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'cyl', group: 'club' },
-  lasercan:     { name: 'Laser Projector',     material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'club' },
-  hazer:        { name: 'Haze Machine',        material: 'Steel',                   thick: false, h: 0.7 , blocksLos: false, shape: 'box', group: 'club' },
+  lasercan:     { name: 'Laser Projector',     material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, d: 0.30, shape: 'box', group: 'club' },
+  hazer:        { name: 'Haze Machine',        material: 'Steel',                   thick: false, h: 0.7 , blocksLos: false, d: 0.35, shape: 'box', group: 'club' },
   mirrorball:   { name: 'Mirror Ball Rig',     material: 'Bulletproof Glass',       thick: false, h: 1.8 , blocksLos: false, shape: 'cyl', group: 'club' },
-  neonsign:     { name: 'Neon Sign',           material: 'Bulletproof Glass',       thick: true , h: 2   , blocksLos: false, shape: 'slab', variants: 3, group: 'club' },
-  vidwall:      { name: 'Video Wall',          material: 'Bulletproof Glass',       thick: true , h: 2.3 , blocksLos: true , shape: 'slab', variants: 3, group: 'club' },
-  stagestep:    { name: 'Stage Step',          material: 'Wood',                    thick: false, h: 0.5 , blocksLos: false, shape: 'box', group: 'club' },
+  neonsign:     { name: 'Neon Sign',           material: 'Bulletproof Glass',       thick: true , h: 2   , blocksLos: false, d: 0.12, shape: 'slab', variants: 3, group: 'club' },
+  vidwall:      { name: 'Video Wall',          material: 'Bulletproof Glass',       thick: true , h: 2.3 , blocksLos: true , d: 0.14, shape: 'slab', variants: 3, group: 'club' },
+  stagestep:    { name: 'Stage Step',          material: 'Wood',                    thick: false, h: 0.5 , blocksLos: false, d: 0.70, shape: 'box', group: 'club' },
   podium:       { name: 'Go-Go Podium',        material: 'Plaster/Foam/Plastic',    thick: true , h: 1.2 , blocksLos: false, shape: 'cyl', group: 'club' },
-  bouncer:      { name: 'Barrier Fence',       material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, shape: 'slab', variants: 3, group: 'club' },
-  coatcheck:    { name: 'Coat Check',          material: 'Wood',                    thick: true , h: 1.9 , blocksLos: true , shape: 'slab', group: 'club' },
-  vendingneon:  { name: 'Neon Vendor',         material: 'Steel',                   thick: false, h: 1.9 , blocksLos: true , shape: 'box', group: 'club' },
-  icebin:       { name: 'Ice Bin',             material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'club' },
+  bouncer:      { name: 'Barrier Fence',       material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, d: 0.14, shape: 'slab', variants: 3, group: 'club' },
+  coatcheck:    { name: 'Coat Check',          material: 'Wood',                    thick: true , h: 1.9 , blocksLos: true , d: 0.50, shape: 'slab', group: 'club' },
+  vendingneon:  { name: 'Neon Vendor',         material: 'Steel',                   thick: false, h: 1.9 , blocksLos: true , d: 0.45, shape: 'box', group: 'club' },
+  icebin:       { name: 'Ice Bin',             material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, d: 0.50, shape: 'box', group: 'club' },
   kegstack:     { name: 'Keg Stack',           material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, shape: 'cyl', group: 'club' },
-  bottlecrate:  { name: 'Bottle Crate',        material: 'Plaster/Foam/Plastic',    thick: false, h: 0.6 , blocksLos: false, shape: 'box', group: 'club' },
-  toiletstall:  { name: 'Stall Partition',     material: 'Plaster/Foam/Plastic',    thick: true , h: 2   , blocksLos: true , shape: 'slab', variants: 2, group: 'club' },
-  sinkrun:      { name: 'Washroom Sinks',      material: 'Stone',                   thick: true , h: 1   , blocksLos: false, shape: 'slab', group: 'club' },
-  drugtable:    { name: 'Dealer Table',        material: 'Wood',                    thick: false, h: 0.8 , blocksLos: false, shape: 'box', group: 'club' },
-  cashcage:     { name: 'Cash Cage',           material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , shape: 'slab', group: 'club' },
-  danceplate:   { name: 'Lit Floor Plate',     material: 'Bulletproof Glass',       thick: false, h: 0.3 , blocksLos: false, shape: 'box', group: 'club' },
-  mirrorpanel:  { name: 'Mirror Panel',        material: 'Bulletproof Glass',       thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 3, group: 'club' },
+  bottlecrate:  { name: 'Bottle Crate',        material: 'Plaster/Foam/Plastic',    thick: false, h: 0.6 , blocksLos: false, d: 0.50, shape: 'box', group: 'club' },
+  toiletstall:  { name: 'Stall Partition',     material: 'Plaster/Foam/Plastic',    thick: true , h: 2   , blocksLos: true , d: 0.10, shape: 'slab', variants: 2, group: 'club' },
+  sinkrun:      { name: 'Washroom Sinks',      material: 'Stone',                   thick: true , h: 1   , blocksLos: false, d: 0.45, shape: 'slab', group: 'club' },
+  drugtable:    { name: 'Dealer Table',        material: 'Wood',                    thick: false, h: 0.8 , blocksLos: false, d: 0.50, shape: 'box', group: 'club' },
+  cashcage:     { name: 'Cash Cage',           material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , d: 0.50, shape: 'slab', group: 'club' },
+  danceplate:   { name: 'Lit Floor Plate',     material: 'Bulletproof Glass',       thick: false, h: 0.3 , blocksLos: false, d: 0.90, shape: 'box', group: 'club' },
+  mirrorpanel:  { name: 'Mirror Panel',        material: 'Bulletproof Glass',       thick: true , h: 2.2 , blocksLos: true , d: 0.10, shape: 'slab', variants: 3, group: 'club' },
   graffpillar:  { name: 'Tagged Pillar',       material: 'Concrete',                thick: true , h: 2.3 , blocksLos: true , shape: 'cyl', group: 'club' },
   // --- ABANDONED FACTORY - a dead industrial plant (34) -----------------------------
-  presshead:    { name: 'Stamping Press',      material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'box', group: 'factory' },
-  lathe:        { name: 'Lathe',               material: 'Steel',                   thick: true , h: 1.4 , blocksLos: true , shape: 'box', group: 'factory' },
-  conveyor:     { name: 'Conveyor Run',        material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, shape: 'box', variants: 3, group: 'factory' },
+  presshead:    { name: 'Stamping Press',      material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , d: 0.60, shape: 'box', group: 'factory' },
+  lathe:        { name: 'Lathe',               material: 'Steel',                   thick: true , h: 1.4 , blocksLos: true , d: 0.55, shape: 'box', group: 'factory' },
+  conveyor:     { name: 'Conveyor Run',        material: 'Steel',                   thick: false, h: 0.9 , blocksLos: false, d: 0.70, shape: 'box', variants: 3, group: 'factory' },
   robotarm:     { name: 'Assembly Arm',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'cyl', group: 'factory' },
-  cnccell:      { name: 'CNC Cell',            material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , shape: 'box', group: 'factory' },
-  weldrig:      { name: 'Welding Rig',         material: 'Steel',                   thick: false, h: 1.5 , blocksLos: true , shape: 'box', group: 'factory' },
-  toolchest:    { name: 'Tool Chest',          material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', group: 'factory' },
-  workbench:    { name: 'Workbench',           material: 'Wood',                    thick: false, h: 0.9 , blocksLos: false, shape: 'box', group: 'factory' },
-  palletrack:   { name: 'Pallet Racking',      material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', variants: 3, group: 'factory' },
-  palletstack:  { name: 'Pallet Stack',        material: 'Wood',                    thick: false, h: 0.7 , blocksLos: false, shape: 'box', group: 'factory' },
-  cratelarge:   { name: 'Shipping Crate',      material: 'Wood',                    thick: true , h: 1.5 , blocksLos: true , shape: 'box', variants: 3, group: 'factory' },
-  drumrack:     { name: 'Drum Rack',           material: 'Steel',                   thick: true , h: 1.6 , blocksLos: true , shape: 'slab', group: 'factory' },
+  cnccell:      { name: 'CNC Cell',            material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , d: 0.65, shape: 'box', group: 'factory' },
+  weldrig:      { name: 'Welding Rig',         material: 'Steel',                   thick: false, h: 1.5 , blocksLos: true , d: 0.50, shape: 'box', group: 'factory' },
+  toolchest:    { name: 'Tool Chest',          material: 'Steel',                   thick: false, h: 1   , blocksLos: false, d: 0.45, shape: 'box', group: 'factory' },
+  workbench:    { name: 'Workbench',           material: 'Wood',                    thick: false, h: 0.9 , blocksLos: false, d: 0.55, shape: 'box', group: 'factory' },
+  palletrack:   { name: 'Pallet Racking',      material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , d: 0.70, shape: 'slab', variants: 3, group: 'factory' },
+  palletstack:  { name: 'Pallet Stack',        material: 'Wood',                    thick: false, h: 0.7 , blocksLos: false, d: 0.70, shape: 'box', group: 'factory' },
+  cratelarge:   { name: 'Shipping Crate',      material: 'Wood',                    thick: true , h: 1.5 , blocksLos: true , d: 0.75, shape: 'box', variants: 3, group: 'factory' },
+  drumrack:     { name: 'Drum Rack',           material: 'Steel',                   thick: true , h: 1.6 , blocksLos: true , d: 0.60, shape: 'slab', group: 'factory' },
   chemvat:      { name: 'Chemical Vat',        material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'cyl', group: 'factory' },
   mixer:        { name: 'Mixing Tank',         material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , shape: 'cyl', group: 'factory' },
   silo:         { name: 'Feed Silo',           material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'cyl', group: 'factory' },
-  pipebank:     { name: 'Pipe Bank',           material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , shape: 'slab', variants: 3, group: 'factory' },
+  pipebank:     { name: 'Pipe Bank',           material: 'Steel',                   thick: true , h: 2.1 , blocksLos: true , d: 0.40, shape: 'slab', variants: 3, group: 'factory' },
   valvewheel:   { name: 'Valve Stand',         material: 'Steel',                   thick: false, h: 1.2 , blocksLos: false, shape: 'cyl', group: 'factory' },
   boiler:       { name: 'Boiler',              material: 'Steel',                   thick: true , h: 2.3 , blocksLos: true , shape: 'cyl', group: 'factory' },
-  furnace:      { name: 'Furnace Door',        material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , shape: 'slab', variants: 2, group: 'factory' },
+  furnace:      { name: 'Furnace Door',        material: 'Steel',                   thick: true , h: 2.2 , blocksLos: true , d: 0.50, shape: 'slab', variants: 2, group: 'factory' },
   ladle:        { name: 'Pour Ladle',          material: 'Steel',                   thick: true , h: 1.5 , blocksLos: true , shape: 'cyl', group: 'factory' },
-  scrappile:    { name: 'Scrap Pile',          material: 'Steel',                   thick: false, h: 1   , blocksLos: false, shape: 'box', variants: 3, group: 'factory' },
+  scrappile:    { name: 'Scrap Pile',          material: 'Steel',                   thick: false, h: 1   , blocksLos: false, d: 0.70, shape: 'box', variants: 3, group: 'factory' },
   rustbarrel:   { name: 'Rusted Barrel',       material: 'Steel',                   thick: false, h: 0.7 , blocksLos: false, shape: 'cyl', variants: 3, group: 'factory' },
   gascylinder:  { name: 'Gas Cylinders',       material: 'Steel',                   thick: false, h: 1.3 , blocksLos: false, shape: 'cyl', group: 'factory' },
-  forklift:     { name: 'Forklift',            material: 'Steel',                   thick: true , h: 1.8 , blocksLos: true , shape: 'box', group: 'factory' },
-  hoistchain:   { name: 'Chain Hoist',         material: 'Steel',                   thick: false, h: 2.2 , blocksLos: false, shape: 'cyl', group: 'factory' },
-  gantryleg:    { name: 'Gantry Leg',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , shape: 'slab', group: 'factory' },
-  stairflight:  { name: 'Stair Flight',        material: 'Steel',                   thick: true , h: 2   , blocksLos: false, shape: 'slab', group: 'factory' },
-  mezzrail:     { name: 'Mezzanine Rail',      material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, shape: 'slab', variants: 3, group: 'factory' },
+  forklift:     { name: 'Forklift',            material: 'Steel',                   thick: true , h: 1.8 , blocksLos: true , d: 0.70, shape: 'box', group: 'factory' },
+  hoistchain:   { name: 'Chain Hoist',         material: 'Steel',                   thick: false, h: 2.2 , blocksLos: false, cross: true, shape: 'cyl', group: 'factory' },
+  gantryleg:    { name: 'Gantry Leg',          material: 'Steel',                   thick: true , h: 2.4 , blocksLos: true , d: 0.35, shape: 'slab', group: 'factory' },
+  stairflight:  { name: 'Stair Flight',        material: 'Steel',                   thick: true , h: 2   , blocksLos: false, d: 0.90, shape: 'slab', group: 'factory' },
+  mezzrail:     { name: 'Mezzanine Rail',      material: 'Steel',                   thick: false, h: 1.1 , blocksLos: false, d: 0.12, shape: 'slab', variants: 3, group: 'factory' },
   ventfan:      { name: 'Extract Fan',         material: 'Steel',                   thick: true , h: 2   , blocksLos: true , shape: 'cyl', group: 'factory' },
-  brokenwin:    { name: 'Broken Window Bay',   material: 'Bulletproof Glass',       thick: true , h: 2.3 , blocksLos: false, shape: 'slab', variants: 3, group: 'factory' },
-  collapse:     { name: 'Collapsed Roof',      material: 'Concrete',                thick: true , h: 1.7 , blocksLos: true , shape: 'box', group: 'factory' },
-  rebarclump:   { name: 'Rebar Clump',         material: 'Concrete',                thick: false, h: 1.2 , blocksLos: false, shape: 'box', group: 'factory' },
+  brokenwin:    { name: 'Broken Window Bay',   material: 'Bulletproof Glass',       thick: true , h: 2.3 , blocksLos: false, d: 0.20, shape: 'slab', variants: 3, group: 'factory' },
+  collapse:     { name: 'Collapsed Roof',      material: 'Concrete',                thick: true , h: 1.7 , blocksLos: true , d: 0.80, shape: 'box', group: 'factory' },
+  rebarclump:   { name: 'Rebar Clump',         material: 'Concrete',                thick: false, h: 1.2 , blocksLos: false, d: 0.60, shape: 'box', group: 'factory' },
   firebarrel:   { name: 'Fire Barrel',         material: 'Steel',                   thick: false, h: 0.8 , blocksLos: false, shape: 'cyl', group: 'factory' },
   cablereel:    { name: 'Heavy Cable Reel',    material: 'Wood',                    thick: false, h: 1.3 , blocksLos: false, shape: 'cyl', group: 'factory' },
 };
@@ -2102,7 +2102,20 @@ function defaultRoom() {
   return r;
 }
 
-function newProp(kind, variant) {
+// Which way a prop faces: an index, not an angle, so it survives a change of prop_rot_steps
+// and saves as one small integer. 0 points the face cell at the camera's home side (south).
+// Purely a picture: Cyberpunk RED's cover is a 2m x 2m SECTION of a square (PG. 182), so
+// facing changes neither cover HP, nor line of sight, nor any DV.
+const ROT_NAME_8 = ['S', 'SE', 'E', 'NE', 'N', 'NW', 'W', 'SW'];
+function rotSteps() { return Math.max(1, Math.round(tune.prop_rot_steps)); }
+function rotWrap(r) { const n = rotSteps(); return ((Math.round(r || 0) % n) + n) % n; }
+function rotName(r) {
+  const n = rotSteps();
+  if (n === 8) return ROT_NAME_8[rotWrap(r)];
+  if (n === 4) return ['S', 'E', 'N', 'W'][rotWrap(r)];
+  return Math.round(rotWrap(r) * 360 / n) + 'deg';
+}
+function newProp(kind, variant, rot) {
   const p = PROPS[kind];
   const hp = COVER_HP[p.material][p.thick ? 0 : 1];
   const n = p.variants || 1;
@@ -2112,7 +2125,7 @@ function newProp(kind, variant) {
   let v = 0;
   if (variant != null) v = Math.max(0, Math.min(n - 1, variant));
   else if (n > 1 && rng() < tune.prop_accent_chance) v = 1 + Math.floor(rng() * (n - 1));
-  return { kind, hp, maxHp: hp, destroyed: false, v };
+  return { kind, hp, maxHp: hp, destroyed: false, v, rot: rotWrap(rot) };
 }
 
 function tileAt(room, x, y) {
@@ -2128,7 +2141,12 @@ function roomFromJSON(txt) {
     const t = r.tiles[y][x];
     if (!t.t) t.t = 'plain';
     if (t.e == null) t.e = 0;
-    if (t.prop && t.prop.hp == null) { const keep = t.prop.node; t.prop = newProp(t.prop.kind); if (keep) t.prop.node = keep; }
+    if (t.prop && t.prop.hp == null) {
+      const keep = t.prop.node, keepRot = t.prop.rot;
+      t.prop = newProp(t.prop.kind, null, keepRot);
+      if (keep) t.prop.node = keep;
+    }
+    if (t.prop) t.prop.rot = rotWrap(t.prop.rot);
     if (t.prop && t.prop.node) {
       const nd = t.prop.node;
       if (!NODE_ROLES[nd.role]) delete t.prop.node;
@@ -2181,7 +2199,7 @@ function mapTools(r) {
     if (spec.e != null) t.e = Math.round(spec.e);
     if (spec.prop !== undefined) {
       // spec.v names a skin variant outright; left out, newProp sprinkles the accents itself.
-      t.prop = (spec.prop && spec.prop !== 'none' && PROPS[spec.prop]) ? newProp(spec.prop, spec.v) : null;
+      t.prop = (spec.prop && spec.prop !== 'none' && PROPS[spec.prop]) ? newProp(spec.prop, spec.v, spec.rot) : null;
     }
   };
   return {
@@ -2202,7 +2220,8 @@ function mapTools(r) {
             Math.round(y0 + (y1 - y0) * (n ? i / n : 0)), spec);
       }
     },
-    prop: (x, y, kind, v) => put(x, y, { prop: kind, v }),
+    // rot is the optional facing, 0 to prop_rot_steps - 1, clockwise from south.
+    prop: (x, y, kind, v, rot) => put(x, y, { prop: kind, v, rot }),
     // Mark the prop already on this square as a Node of the Meta. role is one of
     // file / gate / control / core; dv defaults to Standard; trap names a Neural Trap.
     node: (x, y, role, dv, trap) => {
@@ -3377,12 +3396,15 @@ function propMaterial(skin, cellName, transparent) {
   tex.offset.set(o[0] + f.x * cw, o[1] + (1 - f.y - f.h) * cw);   // v is flipped against y
   tex.needsUpdate = true;
   // alphaTest rather than plain blending: the prop keeps writing depth, so props sort against
-  // each other and against the unit billboards with no sorting pass. DoubleSide matters now
-  // that each face has the prop's silhouette cut through it - you see the inside of the far
-  // face through the near one. The unit billboard has done exactly this all along.
+  // each other and against the unit billboards with no sorting pass.
+  // Sidedness follows the shape. A panel or a crossed-plane lattice is genuinely seen from
+  // behind, so it stays DoubleSide. A sealed box or cylinder is not: with DoubleSide you look
+  // through the near face's keyed-out padding and see the dim INSIDE of the far wall, and the
+  // prop reads as hollow. FrontSide lets the solids look solid.
+  const twoSided = (p.shape === 'slab' || p.cross);
   return (_propMat[key] = new THREE.MeshLambertMaterial({
     map: tex, transparent: true, alphaTest: tune.prop_alpha_cut,
-    side: THREE.DoubleSide, opacity: transparent ? 0.62 : 1,
+    side: twoSided ? THREE.DoubleSide : THREE.FrontSide, opacity: transparent ? 0.62 : 1,
   }));
 }
 
@@ -3696,7 +3718,8 @@ function boardHash(room) {
       const t = row[x];
       h = (h * 31 + t.t.charCodeAt(0) * 7 + t.t.length) | 0;
       h = (h * 31 + t.e) | 0;
-      h = (h * 31 + (t.prop ? (t.prop.kind.charCodeAt(0) + (t.prop.destroyed ? 128 : 0)) : 0)) | 0;
+      h = (h * 31 + (t.prop ? (t.prop.kind.charCodeAt(0) + (t.prop.destroyed ? 128 : 0)
+                                + (t.prop.rot || 0) * 256) : 0)) | 0;
     }
   }
   return h;
@@ -3757,12 +3780,12 @@ function makePropMesh(prop, x, y, room, wrecked) {
   // underside, then the two wide faces. A cylinder runs wrap, top cap, bottom cap.
   const box = [M('side'), M('side'), M('top'), M('top'), M('face'), M('face')];
   const cyl = [M('face'), M('top'), M('top')];
-  // What the shape rules have always said this kind measures, before the art is consulted.
-  let sw, depth;
-  if (p.shape === 'slab') { sw = 0.96; depth = 0.16; }        // a wall, a fence, a screen
-  else if (prop.kind === 'server' || prop.kind === 'mainframe') { sw = 0.7; depth = 0.5; }
-  else if (prop.kind === 'barrier' || prop.kind === 'sandbag' || prop.kind === 'dumpster') { sw = 0.92; depth = 0.42; }
-  else { sw = 0.72; depth = 0.72; }
+  // How wide the kind stands, before the art is consulted. Width alone: depth is declared.
+  let sw;
+  if (p.shape === 'slab') sw = 0.96;                          // a wall, a fence, a screen
+  else if (prop.kind === 'server' || prop.kind === 'mainframe') sw = 0.7;
+  else if (prop.kind === 'barrier' || prop.kind === 'sandbag' || prop.kind === 'dumpster') sw = 0.92;
+  else sw = 0.72;
   // Narrow it to the part of the cell the art uses. The HEIGHT stays the declared p.h,
   // because propTopM feeds that same number into vertical line of sight and the inspect panel
   // prints it - shrinking the picture to the drawn extent would put the rules and the screen
@@ -3773,11 +3796,19 @@ function makePropMesh(prop, x, y, room, wrecked) {
   let h = wrecked ? p.h * tune.prop_wreck_height : p.h;
   if (tune.prop_fit_height > 0) h *= f.h;
   const w = Math.max(0.04, sw * f.w);
-  if (p.shape !== 'slab') depth = Math.max(0.04, depth * f.w);
+  // DEPTH IS DECLARED, NEVER MEASURED. f.w says how much of its cell the picture fills, which
+  // is a fact about the drawing and not about the object: a barrel is narrow for being a
+  // barrel. Scaling depth by it thinned every prop whose art did not reach the cell edges and
+  // left the crate, which does reach them, alone - so the crate looked solid beside a gallery
+  // of cards. p.d is the kind's own footprint in tiles, beside the p.h it has always had.
+  // A cylinder is round, so its depth is simply its width.
+  const depth = p.shape === 'cyl' ? w : Math.max(0.04, p.d * tune.prop_depth);
   let mesh;
-  if (w < tune.prop_cross_below && p.shape !== 'slab') {
-    // Too narrow to read as a solid. A box this thin is mostly the hole its own silhouette
-    // cuts through it, so draw the PS1 answer instead: two quads crossed at 90 degrees.
+  if (p.cross) {
+    // An open lattice - a mast, a truss, a hanging chain. A box here is mostly the hole its
+    // own silhouette cuts through it, so draw the PS1 answer: two quads crossed at 90 degrees.
+    // Declared per kind, because no measurement of the artwork can tell a lattice from a
+    // narrow solid.
     mesh = new THREE.Mesh(crossedPlanes(w, h), M('face'));
   } else if (p.shape === 'cyl') {
     const r = Math.max(0.05, w / 2);
@@ -3786,6 +3817,9 @@ function makePropMesh(prop, x, y, room, wrecked) {
     mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), box);
   }
   mesh.position.set(worldX(x, room), top + h / 2, worldZ(y, room));
+  // The whole point of a declared footprint: a bar counter only reads as a bar counter once
+  // it can face the room. One turn about Y - the prop still occupies exactly its own square.
+  mesh.rotation.y = rotWrap(prop.rot) * (Math.PI * 2 / rotSteps());
   return mesh;
 }
 
@@ -7780,7 +7814,7 @@ function creatorDraw() {
 
 let ed = null;  // { room, brush, prop, startSide }
 function openEditor(room) {
-  ed = { room: JSON.parse(JSON.stringify(room)), brush: 'plain', propIndex: 0, startSide: 0, painting: false, tgroup: 0 };
+  ed = { room: JSON.parse(JSON.stringify(room)), brush: 'plain', propIndex: 0, propRot: 0, startSide: 0, painting: false, tgroup: 0 };
   state.room = ed.room;
   boardKey = '';
   scene = 'editor';
@@ -7941,9 +7975,17 @@ function editorUpdate(dt) {
     say(ed.propIndex === 0 ? 'Prop: none' : `Prop: ${PROPS[PROP_KEYS[ed.propIndex - 1]].name}`);
   }
   if (pressed('KeyP')) {
-    t.prop = ed.propIndex === 0 ? null : newProp(PROP_KEYS[ed.propIndex - 1]);
+    t.prop = ed.propIndex === 0 ? null : newProp(PROP_KEYS[ed.propIndex - 1], null, ed.propRot);
     boardKey = '';
-    say(t.prop ? `Placed ${PROPS[t.prop.kind].name} (${t.prop.hp} cover HP)` : 'Prop removed');
+    say(t.prop ? `Placed ${PROPS[t.prop.kind].name} (${t.prop.hp} cover HP) facing ${rotName(ed.propRot)}`
+               : 'Prop removed');
+  }
+  // Z and X spin. They move the BRUSH angle and the prop under the cursor together, so a row
+  // of counters can be painted facing one way instead of turned one at a time afterwards.
+  if (pressed('KeyZ') || pressed('KeyX')) {
+    ed.propRot = rotWrap(ed.propRot + (pressed('KeyZ') ? 1 : -1));
+    if (t.prop) { t.prop.rot = ed.propRot; boardKey = ''; tone(420, 0.03, 'square', 0.08); }
+    say(`Facing ${rotName(ed.propRot)}${t.prop ? '' : ' (for the next prop placed)'}`);
   }
   if (pressed('Delete') || pressed('Backspace')) { t.prop = null; boardKey = ''; }
   // ---- marking the room up as a Subdomain of the Meta ---------------------------------
@@ -8080,7 +8122,8 @@ function editorDraw() {
   text(`TILE ${c.x},${c.y}`, x + 12, 412, 13, COL.gold, 'left', 'bold');
   if (t) {
     text(`${TERRAIN[t.t].name}  elevation ${t.e}`, x + 12, 434, 13, COL.ink, 'left');
-    text(t.prop ? `${PROPS[t.prop.kind].name}  ${t.prop.hp} HP` : 'no prop', x + 12, 454, 12, COL.faint, 'left');
+    text(t.prop ? `${PROPS[t.prop.kind].name}  ${t.prop.hp} HP  facing ${rotName(t.prop.rot)}`
+                : `no prop   (brush faces ${rotName(ed.propRot)})`, x + 12, 454, 12, COL.faint, 'left');
     text(`height ${(t.e * tune.elev_step_height).toFixed(2)} units; a unit may step ${tune.climb_steps}`, x + 12, 474, 11, COL.faint, 'left');
     const nd = t.prop && t.prop.node;
     text(nd ? `META: ${NODE_ROLES[nd.role].label} DV${nd.dv}${nd.trap ? ' + ' + nd.trap : ''}`
@@ -8096,6 +8139,7 @@ function editorDraw() {
   keyBar([
     'Arrows/click move the cursor    1-9 terrain brush in this group    TAB next group    B the whole terrain list',
     'ENTER or click paint    [ ] raise / lower elevation    O the prop list    , . step the prop    P place or clear it',
+    `Z / X spin the prop left / right (${rotSteps()} ways) - it turns the brush and this square together`,
     'DELETE clear the square    A / K set a side A / side B start square',
     'I mark the prop as a Node of the Meta    U wire a Neural Trap into it    (a Meta practice needs at least one Node)',
     'S save as a .room.json file and keep it in Rooms    L open a room file    N new empty room    T take it into Start Practice',
@@ -8112,7 +8156,7 @@ function openSetup() { openSetupWith(state.room); }
 function openSetupWith(room) {
   su = {
     room: JSON.parse(JSON.stringify(room)),
-    mode: 'meat', side: 0, rosterIndex: 0, rosterScroll: 0, pane: 0, propIndex: 0,
+    mode: 'meat', side: 0, rosterIndex: 0, rosterScroll: 0, pane: 0, propIndex: 0, propRot: 0,
   };
   state.room = su.room;
   state.units = [];
@@ -8205,10 +8249,16 @@ function setupUpdate(dt) {
     const t = tileAt(su.room, c.x, c.y);
     if (t && su.propIndex !== 0 && unitAt(state, c.x, c.y)) { say('Someone is standing there.'); return; }
     if (t) {
-      t.prop = su.propIndex === 0 ? null : newProp(PROP_KEYS[su.propIndex - 1]);
+      t.prop = su.propIndex === 0 ? null : newProp(PROP_KEYS[su.propIndex - 1], null, su.propRot);
       boardKey = '';
-      say(t.prop ? `${PROPS[t.prop.kind].name} added` : 'item removed');
+      say(t.prop ? `${PROPS[t.prop.kind].name} added facing ${rotName(su.propRot)}` : 'item removed');
     }
+  }
+  if (pressed('KeyZ') || pressed('KeyX')) {
+    su.propRot = rotWrap(su.propRot + (pressed('KeyZ') ? 1 : -1));
+    const st = tileAt(su.room, c.x, c.y);
+    if (st && st.prop) { st.prop.rot = su.propRot; boardKey = ''; tone(420, 0.03, 'square', 0.08); }
+    say(`Facing ${rotName(su.propRot)}`);
   }
   if (pressed('KeyA')) { fillFromStarts(); say('Both sides filled from the room\'s start squares.'); }
   if (pressed('KeyC')) { state.units = []; say('Everyone cleared.'); }
@@ -8331,7 +8381,7 @@ function setupDraw() {
     const c = state.cursor, t = tileAt(su.room, c.x, c.y);
     panel(x, 364, 600, 92);
     text(`CURSOR ${c.x},${c.y}`, x + 12, 382, 13, COL.gold, 'left', 'bold');
-    if (t) text(`${TERRAIN[t.t].name}  elevation ${t.e}  ${t.prop ? PROPS[t.prop.kind].name + ' ' + t.prop.hp + ' HP' : 'no item'}`, x + 12, 402, 12, COL.ink, 'left');
+    if (t) text(`${TERRAIN[t.t].name}  elevation ${t.e}  ${t.prop ? PROPS[t.prop.kind].name + ' ' + t.prop.hp + ' HP facing ' + rotName(t.prop.rot) : 'no item'}`, x + 12, 402, 12, COL.ink, 'left');
     const ipk = su.propIndex === 0 ? null : PROP_KEYS[su.propIndex - 1];
     text(`Item on the brush: ${ipk ? PROPS[ipk].name : 'none'}` +
       (ipk ? `   (${groupLabel(PROP_GROUPS, PROPS[ipk].group)})` : '') +
@@ -8345,7 +8395,8 @@ function setupDraw() {
        'Side A are the intruders, side B the shift on duty. Give them decks on the operative\u2019s DECK tab.']
     : ['Arrows/click move the cursor    ENTER place or remove an operative    DELETE remove    C clear everyone',
        'L CHOOSE THE ROOM    [ ] pick from the roster    S swap the side you are placing for    A fill from the start squares',
-       'O the item list    , . step it    P add or remove it    E open this room in the editor',
+       `O the item list    , . step it    P add or remove it    Z / X spin it (${rotSteps()} ways)`,
+       'E open this room in the editor',
        'G BEGIN THE PRACTICE    1 / 2 room type    Q / E rotate    R tilt    + / - zoom    ESC back']);
 }
 

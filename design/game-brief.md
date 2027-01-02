@@ -535,3 +535,96 @@ is *pixel-identical* before and after, because that view always drew through a c
 always honoured the alpha. Everything that changed, changed in the 3D board alone. The tagged
 pillars in Bene Ditto's nave went from two fat black columns to two tagged concrete pillars,
 and they were drawn that way all along.
+
+## Iteration 22 - props given a declared footprint
+
+You said the tall objects were still flat cards while the crates read as solid boxes. That
+was three faults, and the first one was mine from iteration 21.
+
+**I had scaled depth by the artwork's width.** Iteration 21 sized a prop's width from the
+drawn silhouette, which was right, and then did the same to its depth, which was not:
+
+```js
+if (p.shape !== 'slab') depth = Math.max(0.04, depth * f.w);
+```
+
+`f.w` is how much of its cell the picture fills. That is a fact about the drawing, not about
+the object - a barrel is narrow for being a barrel. So every prop whose art stopped short of
+the cell edges got thinned front to back, and the crate, whose art runs edge to edge, was
+left alone. That is exactly the split you saw: one solid crate in a gallery of cards.
+
+**The crossed-plane rule swept up solid objects.** Deciding "is this flat?" from drawn width
+put 24 props onto two flat quads with no top face - bar stools, fuel barrels, the feed silo,
+the neon vendor, the cryo cabinet, the stamping press, the mirror ball rig. Four of those are
+genuinely thin. The rest are solid things that lost their volume.
+
+**And `slab` meant 0.16 of a tile for all 40 of them.** Right for a chainlink fence or a
+video wall; wrong for the bar counter, back bar, equipment lockers, speaker stack, pallet
+racking, drum rack, breaker cabinet, furnace, stair flight and server bank, all of which were
+cabinets rendered as cards.
+
+The root cause under all three: **the prop table never declared a footprint.** `shape` holds
+three values and depth came from a hardcoded if-chain naming four prop kinds by hand.
+Everything else was inferred from pixels, and pixels do not carry that information.
+
+So the footprint is now data, where the coding standards say gameplay values belong. Every
+box and slab declares `d`, its depth in tiles, beside the `h` it has always had - 93 of them,
+checked to cover every box and slab with no strays. Cylinders are round, so their depth is
+simply their width. Crossed planes survive, because they are the right answer for an open
+lattice, but they are now **declared** on three props - the relay mast, the lighting truss and
+the chain hoist - rather than measured, because no measurement of artwork can tell a lattice
+from a narrow solid.
+
+One smaller thing went with it: a sealed box is back to `FrontSide`. `DoubleSide` earned its
+place in iteration 21 when the faces first had holes cut through them, but on a closed box it
+lets you look through the near face's keyed-out padding and see the dim *inside* of the far
+wall, which reads as hollow. Panels and crossed planes still need it and still have it.
+
+`h` is untouched for every prop, so vertical line of sight, cover HP and every DV are exactly
+as they were - this iteration is all picture and no rules.
+
+**After play:** 22 props came back from flat quads to solid geometry, and the slabs that were
+really cabinets gained the most - the stair flight went 5.6x deeper, pallet racking 4.4x, the
+drum rack and server bank 3.8x, the bar counter 3.4x. 48 props are deeper, 35 unchanged, and
+40 are *thinner* - which is the rule working in both directions, because a chainlink fence
+declares 0.08 where the old blanket slab gave it 0.16. The honest caveat is that Bene Ditto
+is a nightclub and most of its floor sits under almost no light, so the before-and-after
+screenshots are far less convincing than the measurements; the place to judge it is a lit
+room with the camera low.
+
+## Iteration 23 - props can be spun to face the room
+
+You spotted the flaw the moment the footprints landed: a bar counter with real depth is still
+wrong if it cannot choose which way it faces. Every prop can now be spun, in eight directions.
+
+**The facing is an index, not an angle.** A prop carries `rot`, an integer from 0 to
+`prop_rot_steps - 1`, clockwise from south. Storing the step rather than the degrees means it
+survives a change of `prop_rot_steps` and saves as one small number. `makePropMesh` turns the
+mesh about Y by `rot * 2PI / steps`; the prop still occupies exactly its own square.
+
+**Z spins left, X spins right.** They were the only free adjacent pair left - `[ ]` is
+elevation, `,` `.` steps the prop and `Q` `E` rotate the camera. They work in the room editor
+and on the practice setup screen, and both places gained a key-bar line and a facing readout
+on the TILE panel, so the current angle is always on screen rather than in your head.
+
+The spin moves **the brush and the square under the cursor together**. That was the one real
+design choice here: turning each counter after placing it would mean six spins to lay a
+six-square bar, where this way you set the angle once and paint the row.
+
+Room files can author it too - `m.prop(x, y, kind, v, rot)` takes an optional fifth argument -
+and a saved room carries it, because `roomToJSON` stringifies the whole tile and
+`roomFromJSON` keeps what it parses rather than rebuilding from a whitelist.
+
+**Facing is a picture and not a rule.** Cyberpunk RED's cover is a 2m x 2m *section* of a
+square (PG. 182), so which way a counter points changes neither its cover HP, nor line of
+sight, nor any DV. Unit facing - the Vandal Hearts front/side/back block chance - is a
+separate thing on the unit and is untouched.
+
+**After play:** the proof is in two frames of one crate, placed and then spun two steps from
+S to E: the side cell swings round to meet the camera and the top turns with it. The honest
+caveat stays the one from the plan - at 45 degrees a wide prop reaches about 1.03 tiles
+corner to corner, so a bar counter on a diagonal overhangs its square slightly and can clip a
+neighbour. That is what eight directions on a square grid costs; `prop_rot_steps: 4` buys it
+back. And because every existing prop defaults to `rot: 0`, the Bene Ditto board renders
+**pixel-identical** to the frame before this change - the only pixels that moved in the whole
+room were the two lines of HUD text this iteration added.

@@ -244,7 +244,8 @@ window.CONFIG = {
   prop_alpha_cut: { value: 0.5, min: 0, max: 1, step: 0.05 },
   prop_fit: { value: 1, min: 0, max: 1, step: 1 },               // size each prop from the art's own extent, not its cell
   prop_fit_height: { value: 0, min: 0, max: 1, step: 1 },        // 1 also takes the HEIGHT from the art - then the picture no longer matches the p.h that vertical LOS uses
-  prop_cross_below: { value: 0.45, min: 0.05, max: 1, step: 0.05 }, // narrower than this, in tiles, and a prop is drawn as two crossed planes instead of a box
+  prop_depth: { value: 1, min: 0.2, max: 2, step: 0.05 },   // scales every declared prop footprint
+  prop_rot_steps: { value: 8, min: 1, max: 16, step: 1 },  // facings a prop can be spun to // narrower than this, in tiles, and a prop is drawn as two crossed planes instead of a box
   prop_wreck_show: { value: 1, min: 0, max: 1, step: 1 },        // leave the wreck on the board after cover HP runs out
   prop_wreck_height: { value: 0.35, min: 0.05, max: 1, step: 0.05 }, // how tall the wreck stands, as a fraction
 };

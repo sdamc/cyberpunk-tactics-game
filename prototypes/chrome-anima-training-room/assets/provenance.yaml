@@ -405,3 +405,1000 @@
   tool: "base64 of the PNGs beside them, written by a short Python script"
   date: 2026-12-28
   ships: true
+
+# ---------------------------------------------------------------------------
+# The studio-sprites batch: 198 sheets delivered 2026-12-31 in one drop, drawn to
+# sprite-guide.md v2. Measured on arrival: terrain median luminance 37 (band 30-45),
+# props 66 (band 55-85), O Mago 102 and A Imperatriz 116 (band 100-140). O Imperador
+# measures 31 and is below the character band - noted, not altered.
+# ---------------------------------------------------------------------------
+- path: assets/cutin/imperador-attack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/cutin/imperador-hit.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/cutin/imperatriz-attack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/cutin/imperatriz-hit.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/cutin/mago-attack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/cutin/mago-hit.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/field/imperador-field.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/field/imperatriz-field.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/field/mago-field.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-aircon.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-antenna.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-armscab.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-backbar-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-backbar.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-barcounter-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-barcounter-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-barcounter.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-barstool.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-batterybk.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-bladerack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-blastdoor-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-blastdoor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-boiler.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-booth.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-bottlecrate.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-bouncer-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-bouncer.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-breaker-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-breaker.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-brokenwin-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-brokenwin-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-brokenwin.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cablereel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cablespool.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cartstack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cashcage.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-chemvat.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-clubtable.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cnccell.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-coatcheck.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-collapse.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-conscurve.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-conswide.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-conveyor-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-conveyor-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-conveyor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-coolriser.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cratelarge-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cratelarge-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cratelarge.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-cryocab.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-dancecage-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-dancecage.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-danceplate.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-djbooth.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-drugtable.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-drumrack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-ductrun.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-fibrespool.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-firebarrel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-firepanel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-floorhatch.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-forklift.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-furnace-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-furnace.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-gantryleg.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-gascylinder.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-genset.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-glasspart-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-glasspart-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-glasspart.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-graffpillar.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-hazer.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-hoistchain.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-holotable.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-icebin.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-kegstack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-ladle.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-lasercan.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-lathe.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-lockers-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-lockers.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mapwall-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mapwall.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-medstation.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mezzrail-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mezzrail-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mezzrail.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mirrorball.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mirrorpanel-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mirrorpanel-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mirrorpanel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-mixer.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-monitorwdg.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-neonsign-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-neonsign-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-neonsign.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-opschair.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-palletrack-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-palletrack-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-palletrack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-palletstack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-parcan.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-patchpanel-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-patchpanel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-pipebank-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-pipebank-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-pipebank.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-podium.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-presshead.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-printer.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rackbank-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rackbank-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rackbank.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rebarclump.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-robotarm.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-ropepost.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rustbarrel-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rustbarrel-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-rustbarrel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-scanarch.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-scrappile-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-scrappile-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-scrappile.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-secdesk.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-silo.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-sinkrun.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-speakerstk-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-speakerstk-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-speakerstk.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-stagestep.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-stairflight.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-toiletstall-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-toiletstall.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-toolchest.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-trussleg.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-turretmt.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-uplinkdish.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-valvewheel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-vaultdoor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-vendingneon.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-ventfan.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-vidwall-v3.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-vipsofa.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-weldrig.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-whiteboard-v2.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-whiteboard.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/props/prop-workbench.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/asphalt-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/asphalt.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/bridge-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/cablefloor-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/cablefloor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/carpet-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/carpet.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/catwalk-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/catwalk.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/concrete-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/concrete.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/cracked-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/cracked.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/dancefloor-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/dancefloor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/duckboard-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/duckboard.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/ductfloor-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/ductfloor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/glassfloor-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/glassfloor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/grating-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/grating.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/gravel-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/gravel.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/hazard-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/hazard.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/marble-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/mirrorfloor-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/mirrorfloor.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/neongrid-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/neongrid.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/oilstain-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/oilstain.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/plain-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/plating-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/plating.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/railtrack-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/railtrack.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/rubble-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/rust-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/rust.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/servertile-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/servertile.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/sludge-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/sludge.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/stage-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/stage.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/wetasphalt-side.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true
+- path: assets/terrain/wetasphalt.png
+  origin: you
+  tool: "drawn by the project owner to sprite-guide.md v2, delivered in references/studio-sprites/"
+  date: 2026-12-31
+  ships: true

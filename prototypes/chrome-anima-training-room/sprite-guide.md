@@ -309,6 +309,41 @@ Unchanged in layout, changed in philosophy.
   *not* need to tile. Draw them as objects. These came out well.
 - `wrecked` is the same object destroyed — the engine squashes it and swaps the cell.
 
+### 7.1 Alpha, and why padding is not free size
+
+**Key the background out with alpha. Draw the object at the size it really is inside the
+cell — do not pad it to make it look bigger, and do not inflate it to fill the cell.**
+
+The engine now reads the alpha twice over, so both halves of that sentence matter:
+
+- **It keys the transparent pixels out.** Whatever colour is sitting underneath them is never
+  drawn. It used to be: prop materials had no `alphaTest`, so every keyed-out pixel painted
+  its hidden colour as a solid block — green `(71,112,76)` on sheets saved from a palette,
+  black on most of the rest. That is fixed, and the colour you leave under the padding now
+  makes no difference at all.
+- **It measures what is left and sizes the mesh to it.** The opaque bounding box of each cell
+  is measured at load; the prop's mesh is then as wide as the artwork, not as wide as the
+  cell. So a relay mast drawn 12 px across a 64 px cell renders as a mast, where it used to be
+  smeared across most of a 2-metre square. A prop narrower than 0.45 of a tile is drawn as two
+  crossed planes instead of a box.
+
+The consequence for you: **the silhouette is the size.** Padding no longer buys a prop any
+presence on the board, and a prop drawn edge-to-edge will fill its whole square. Draw each
+object at its true proportion and the board will read at its true proportion.
+
+The **height** is the one thing the art does not control: it comes from the prop's declared
+`h` in `index.html`, because that same number is what vertical line of sight uses. Your cell
+is stretched to it. If a prop looks the wrong height on the board, that is a number to change
+in `PROPS`, not a thing to fix by redrawing.
+
+`tools/bleedalpha.py` runs over the sheets and copies each sprite's edge colour outward into
+its own padding, so that nothing haloes when the texture is minified. It never touches the
+alpha channel or any visible pixel, and it is safe to re-run. Run it, then `tools/bake.py`,
+after adding sheets.
+
+Field sheets follow the same rule and always have — the unit billboards have keyed their
+alpha out since the first build, which is why the same green in those files never showed.
+
 ---
 
 > **The list of what to draw now lives in `asset-requests.md`** - 100 props and 50 textures
